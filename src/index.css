@@ -1,0 +1,199 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Playfair Display', Georgia, serif;
+    --font-body: 'Be Vietnam Pro', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: #0b090a;
+    color: #e8dfd1;
+    font-family: var(--font-body);
+    overflow: hidden;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.pixel-canvas {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Bamboo scroll vertical grain texture using pure CSS repeating linear stripes */
+.bamboo-scroll-bg {
+  background-color: #1f1914;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      rgba(214, 184, 134, 0.05) 0px,
+      rgba(214, 184, 134, 0.05) 26px,
+      rgba(10, 7, 5, 0.45) 26px,
+      rgba(10, 7, 5, 0.45) 28px
+    ),
+    linear-gradient(180deg, #271f17 0%, #1b1511 50%, #15100d 100%);
+}
+
+.bamboo-roller {
+  background: linear-gradient(
+    90deg,
+    #3d2817 0%,
+    #6e4a2b 18%,
+    #8c6239 45%,
+    #52351e 78%,
+    #2e1d10 100%
+  );
+  box-shadow:
+    inset 0 2px 0 rgba(255, 224, 178, 0.2),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.6),
+    0 4px 12px rgba(0, 0, 0, 0.7);
+}
+
+.pixel-frame {
+  box-shadow:
+    inset 0 0 0 2px #473628,
+    inset 0 0 0 4px #120d0a,
+    0 12px 32px rgba(0, 0, 0, 0.85);
+}
+
+.hud-text-shadow {
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.95), 0 0 8px rgba(0, 0, 0, 0.85);
+}
+
+@keyframes emberPulse {
+  0%, 100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.animate-ember {
+  animation: emberPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes shrineScrollIn {
+  0% {
+    opacity: 0;
+    transform: scaleY(0.84) scaleX(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scaleY(1) scaleX(1);
+  }
+}
+
+@keyframes shrineScrollOut {
+  0% {
+    opacity: 1;
+    transform: scaleY(1) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleY(0.86) scaleX(0.96);
+  }
+}
+
+@keyframes shrineSubReveal {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes ironLockRattle {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  50% {
+    transform: translateX(4px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+.animate-shrine-in {
+  transform-origin: center center;
+  animation: shrineScrollIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-shrine-out {
+  transform-origin: center center;
+  animation: shrineScrollOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.animate-shrine-sub {
+  animation: shrineSubReveal 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-lock-rattle {
+  animation: ironLockRattle 0.26s ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-shrine-in,
+  .animate-shrine-out,
+  .animate-shrine-sub,
+  .animate-lock-rattle {
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Custom Dark-Fantasy Antique Bronze Scrollbar (Shrine, Crafting/Brewing, 6-Tab Inventory) */
+*,
+.bronze-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #8c6a3b #120d0a;
+}
+
+*::-webkit-scrollbar,
+.bronze-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track,
+.bronze-scroll::-webkit-scrollbar-track {
+  background: #120d0a;
+  border: 1px solid #2e2118;
+}
+
+*::-webkit-scrollbar-thumb,
+.bronze-scroll::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #8c6a3b, #5e4422);
+  border-radius: 2px;
+  border: 1px solid #b88d4f;
+}
+
+*::-webkit-scrollbar-thumb:hover,
+.bronze-scroll::-webkit-scrollbar-thumb:hover {
+  background: #c99b56;
+  box-shadow: 0 0 6px rgba(201, 155, 86, 0.5);
+}
+

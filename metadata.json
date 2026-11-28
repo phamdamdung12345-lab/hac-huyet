@@ -1,0 +1,6 @@
+{
+  "name": "Huyết Lệ Nam Thiên",
+  "description": "Nguyên mẫu playable Soulslike 2D Pixel Art – Hồi 1, Khu Vực 1: Điện Phán Xét & Đáy Sông Vong Xuyên.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
