@@ -2,9 +2,47 @@ import {
   ACT2_BLACKSMITH_X,
   ACT2_EXIT_GATE_X,
   ACT2_SANCTUARY_START_X,
+  ACT2_SHRINE_SUOI_REU_X,
   ACT2_SHRINE_X,
   ACT2_SPAWN_X,
   ACT2_TAOIST_X,
+  ACT2_VALLEY_START_X,
+  ACT2_Z2_BELL_CHAIN_X,
+  ACT2_Z2_BELL_CHAIN_Y,
+  ACT2_Z2_DRAWBRIDGE_PLATFORM,
+  ACT2_Z2_DRY_GROUND_Y,
+  ACT2_Z2_EXIT_PORTAL_X,
+  ACT2_Z2_FERRYMAN_X,
+  ACT2_Z2_FERRYMAN_Y,
+  ACT2_Z2_RIVERBED_Y,
+  ACT2_Z2_SEALED_DOCK_X,
+  ACT2_Z2_SHRINE1_X,
+  ACT2_Z2_SHRINE2_X,
+  ACT2_Z2_SHRINE2_Y,
+  ACT2_Z2_SLUICE_GATE_X,
+  ACT2_Z2_WATER_SURFACE_Y,
+  ACT2_Z2_WIDTH,
+  ACT2_Z2_WINCH_X,
+  ACT2_Z3_ARENA_FLOOR_Y,
+  ACT2_Z3_ARENA_LEFT_PILLAR,
+  ACT2_Z3_ARENA_LEFT_X,
+  ACT2_Z3_ARENA_RIGHT_PILLAR,
+  ACT2_Z3_ARENA_RIGHT_X,
+  ACT2_Z3_BOSS_THRONE_X,
+  ACT2_Z3_DAN_DA_X,
+  ACT2_Z3_DRAGON_ARCH_X,
+  ACT2_Z3_DRY_DECK_Y,
+  ACT2_Z3_EXIT_GATE_X,
+  ACT2_Z3_SHORTCUT_WINCH_X,
+  ACT2_Z3_SHORTCUT_WINCH_Y,
+  ACT2_Z3_SHRINE1_X,
+  ACT2_Z3_SHRINE2_X,
+  ACT2_Z3_SHRINE2_Y,
+  ACT2_Z3_SHRINE3_X,
+  ACT2_Z3_STAKES,
+  ACT2_Z3_SWAMP_FLOOR_Y,
+  ACT2_Z3_WATER_SURFACE_Y,
+  ACT2_Z3_WIDTH,
   ALTAR_X,
   BRIDGE_GATE_X,
   BRIDGE_UPPER_Y,
@@ -21,6 +59,7 @@ import {
   getLanternsForMap,
   getPlatformsForMap,
   GROUND_Y,
+  HAC_THUY_ZONES,
   KNIGHT_NPC_X,
   KNIGHT_NPC_Y,
   LAVA_ZONES,
@@ -50,12 +89,26 @@ import {
   ZONE3_FOG_RIGHT_X,
 } from './constants';
 import {
+  renderBlacksmithNpcRig,
+  renderCungThuLuaDenRig,
   renderCungThuRig,
+  renderDaoSiNpcRig,
+  renderFerrymanNpcRig,
+  renderGiaoLongConRig,
   renderHuyetMaRig,
+  renderLinhThuyBinhRig,
   renderManhBaRig,
+  renderMocTinhRig,
+  renderPhuThuySuongMuRig,
   renderPlayerRig,
   renderQuySaiRig,
+  renderTanBinhRig,
+  renderThuyQuyRig,
+  renderThuyTinhRig,
+  renderTranHacThuyRig,
+  renderTuongDamTauRig,
   renderVongHonRig,
+  renderXaThuNgonCocRig,
 } from './pixelRigRenderer';
 import { BakedSpriteSet, SpriteAtlas } from './spriteBaker';
 import { OAN_HON_SPRITES } from './spriteDataEnemies';
@@ -83,6 +136,8 @@ import {
   SkyLightningPillar,
   SoulOrb,
   SpiritLantern,
+  WaterRipple,
+  WeaponShockBurst,
   WorldItem,
 } from './types';
 
@@ -142,8 +197,28 @@ export interface RenderContextState {
   shrine2WaveTimer: number;
   shrine3Lit: boolean;
   shrine3WaveTimer: number;
+  shrineSuoiReuLit?: boolean;
+  shrineSuoiReuWaveTimer?: number;
   shrineTanVienLit?: boolean;
   shrineTanVienWaveTimer?: number;
+  shrineDauDeLit?: boolean;
+  shrineDauDeWaveTimer?: number;
+  shrineDinhNgapNuocLit?: boolean;
+  shrineDinhNgapNuocWaveTimer?: number;
+  tramThuyDrawbridgeDropped?: boolean;
+  tramThuySluiceOpen?: boolean;
+  tramThuySluiceProgress?: number;
+  shrineBenCocLit?: boolean;
+  shrineBenCocWaveTimer?: number;
+  shrineRungDuocLit?: boolean;
+  shrineRungDuocWaveTimer?: number;
+  shrineThuyCungLit?: boolean;
+  shrineThuyCungWaveTimer?: number;
+  bachDangShortcutDropped?: boolean;
+  thuyTinhDefeated?: boolean;
+  thuyTinhFogGatesActive?: boolean;
+  arenaWaterElectrifiedTimer?: number;
+  ferrymanMet?: boolean;
   daoSiMet?: boolean;
   skyRiftAlpha?: number;
   fogGatesActive: boolean;
@@ -155,6 +230,7 @@ export interface RenderContextState {
   oldManMet?: boolean;
   fireTrails?: FireTrailHazard[];
   skyPillars?: SkyLightningPillar[];
+  weaponShockBursts?: WeaponShockBurst[];
   droppedSouls: DroppedSouls | null;
   ghostLanternCooldowns: Map<string, number>;
   bellSwingPhases: Map<string, number>;
@@ -168,6 +244,7 @@ export interface RenderContextState {
   enemies: EnemyEntity[];
   items: WorldItem[];
   particles: Particle[];
+  waterRipples?: WaterRipple[];
   floatingTexts: FloatingText[];
   afterimages: Afterimage[];
 }
@@ -377,8 +454,14 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
       ctx.restore();
     }
   } else if (currentMap === 'act2_tan_vien') {
-    // ACT 2: Warm golden-amber sky above Mount Tản Viên, sunbeams, bamboo groves & banyan silhouettes
+    // ACT 2 - ZONE 1: Circular glowing sun, lush Vietnamese emerald mountain forest parallax
     drawAct2SkyAndParallax(ctx, atlas, cameraX, cameraY, time);
+  } else if (currentMap === 'act2_tram_thuy') {
+    // ACT 2 - ZONE 2: Storm-teal overcast sky, mist-veiled circular pale sun/moon, falling rain streaks
+    drawAct2Zone2SkyAndParallax(ctx, atlas, cameraX, cameraY, time);
+  } else if (currentMap === 'act2_bach_dang') {
+    // ACT 2 - ZONE 3: Stormy jade-violet twilight, pale-jade haloed full moon, limestone karsts & dense mangroves
+    drawAct2Zone3SkyAndParallax(ctx, atlas, cameraX, cameraY, time);
   } else if (currentMap === 'watchtower') {
     // Dark vertical Watchtower interior backdrop with slit blood-moon windows
     ctx.fillStyle = '#0a070b';
@@ -399,14 +482,38 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     drawZoneArchitecture(ctx, atlas, cameraX, time, state);
   } else if (currentMap === 'act2_tan_vien') {
     drawAct2WorldArchitecture(ctx, atlas, cameraX, cameraY, time, state);
+  } else if (currentMap === 'act2_tram_thuy') {
+    // Pass 1 (Behind architecture, dry dikes & entities): Single continuous deep Hắc Thủy water layer spanning bottom of Zone 2
+    drawHacThuyBackLayer(ctx, cameraX, cameraY, time);
+    drawAct2Zone2Architecture(ctx, atlas, cameraX, cameraY, time, state);
+  } else if (currentMap === 'act2_bach_dang') {
+    // Pass 1 (Behind architecture, dry decks & entities): Continuous bottom-anchored Hắc Thủy + Bạch Đằng stakes, warships, mangroves & Thủy Cung
+    drawAct2Zone3BackWater(ctx, cameraX, cameraY, time);
+    drawAct2Zone3Architecture(ctx, atlas, cameraX, cameraY, time, state);
   } else if (currentMap === 'watchtower') {
     drawWatchtowerInterior(ctx, atlas, cameraX, cameraY, state.watchtowerLeverPulled, time);
   } else {
     drawCryptInterior(ctx, atlas, cameraX, cameraY, time);
   }
 
-  // Stone Flagstones, Broken Tiered Platforms & Sub-Map Ledges
-  drawPlatforms(ctx, currentMap, cameraX, cameraY);
+  // Stone Flagstones, Raised Dry Dikes, Sunken Riverbeds, Broken Tiered Platforms & Sub-Map Ledges
+  drawPlatforms(
+    ctx,
+    currentMap,
+    cameraX,
+    cameraY,
+    Boolean(state.tramThuyDrawbridgeDropped),
+    Boolean(state.bachDangShortcutDropped),
+  );
+
+  if (currentMap === 'act2_tram_thuy') {
+    // Underwater moonlight caustic rays & mossy riverbed stones inside sunken channels
+    drawHacThuyChannelDetails(ctx, cameraX, time);
+  } else if (currentMap === 'act2_bach_dang') {
+    if (state.skyPillars && state.skyPillars.length > 0) {
+      drawSkyLightningPillars(ctx, atlas, state.skyPillars, currentMap, cameraX, cameraY, time);
+    }
+  }
 
   if (currentMap === 'crypt') {
     // Sunken water/mud pools along Hầm Mộ Bỉ Ngạn catacomb floor
@@ -591,6 +698,94 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
   // Dark Souls-Style Physical Soul Orbs (Hồn Phách) arcing into player's waist pouch!
   drawSoulOrbs(ctx, atlas, state.soulOrbs, currentMap, time);
 
+  // Boss Weapon Impact Shock Bursts (Song Phủ Lôi Ngục lightning bolt, Muôi Đồng emerald wave, Huyết Nha crimson wave)
+  if (state.weaponShockBursts && state.weaponShockBursts.length > 0) {
+    for (const burst of state.weaponShockBursts) {
+      if (burst.mapId !== currentMap) continue;
+      const progress = Math.max(0, Math.min(1, 1 - burst.life / Math.max(0.05, burst.maxLife)));
+      const alpha = Math.max(0, 1 - progress);
+      const r = 6 + progress * burst.radius;
+      ctx.save();
+      if (burst.kind === 'lightning') {
+        // Localized sky-to-target crackling golden-violet lightning bolt
+        if (progress < 0.72) {
+          const boltAlpha = (1 - progress / 0.72);
+          ctx.globalAlpha = boltAlpha * 0.92;
+          const topY = burst.y - 125;
+          const segments = 7;
+          ctx.lineCap = 'round';
+          // Outer abyssal-violet glow bolt
+          ctx.strokeStyle = burst.primaryColor;
+          ctx.lineWidth = Math.max(2, 6 * (1 - progress));
+          ctx.beginPath();
+          ctx.moveTo(burst.x, topY);
+          for (let s = 1; s < segments; s++) {
+            const frac = s / segments;
+            const jag = Math.sin(time * 52 + s * 3.1 + burst.x * 0.1) * 9;
+            ctx.lineTo(burst.x + jag, topY + frac * 125);
+          }
+          ctx.lineTo(burst.x, burst.y);
+          ctx.stroke();
+
+          // Inner bright golden-white lightning core
+          ctx.strokeStyle = burst.secondaryColor;
+          ctx.lineWidth = Math.max(1, 2.6 * (1 - progress));
+          ctx.stroke();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        }
+        // Expanding violet + gold ground shock rings
+        ctx.globalAlpha = alpha * 0.9;
+        ctx.strokeStyle = burst.primaryColor;
+        ctx.lineWidth = Math.max(1.2, 3.5 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.strokeStyle = burst.secondaryColor;
+        ctx.lineWidth = Math.max(1, 2 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, r * 0.72, 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        // Emerald Vong Tình slow ring or Crimson lifesteal ring
+        ctx.globalAlpha = alpha * 0.85;
+        ctx.strokeStyle = burst.primaryColor;
+        ctx.lineWidth = Math.max(1.2, 3.2 * (1 - progress));
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, r, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = alpha * 0.7;
+        ctx.strokeStyle = burst.secondaryColor;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(burst.x, burst.y, r * 0.68, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // Act 2 Zone 2 Pass 2 (IN FRONT OF submerged lower halves of player, enemies & pillars):
+  // Elevated translucent Hắc Thủy volume + wave crest + reflections + lotus debris + ripples + Layer 4 foreground atmosphere
+  if (currentMap === 'act2_tram_thuy') {
+    drawHacThuyForegroundVolume(ctx, atlas, cameraX, cameraY, time, state.waterRipples ?? []);
+    drawAct2Zone2ForegroundAtmosphere(ctx, atlas, cameraX, cameraY, time);
+  } else if (currentMap === 'act2_bach_dang') {
+    drawAct2Zone3ForegroundWater(
+      ctx,
+      atlas,
+      cameraX,
+      cameraY,
+      time,
+      state.waterRipples ?? [],
+      state.arenaWaterElectrifiedTimer ?? 0,
+    );
+  }
+
   // Pooled World Particles
   for (let i = 0; i < state.particles.length; i++) {
     const p = state.particles[i];
@@ -631,6 +826,8 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     drawMistBand(ctx, cameraX * 1.15 + time * 9, time, 234, 'rgba(22, 12, 16, 0.3)');
   } else if (currentMap === 'crypt') {
     drawMistBand(ctx, cameraX * 0.8 + time * 5, time, 236, 'rgba(14, 34, 28, 0.36)');
+  } else if (currentMap === 'act2_tan_vien') {
+    drawMistBand(ctx, cameraX * 0.75 + time * 6, time, 238, 'rgba(20, 61, 40, 0.24)');
   }
 
   if (state.deflectFlashTimer > 0) {
@@ -1497,8 +1694,10 @@ function drawPlatforms(
   currentMap: MapId,
   cameraX: number,
   cameraY: number,
+  drawbridgeDropped = false,
+  bachDangShortcutDropped = false,
 ) {
-  const allPlatforms = getPlatformsForMap(currentMap);
+  const allPlatforms = getPlatformsForMap(currentMap, drawbridgeDropped, bachDangShortcutDropped);
 
   for (const plat of allPlatforms) {
     if (
@@ -1513,8 +1712,13 @@ function drawPlatforms(
     if (plat.kind === 'ground') {
       const startX = Math.max(plat.x, Math.floor(cameraX / 16) * 16 - 16);
       const endX = Math.min(plat.x + plat.w, cameraX + VIRTUAL_WIDTH + 32);
+      const isTramThuy = currentMap === 'act2_tram_thuy' || currentMap === 'act2_bach_dang';
+      const fillBottom = isTramThuy
+        ? Math.max(plat.y + plat.h, cameraY + VIRTUAL_HEIGHT + 32)
+        : plat.y + plat.h;
+      const fillH = Math.max(plat.h, fillBottom - plat.y);
 
-      px(ctx, startX, plat.y, endX - startX, plat.h, '#120d10');
+      px(ctx, startX, plat.y, endX - startX, fillH, isTramThuy ? '#0b181c' : '#120d10');
 
       for (let tx = startX; tx < endX; tx += 16) {
         const isRiverbed = tx >= 2700 && tx < 3600;
@@ -1523,36 +1727,54 @@ function drawPlatforms(
         const hash = Math.abs((tx * 31) % 7);
         const isAct2 = currentMap === 'act2_tan_vien';
         const isSanctuary = isAct2 && tx >= ACT2_SANCTUARY_START_X;
-        const topRim = isAct2
-          ? isSanctuary
-            ? '#8f846b'
-            : '#4d6e3a'
-          : isBossArena
-            ? '#4b5954'
-            : isBiNgan
-              ? '#52343a'
-              : isRiverbed
-                ? '#4d413d'
-                : '#57484f';
-        const topBody = isAct2
-          ? isSanctuary
-            ? '#5e5543'
-            : '#334d28'
-          : isBossArena
-            ? '#303b38'
-            : isBiNgan
-              ? '#332025'
-              : isRiverbed
-                ? '#362d2b'
-                : '#3d3238';
-        const midBody = isAct2
-          ? isSanctuary
-            ? '#383228'
-            : '#292218'
-          : isRiverbed
-            ? '#241e1d'
-            : '#261f24';
-        const darkLine = isAct2 ? '#12100b' : '#0d090b';
+        const isDamFloor = isTramThuy && tx >= 6160;
+        const isRaisedDryDike = isTramThuy && plat.y < ACT2_Z2_WATER_SURFACE_Y;
+        const topRim = isTramThuy
+          ? isDamFloor
+            ? '#52737a'
+            : isRaisedDryDike
+              ? '#3f6e68'
+              : '#1a363b'
+          : isAct2
+            ? isSanctuary
+              ? '#8f846b'
+              : '#4d6e3a'
+            : isBossArena
+              ? '#4b5954'
+              : isBiNgan
+                ? '#52343a'
+                : isRiverbed
+                  ? '#4d413d'
+                  : '#57484f';
+        const topBody = isTramThuy
+          ? isDamFloor
+            ? '#2e454b'
+            : isRaisedDryDike
+              ? '#243c40'
+              : '#13272b'
+          : isAct2
+            ? isSanctuary
+              ? '#5e5543'
+              : '#334d28'
+            : isBossArena
+              ? '#303b38'
+              : isBiNgan
+                ? '#332025'
+                : isRiverbed
+                  ? '#362d2b'
+                  : '#3d3238';
+        const midBody = isTramThuy
+          ? isRaisedDryDike
+            ? '#17292e'
+            : '#0c1a1e'
+          : isAct2
+            ? isSanctuary
+              ? '#383228'
+              : '#292218'
+            : isRiverbed
+              ? '#241e1d'
+              : '#261f24';
+        const darkLine = isTramThuy ? '#071114' : isAct2 ? '#12100b' : '#0d090b';
 
         // Flagstone cap with bevel highlight & mortar cracks
         px(ctx, tx, plat.y, 15, 1, darkLine);
@@ -1564,44 +1786,110 @@ function drawPlatforms(
         if (hash === 2) {
           px(ctx, tx + 5, plat.y + 2, 2, 5, darkLine);
         }
-        if (isAct2 && !isSanctuary && (hash === 1 || hash === 4)) {
-          // Wild forest grass blades & tiny golden/white wildflowers on Bìa Rừng Tản Viên floor
+        if (isTramThuy && isRaisedDryDike && !isDamFloor && (hash === 1 || hash === 5)) {
+          // Wet river sedge & moss tufts on raised dry dike earth above waterSurfaceY
+          px(ctx, tx + 3, plat.y - 2, 2, 2, '#1f6359');
+          px(ctx, tx + 9, plat.y - 3, 1, 3, '#2d8a7e');
+        } else if (isAct2 && !isSanctuary && (hash === 1 || hash === 4)) {
           px(ctx, tx + 3, plat.y - 2, 2, 2, '#699944');
           px(ctx, tx + 8, plat.y - 3, 1, 3, '#88ba56');
           if (hash === 4) {
             px(ctx, tx + 7, plat.y - 4, 2, 2, tx % 32 === 0 ? '#f7d863' : '#f2ede1');
           }
-        } else if (!isAct2 && !isRiverbed && hash === 4) {
+        } else if (!isAct2 && !isTramThuy && !isRiverbed && hash === 4) {
           px(ctx, tx + 2, plat.y, 4, 2, isBiNgan ? '#6e1925' : '#2d4230');
           px(ctx, tx + 3, plat.y, 2, 1, isBiNgan ? '#a82234' : '#446348');
         }
 
         const off = (Math.floor(tx / 16) % 2) * 7;
-        px(ctx, tx + off, plat.y + 15, 13, 9, isAct2 ? '#1f1b13' : '#1c161a');
-        px(ctx, tx + off, plat.y + 15, 13, 1, isAct2 ? '#363022' : '#2b2227');
+        px(ctx, tx + off, plat.y + 15, 13, 9, isTramThuy ? '#0e1d21' : isAct2 ? '#1f1b13' : '#1c161a');
+        px(ctx, tx + off, plat.y + 15, 13, 1, isTramThuy ? '#223b42' : isAct2 ? '#363022' : '#2b2227');
         px(ctx, tx + off + 13, plat.y + 15, 2, 9, darkLine);
+
+        // Extended masonry courses for raised dry embankments descending beneath waterSurfaceY
+        if (isTramThuy && isRaisedDryDike) {
+          px(ctx, tx + (3 - off / 2), plat.y + 25, 12, 11, '#0b181c');
+          px(ctx, tx + (3 - off / 2), plat.y + 25, 12, 1, '#182c31');
+          px(ctx, tx, ACT2_Z2_WATER_SURFACE_Y - 2, 16, 4, '#13322f');
+        }
+      }
+
+      // Solid sloped stone/earth dike retaining embankments on edges extending down into Hắc Thủy
+      if (isTramThuy && plat.y < ACT2_Z2_WATER_SURFACE_Y) {
+        const embBottom = Math.max(ACT2_Z2_RIVERBED_Y + 40, fillBottom);
+        ctx.save();
+        ctx.fillStyle = '#1b2e33';
+        if (plat.x > 0 && plat.x >= cameraX - 40 && plat.x <= cameraX + VIRTUAL_WIDTH + 40) {
+          ctx.beginPath();
+          ctx.moveTo(plat.x, plat.y);
+          ctx.lineTo(plat.x + 8, plat.y);
+          ctx.lineTo(plat.x + 8, embBottom);
+          ctx.lineTo(plat.x - 14, embBottom);
+          ctx.lineTo(plat.x - 10, ACT2_Z2_WATER_SURFACE_Y + 6);
+          ctx.lineTo(plat.x - 4, plat.y + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#385860';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(plat.x, plat.y);
+          ctx.lineTo(plat.x - 4, plat.y + 4);
+          ctx.lineTo(plat.x - 10, ACT2_Z2_WATER_SURFACE_Y + 6);
+          ctx.stroke();
+        }
+        const rx = plat.x + plat.w;
+        if (rx < ACT2_Z2_WIDTH && rx >= cameraX - 40 && rx <= cameraX + VIRTUAL_WIDTH + 40) {
+          ctx.beginPath();
+          ctx.moveTo(rx, plat.y);
+          ctx.lineTo(rx - 8, plat.y);
+          ctx.lineTo(rx - 8, embBottom);
+          ctx.lineTo(rx + 14, embBottom);
+          ctx.lineTo(rx + 10, ACT2_Z2_WATER_SURFACE_Y + 6);
+          ctx.lineTo(rx + 4, plat.y + 4);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#385860';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(rx, plat.y);
+          ctx.lineTo(rx + 4, plat.y + 4);
+          ctx.lineTo(rx + 10, ACT2_Z2_WATER_SURFACE_Y + 6);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
     } else {
-      // Carved broken stone jumping platform / marble bridge deck / bamboo-wood timber ledge in Act 2
+      // Carved broken stone jumping platform / marble bridge deck / bamboo-wood timber ledge / communal temple roofs
       const isAct2 = currentMap === 'act2_tan_vien';
+      const isTramThuy = currentMap === 'act2_tram_thuy' || currentMap === 'act2_bach_dang';
       const isBridge = plat.kind === 'bridge';
       const isShortcut = plat.kind === 'shortcut';
-      px(ctx, plat.x - 1, plat.y - 1, plat.w + 2, plat.h + 2, '#0b080a');
+      const isTempleRoof = currentMap === 'act2_tram_thuy' && plat.x >= 4300 && plat.x <= 6050 && plat.y <= 155;
+
+      px(ctx, plat.x - 1, plat.y - 1, plat.w + 2, plat.h + 2, '#081014');
       px(
         ctx,
         plat.x,
         plat.y,
         plat.w,
         plat.h,
-        isAct2
-          ? isBridge
-            ? '#4d3622'
-            : '#3d3324'
-          : isShortcut
-            ? '#332924'
-            : isBridge
-              ? '#2e2629'
-              : '#2c2328',
+        isTramThuy
+          ? isShortcut
+            ? '#523722'
+            : isTempleRoof
+              ? '#4f241f'
+              : isBridge
+                ? '#3b2c1e'
+                : '#23363b'
+          : isAct2
+            ? isBridge
+              ? '#4d3622'
+              : '#3d3324'
+            : isShortcut
+              ? '#332924'
+              : isBridge
+                ? '#2e2629'
+                : '#2c2328',
       );
       px(
         ctx,
@@ -1609,15 +1897,23 @@ function drawPlatforms(
         plat.y,
         plat.w,
         3,
-        isAct2
-          ? isBridge
-            ? '#7d5938'
-            : '#5c7d41'
-          : isShortcut
-            ? '#6b5542'
-            : isBridge
-              ? '#5a4d54'
-              : '#52444b',
+        isTramThuy
+          ? isShortcut
+            ? '#966b43'
+            : isTempleRoof
+              ? '#873d32'
+              : isBridge
+                ? '#6e5237'
+                : '#3f6369'
+          : isAct2
+            ? isBridge
+              ? '#7d5938'
+              : '#5c7d41'
+            : isShortcut
+              ? '#6b5542'
+              : isBridge
+                ? '#5a4d54'
+                : '#52444b',
       );
       px(
         ctx,
@@ -1625,21 +1921,37 @@ function drawPlatforms(
         plat.y + 1,
         plat.w - 4,
         1,
-        isAct2
-          ? isBridge
-            ? '#a87d52'
-            : '#86ab5e'
-          : isShortcut
-            ? '#997a5b'
-            : isBridge
-              ? '#7e6e78'
-              : '#73606a',
+        isTramThuy
+          ? isShortcut
+            ? '#d4a36a'
+            : isTempleRoof
+              ? '#bd6051'
+              : isBridge
+                ? '#9e7a54'
+                : '#679ca3'
+          : isAct2
+            ? isBridge
+              ? '#a87d52'
+              : '#86ab5e'
+            : isShortcut
+              ? '#997a5b'
+              : isBridge
+                ? '#7e6e78'
+                : '#73606a',
       );
 
+      // Curved upturned corners on flooded Vietnamese communal house roofs (Mái Đình Cổ)
+      if (isTempleRoof) {
+        px(ctx, plat.x - 5, plat.y - 3, 6, 3, '#873d32');
+        px(ctx, plat.x - 7, plat.y - 5, 4, 2, '#bd6051');
+        px(ctx, plat.x + plat.w - 1, plat.y - 3, 6, 3, '#873d32');
+        px(ctx, plat.x + plat.w + 3, plat.y - 5, 4, 2, '#bd6051');
+      }
+
       for (let cx = plat.x + 12; cx < plat.x + plat.w - 8; cx += 16) {
-        px(ctx, cx, plat.y, 1, plat.h, '#140f12');
-        px(ctx, cx - 5, plat.y + plat.h, 7, 3, isAct2 ? '#292216' : '#1a1418');
-        px(ctx, cx - 3, plat.y + plat.h + 3, 4, 2, '#120d10');
+        px(ctx, cx, plat.y, 1, plat.h, '#0d1517');
+        px(ctx, cx - 5, plat.y + plat.h, 7, 3, isTramThuy ? '#17272b' : isAct2 ? '#292216' : '#1a1418');
+        px(ctx, cx - 3, plat.y + plat.h + 3, 4, 2, '#0a1214');
       }
     }
   }
@@ -2156,6 +2468,48 @@ function drawProjectiles(
       px(ctx, tipX + (dir === 1 ? 1 : 0), cy - 1, 2, 2, isBlackFlame ? '#f2d9ff' : '#fff7cc');
       const tailX = dir === 1 ? cx - 9 : cx + 5;
       px(ctx, tailX, cy - 2, 4, 4, proj.reflected ? '#ffd24d' : isBlackFlame ? '#30104a' : '#d92626');
+    } else if (proj.kind === 'player_arrow' || proj.kind === 'player_heavy_arrow') {
+      // Player Bow / Longbow Parabolic Arrow rotated strictly along velocity vector!
+      const isHeavy = proj.kind === 'player_heavy_arrow';
+      const ang = Math.atan2(proj.vy, proj.vx);
+      if (isHeavy) {
+        drawHalo(ctx, atlas, 'halo_jade', cx, cy, 0.55, 0.72);
+      }
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      const len = isHeavy ? 18 : 14;
+      // Dark crisp outline + wooden/ironwood arrow shaft
+      ctx.fillStyle = '#120e0b';
+      ctx.fillRect(-len / 2 - 1, -2, len + 2, 4);
+      ctx.fillStyle = isHeavy ? '#92b886' : '#d4a464';
+      ctx.fillRect(-len / 2, -1, len - 3, 2);
+      // White/emerald fletching feathers at tail
+      ctx.fillStyle = isHeavy ? '#bbf7d0' : '#f5ebd6';
+      ctx.fillRect(-len / 2 - 1, -2, 4, 1);
+      ctx.fillRect(-len / 2 - 1, 1, 4, 1);
+      // Gleaming forged steel broadhead arrowhead
+      ctx.fillStyle = isHeavy ? '#e6fff5' : '#eef5ff';
+      ctx.fillRect(len / 2 - 4, -2, 4, 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(len / 2 - 1, -1, 3, 2);
+      ctx.restore();
+    } else if (proj.kind === 'heavy_slug') {
+      // Heavy Arquebus Lead Cannonball / Slug with billowing gunpowder smoke trail!
+      const dir = proj.vx >= 0 ? 1 : -1;
+      drawHalo(ctx, atlas, 'halo_amber', cx, cy, 0.95, 0.9);
+      // Trailing gunpowder smoke puffs
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      px(ctx, cx - dir * 8 - 3, cy - 3, 6, 6, '#8c8882');
+      ctx.globalAlpha = 0.32;
+      px(ctx, cx - dir * 15 - 4, cy - 4, 8, 8, '#66635e');
+      ctx.restore();
+      // Fiery molten lead slug core
+      px(ctx, cx - 5, cy - 4, 10, 8, '#1a110e');
+      px(ctx, cx - 4, cy - 3, 8, 6, '#e6581c');
+      px(ctx, cx - 2, cy - 2, 5, 4, '#ffd966');
+      px(ctx, cx + dir * 1, cy - 1, 2, 2, '#ffffff');
     } else if (proj.kind === 'forget_mist_wave') {
       // Bùa Vong Tình emerald mist wave
       const pulse = 0.8 + Math.sin(time * 22) * 0.2;
@@ -2240,12 +2594,20 @@ function drawProjectiles(
         const zy = proj.y + (z % 2 === 0 ? -2 : proj.h);
         px(ctx, zx, zy, 3, 2, proj.reflected ? '#ffffff' : '#ff4d6d');
       }
-    } else if (proj.kind === 'flintlock_bullet') {
-      // Blazing Súng Hỏa Mai silver-gold bullet streak!
+    } else if (proj.kind === 'flintlock_bullet' || proj.kind === 'enemy_flintlock_bullet') {
+      // Blazing flintlock bullet streak (silver-gold for player, fiery brass-crimson for Trần Hắc Thủy!)
       const dir = proj.vx >= 0 ? 1 : -1;
-      drawHalo(ctx, atlas, 'halo_gold', cx, cy, 0.52, 0.95);
-      px(ctx, cx - dir * 10, cy - 1, 10, 2, 'rgba(255, 212, 120, 0.72)');
-      px(ctx, cx - 3, cy - 1, 6, 3, '#f5c75c');
+      const isEnemy = proj.kind === 'enemy_flintlock_bullet' && !proj.reflected;
+      drawHalo(ctx, atlas, isEnemy ? 'halo_amber' : 'halo_gold', cx, cy, 0.56, 0.95);
+      px(
+        ctx,
+        cx - dir * 11,
+        cy - 1,
+        11,
+        2,
+        isEnemy ? 'rgba(255, 148, 82, 0.78)' : 'rgba(255, 212, 120, 0.72)',
+      );
+      px(ctx, cx - 3, cy - 1, 6, 3, isEnemy ? '#ff8a3d' : '#f5c75c');
       px(ctx, cx - 1, cy - 1, 3, 2, '#ffffff');
     } else if (proj.kind === 'hellfire_talisman') {
       // Piercing Crimson-Gold Daoist Fire Talisman ("Bùa Hỏa Ngục")!
@@ -2271,6 +2633,245 @@ function drawProjectiles(
       px(ctx, proj.x, proj.y + 3, proj.w, 4, '#1b1d24');
       px(ctx, proj.x + 2, proj.y + 4, proj.w - 4, 2, '#9aa8bd');
       px(ctx, cx + Math.sign(proj.vx || 1) * 7, cy - 3, 5, 6, '#e6eef7');
+    } else if (proj.kind === 'hac_thuy_orb') {
+      // Phù Thủy Sương Mù deflectable corrosive Hắc Thủy Orb!
+      const pulse = 0.8 + Math.sin(time * 24 + proj.x * 0.1) * 0.2;
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 0.95, pulse);
+      ctx.save();
+      ctx.fillStyle = '#042f2e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#2dd4bf';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#ccfbf1';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (proj.kind === 'hac_thuy_wave') {
+      // Đô Đốc Trần Hắc Thủy surging corrosive Hắc Thủy tidal ground wave!
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 1.15, 0.92);
+      px(ctx, proj.x, proj.y + 4, proj.w, proj.h - 4, '#042f2e');
+      px(ctx, proj.x + 2, proj.y + 2, proj.w - 4, proj.h - 4, '#0f766e');
+      px(ctx, proj.x + 3, proj.y, proj.w - 6, 4, '#2dd4bf');
+      for (let i = 0; i < 4; i++) {
+        const bx = proj.x + 2 + ((i * 6 + Math.floor(time * 28)) % Math.max(4, proj.w - 5));
+        const by = proj.y - 2 - (i % 2) * 2;
+        px(ctx, bx, by, 3, 3, '#ccfbf1');
+      }
+    } else if (proj.kind === 'poison_stake_arrow') {
+      // Xạ Thủ Ngọn Cọc venomous Tên Độc Hắc Thủy arrow
+      const ang = Math.atan2(proj.vy, proj.vx);
+      drawHalo(ctx, atlas, proj.reflected ? 'halo_gold' : 'halo_jade', cx, cy, 0.62, 0.9);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#062018';
+      ctx.fillRect(-8, -2, 16, 4);
+      ctx.fillStyle = proj.reflected ? '#fde047' : '#34d399';
+      ctx.fillRect(-7, -1, 13, 2);
+      ctx.fillStyle = proj.reflected ? '#ffffff' : '#a7f3d0';
+      ctx.fillRect(4, -2, 4, 4);
+      ctx.restore();
+    } else if (proj.kind === 'water_jet_breath') {
+      // Giao Long Con pressurized Hắc Thủy breath jet
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 0.95, 0.92);
+      px(ctx, proj.x, proj.y + 1, proj.w, proj.h - 2, '#0c4a6e');
+      px(ctx, proj.x + 2, proj.y + 2, proj.w - 4, Math.max(2, proj.h - 4), '#22d3ee');
+      px(ctx, proj.x + 4, cy - 1, Math.max(3, proj.w - 8), 2, '#ecfeff');
+    } else if (proj.kind === 'thuy_tinh_beam') {
+      // Thủy Tinh "Thủy Tiễn Xuyên Tâm" high-pressure dark-cyan water lance beam
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 1.35, 0.96);
+      px(ctx, proj.x, proj.y, proj.w, proj.h, '#062b38');
+      px(ctx, proj.x + 2, proj.y + 2, proj.w - 4, Math.max(3, proj.h - 4), '#06b6d4');
+      px(ctx, proj.x + 4, cy - 2, Math.max(4, proj.w - 8), 4, '#cffafe');
+      px(ctx, proj.x + 6, cy - 1, Math.max(4, proj.w - 12), 2, '#ffffff');
+    } else if (proj.kind === 'thuy_tinh_meteor') {
+      // Thủy Tinh "Thiên Hà Nghịch Lưu" suspended sky Hắc Thủy orb + ground target warning ripple!
+      const pulse = 0.8 + Math.sin(time * 22 + proj.x * 0.09) * 0.2;
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 1.15, pulse);
+      // Telegraph target ripple directly beneath orb on Boss Arena floor
+      if (proj.vy <= 15) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(34, 211, 238, ${(0.55 + Math.sin(time * 16) * 0.3).toFixed(2)})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(cx, ACT2_Z3_ARENA_FLOOR_Y - 2, 13, 3.6, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(165, 243, 252, 0.35)';
+        ctx.setLineDash([3, 4]);
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + 7);
+        ctx.lineTo(cx, ACT2_Z3_ARENA_FLOOR_Y - 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.fillStyle = '#042f2e';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#22d3ee';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = '#cffafe';
+      ctx.beginPath();
+      ctx.arc(cx, cy, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (proj.kind === 'thuy_tinh_tsunami') {
+      // Thủy Tinh "Hải Triều Dâng Trào" towering full-arena tidal wall!
+      const dir = proj.vx >= 0 ? 1 : -1;
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 1.9, 0.92);
+      ctx.save();
+      const tGrad = ctx.createLinearGradient(0, proj.y, 0, proj.y + proj.h);
+      tGrad.addColorStop(0, 'rgba(165, 243, 252, 0.92)');
+      tGrad.addColorStop(0.24, 'rgba(6, 182, 212, 0.85)');
+      tGrad.addColorStop(0.68, 'rgba(8, 72, 82, 0.92)');
+      tGrad.addColorStop(1, 'rgba(4, 30, 36, 0.96)');
+      ctx.fillStyle = tGrad;
+      ctx.beginPath();
+      if (dir > 0) {
+        ctx.moveTo(proj.x, proj.y + proj.h);
+        ctx.lineTo(proj.x, proj.y + 10);
+        ctx.quadraticCurveTo(proj.x + proj.w * 0.65, proj.y - 6, proj.x + proj.w + 8, proj.y + 8);
+        ctx.quadraticCurveTo(proj.x + proj.w - 4, proj.y + 18, proj.x + proj.w, proj.y + proj.h);
+      } else {
+        ctx.moveTo(proj.x + proj.w, proj.y + proj.h);
+        ctx.lineTo(proj.x + proj.w, proj.y + 10);
+        ctx.quadraticCurveTo(proj.x + proj.w * 0.35, proj.y - 6, proj.x - 8, proj.y + 8);
+        ctx.quadraticCurveTo(proj.x + 4, proj.y + 18, proj.x, proj.y + proj.h);
+      }
+      ctx.closePath();
+      ctx.fill();
+      // Foaming crest curls
+      ctx.strokeStyle = '#ecfeff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(proj.x + 2, proj.y + 6);
+      ctx.quadraticCurveTo(cx, proj.y - 4, proj.x + proj.w - 2, proj.y + 6);
+      ctx.stroke();
+      ctx.restore();
+    } else if (proj.kind === 'thuy_tinh_crescent') {
+      // Thủy Tinh "Phản Chấn Thủy Kính" deflectable water-blade crescent!
+      const dir = proj.vx >= 0 ? 1 : -1;
+      drawHalo(ctx, atlas, proj.reflected ? 'halo_gold' : 'halo_soul', cx, cy, 1.15, 0.95);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(dir, 1);
+      ctx.strokeStyle = proj.reflected ? '#facc15' : '#06b6d4';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(-4, 0, 14, -1.2, 1.2);
+      ctx.stroke();
+      ctx.strokeStyle = proj.reflected ? '#ffffff' : '#ecfeff';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(-3, 0, 15, -1.1, 1.1);
+      ctx.stroke();
+      ctx.restore();
+    } else if (proj.kind === 'thuy_tinh_spear') {
+      // Phase 2 aerial diagonal Hắc Thủy spear volley
+      const ang = Math.atan2(proj.vy, proj.vx);
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 0.85, 0.94);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#083344';
+      ctx.fillRect(-13, -3, 26, 6);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fillRect(-11, -2, 22, 4);
+      ctx.fillStyle = '#ecfeff';
+      ctx.fillRect(4, -1, 9, 2);
+      ctx.restore();
+    } else if (proj.kind === 'player_water_dragon') {
+      // Player Boss-Soul Spell "Thủy Long Cuồng Nộ" surging jade-cyan water dragon wave!
+      const dir = proj.vx >= 0 ? 1 : -1;
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 1.65, 0.96);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(dir, 1);
+      // Coiling serpentine water body & glowing dragon jaws
+      ctx.fillStyle = '#0e7490';
+      ctx.beginPath();
+      ctx.ellipse(-8, 0, 18, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#22d3ee';
+      ctx.beginPath();
+      ctx.ellipse(2, -1, 15, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ecfeff';
+      ctx.beginPath();
+      ctx.moveTo(10, -7);
+      ctx.lineTo(22, -2);
+      ctx.lineTo(14, 2);
+      ctx.lineTo(20, 6);
+      ctx.lineTo(8, 6);
+      ctx.closePath();
+      ctx.fill();
+      // Glowing dragon eye
+      px(ctx, 11, -3, 2, 2, '#fde047');
+      ctx.restore();
+    } else if (proj.kind === 'player_lightning_spear') {
+      // Lôi Quang Chú: high-velocity golden-cyan lightning spear!
+      const dir = proj.vx >= 0 ? 1 : -1;
+      const flicker = Math.sin(time * 42 + proj.x * 0.2) > 0 ? 1 : -1;
+      drawHalo(ctx, atlas, 'halo_gold', cx, cy, 1.35, 0.96);
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 1.0, 0.85);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(dir, 1);
+      // Outer cyan-gold electric spear aura
+      px(ctx, -18, -3, 34, 6, '#0284c7');
+      px(ctx, -15, -2, 30, 4, '#38bdf8');
+      px(ctx, -12, -1, 28, 2, '#fde047');
+      px(ctx, 4, -1, 14, 2, '#ffffff');
+      // Jagged lightning crackle forks
+      px(ctx, -10, -4 * flicker, 6, 1, '#fef08a');
+      px(ctx, -2, 3 * flicker, 7, 1, '#7dd3fc');
+      px(ctx, 7, -3 * flicker, 5, 1, '#ffffff');
+      ctx.restore();
+    } else if (proj.kind === 'player_frost_shard') {
+      // Hàn Sương Trận: razor-sharp faceted ice shard
+      const ang = Math.atan2(proj.vy, proj.vx);
+      drawHalo(ctx, atlas, 'halo_buff_blue', cx, cy, 0.82, 0.9);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      ctx.fillStyle = '#0369a1';
+      ctx.beginPath();
+      ctx.moveTo(11, 0);
+      ctx.lineTo(-4, -4);
+      ctx.lineTo(-10, 0);
+      ctx.lineTo(-4, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#7dd3fc';
+      ctx.beginPath();
+      ctx.moveTo(9, 0);
+      ctx.lineTo(-3, -2.5);
+      ctx.lineTo(-7, 0);
+      ctx.lineTo(-3, 2.5);
+      ctx.closePath();
+      ctx.fill();
+      px(ctx, -2, -1, 9, 2, '#f0f9ff');
+      ctx.restore();
+    } else if (proj.kind === 'player_blood_dart') {
+      // Huyết Tiễn Thuật: homing crimson blood-needle
+      const ang = Math.atan2(proj.vy, proj.vx);
+      drawHalo(ctx, atlas, 'halo_crimson', cx, cy, 0.72, 0.92);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(ang);
+      px(ctx, -10, -2, 18, 4, '#4c0519');
+      px(ctx, -8, -1, 16, 2, '#e11d48');
+      px(ctx, 2, -1, 7, 2, '#fda4af');
+      px(ctx, 6, -1, 3, 1, '#fff1f2');
+      ctx.restore();
     } else {
       // Mạnh Bà sweeping glowing emerald Canh Vong Tình ground wave!
       drawHalo(ctx, atlas, 'halo_jade', cx, cy, 1.05, 0.9);
@@ -2660,14 +3261,15 @@ function drawWorldItems(
       item.kind === 'ruong_khoi_than_thiet_lon' ||
       item.kind === 'ruong_chia_khoa' ||
       item.kind === 'ruong_giap_tran_nam' ||
-      item.kind === 'ruong_chia_khoa_nam_thien'
+      item.kind === 'ruong_chia_khoa_nam_thien' ||
+      item.kind === 'ruong_thuy_hanh_phu'
     ) {
       const sprite = item.collected ? chestOpen : chestClosed;
       if (!item.collected) {
         drawItemLightBeam(ctx, item.x, item.y, true, time);
         const pulse = 0.75 + Math.sin(time * 3.8 + item.x * 0.02) * 0.22;
         const haloKey =
-          item.kind === 'ruong_chia_khoa'
+          item.kind === 'ruong_chia_khoa' || item.kind === 'ruong_thuy_hanh_phu'
             ? 'halo_jade'
             : item.kind === 'ruong_than_thiet' ||
                 item.kind === 'ruong_khoi_than_thiet_lon' ||
@@ -2678,6 +3280,64 @@ function drawWorldItems(
         drawHalo(ctx, atlas, haloKey, item.x, item.y - 11, 0.92, pulse);
       }
       drawBaked(ctx, sprite, item.x - sprite.width / 2, item.y - sprite.bottomRow, 1, 1);
+      continue;
+    }
+
+    if (
+      item.kind === 'ruong_manh_bau_ruou' ||
+      item.kind === 'ruong_hat_giong_co_thu' ||
+      item.kind === 'ruong_bach_dang_secret'
+    ) {
+      // Ornate Heavy Iron Chest (Rương Sắt Cổ) with riveted iron bands & subtle golden glints
+      const cx = Math.round(item.x);
+      const by = Math.round(item.y + 14);
+      const isSeed =
+        item.kind === 'ruong_hat_giong_co_thu' || item.kind === 'ruong_bach_dang_secret';
+      if (!item.collected) {
+        drawItemLightBeam(ctx, cx, by - 4, true, time);
+        const pulse = 0.72 + Math.sin(time * 3.6 + cx * 0.03) * 0.24;
+        drawHalo(ctx, atlas, isSeed ? 'halo_jade' : 'halo_gold', cx, by - 11, 0.92, pulse);
+      }
+      // Heavy iron chest body (22x14)
+      px(ctx, cx - 11, by - 13, 22, 13, '#0b0e14');
+      px(ctx, cx - 10, by - 12, 20, 11, '#222b36');
+      px(ctx, cx - 9, by - 11, 18, 9, '#313d4d');
+      // Heavy arched iron lid (open or closed)
+      if (item.collected) {
+        px(ctx, cx - 11, by - 19, 22, 6, '#151c24');
+        px(ctx, cx - 9, by - 18, 18, 4, '#2a3442');
+        px(ctx, cx - 9, by - 12, 18, 3, '#0b0e14');
+      } else {
+        px(ctx, cx - 11, by - 15, 22, 5, '#18202a');
+        px(ctx, cx - 10, by - 14, 20, 3, '#3b4a5e');
+        px(ctx, cx - 8, by - 14, 16, 1, '#64748b');
+      }
+      // Vertical reinforced iron straps & rivets
+      px(ctx, cx - 8, by - 14, 3, 13, '#171f29');
+      px(ctx, cx + 5, by - 14, 3, 13, '#171f29');
+      px(ctx, cx - 7, by - 12, 1, 2, '#94a3b8');
+      px(ctx, cx + 6, by - 12, 1, 2, '#94a3b8');
+      px(ctx, cx - 7, by - 5, 1, 2, '#94a3b8');
+      px(ctx, cx + 6, by - 5, 1, 2, '#94a3b8');
+      // Ornate golden lockplate & shimmering glint
+      px(ctx, cx - 2, by - 11, 4, 5, '#92671d');
+      px(ctx, cx - 1, by - 10, 2, 3, isSeed ? '#6ee7b7' : '#fde047');
+      if (!item.collected && Math.sin(time * 5.2 + cx) > 0.35) {
+        px(ctx, cx - 1, by - 13, 2, 2, '#fffbeb');
+      }
+      continue;
+    }
+
+    if (item.kind === 'corpse_giai_doc') {
+      // Fallen dike soldier corpse cradling scroll & antidote vials (stays visible after looting)
+      px(ctx, item.x - 10, item.y - 5, 20, 5, '#1d2b2e');
+      px(ctx, item.x - 8, item.y - 7, 12, 4, '#364d4f');
+      px(ctx, item.x + 5, item.y - 6, 5, 5, '#4b3428'); // helmet/head slumped
+      px(ctx, item.x - 12, item.y - 8, 5, 8, '#593d2b'); // splintered shield
+      if (!item.collected) {
+        drawItemLightBeam(ctx, item.x, item.y - 4, true, time);
+        drawHalo(ctx, atlas, 'halo_soul', item.x, item.y - 9, 0.85, 0.72 + Math.sin(time * 4) * 0.22);
+      }
       continue;
     }
 
@@ -2695,6 +3355,27 @@ function drawWorldItems(
         1,
         1,
       );
+    } else if (item.kind === 'spell_scroll') {
+      // Glowing discoverable Act 2 Spell Scroll floating above weathered shrine stone!
+      const isThunder = item.spellId === 'loi_quang_chu';
+      const isFrost = item.spellId === 'han_suong_tran';
+      const haloKey = isThunder ? 'halo_gold' : isFrost ? 'halo_buff_blue' : 'halo_crimson';
+      const outerCol = isThunder ? '#0c4a6e' : isFrost ? '#0c2d48' : '#4c0519';
+      const bodyCol = isThunder ? '#38bdf8' : isFrost ? '#7dd3fc' : '#e11d48';
+      const coreCol = isThunder ? '#fef08a' : isFrost ? '#f0f9ff' : '#fda4af';
+      const pulse = 0.78 + Math.sin(time * 4.5 + item.x * 0.04) * 0.22;
+      drawItemLightBeam(ctx, item.x, item.y, true, time);
+      drawHalo(ctx, atlas, haloKey, item.x, item.y - 12 + bob, 1.05, pulse);
+      // Small weathered stone altar plinth
+      px(ctx, item.x - 8, item.y - 3, 16, 3, '#1f2937');
+      px(ctx, item.x - 6, item.y - 5, 12, 2, '#374151');
+      // Floating glowing Daoist scroll / talisman
+      px(ctx, item.x - 5, item.y - 18 + bob, 10, 12, outerCol);
+      px(ctx, item.x - 4, item.y - 17 + bob, 8, 10, bodyCol);
+      px(ctx, item.x - 2, item.y - 15 + bob, 4, 6, coreCol);
+      // Wooden scroll rollers top & bottom
+      px(ctx, item.x - 6, item.y - 19 + bob, 12, 2, '#92671d');
+      px(ctx, item.x - 6, item.y - 7 + bob, 12, 2, '#92671d');
     } else if (item.kind === 'herb_drop') {
       drawItemLightBeam(ctx, item.x, item.y + 10, false, time);
       if (item.herbId === 'hoa_u_lan') {
@@ -2707,6 +3388,56 @@ function drawWorldItems(
         px(ctx, item.x - 2, item.y - 4 + bob, 5, 3, '#6ccdff');
         px(ctx, item.x - 1, item.y - 6 + bob, 3, 2, '#9ee2ff');
         px(ctx, item.x, item.y - 4 + bob, 1, 2, '#eefaff');
+      } else if (item.herbId === 'thuy_lien_den') {
+        const pulse = 0.8 + Math.sin(time * 4.5 + item.x) * 0.2;
+        drawHalo(ctx, atlas, 'halo_jade', item.x, item.y - 2 + bob, 0.82, pulse);
+        // Dark lotus pad & black petals with glowing emerald-cyan rim
+        px(ctx, item.x - 5, item.y + 3 + bob, 11, 2, '#0b2928');
+        px(ctx, item.x - 4, item.y + 3 + bob, 9, 1, '#185450');
+        px(ctx, item.x - 4, item.y - 4 + bob, 9, 7, '#081214');
+        px(ctx, item.x - 3, item.y - 3 + bob, 7, 5, '#132226');
+        px(ctx, item.x - 4, item.y - 3 + bob, 1, 3, '#3bf5d0');
+        px(ctx, item.x + 4, item.y - 3 + bob, 1, 3, '#3bf5d0');
+        px(ctx, item.x - 2, item.y - 5 + bob, 5, 2, '#3bf5d0');
+        px(ctx, item.x - 1, item.y - 3 + bob, 3, 3, '#0e171a');
+        px(ctx, item.x, item.y - 2 + bob, 1, 1, '#b8fff3');
+      } else if (item.herbId === 're_da_ngan_nam') {
+        const pulse = 0.78 + Math.sin(time * 3.8 + item.x) * 0.18;
+        drawHalo(ctx, atlas, 'halo_gold', item.x, item.y - 2 + bob, 0.78, pulse);
+        // Gnarled golden-bark ancient banyan root cluster
+        px(ctx, item.x - 5, item.y - 2 + bob, 11, 8, '#170f08');
+        px(ctx, item.x - 2, item.y - 4 + bob, 5, 7, '#754718');
+        px(ctx, item.x - 1, item.y - 3 + bob, 3, 5, '#c98a2c');
+        px(ctx, item.x - 5, item.y + 2 + bob, 4, 3, '#965d1e');
+        px(ctx, item.x + 2, item.y + 2 + bob, 4, 3, '#965d1e');
+        px(ctx, item.x - 4, item.y + 1 + bob, 2, 1, '#f7cd63');
+        px(ctx, item.x + 3, item.y + 1 + bob, 2, 1, '#f7cd63');
+        px(ctx, item.x, item.y - 5 + bob, 2, 2, '#499e57');
+      } else if (item.herbId === 'suong_mu_thao') {
+        const pulse = 0.8 + Math.sin(time * 4.2 + item.x) * 0.2;
+        drawHalo(ctx, atlas, 'halo_buff_blue', item.x, item.y - 3 + bob, 0.82, pulse);
+        // Silvery-white mist-fern fronds curving outward
+        px(ctx, item.x - 5, item.y - 6 + bob, 11, 11, '#0d1520');
+        px(ctx, item.x, item.y - 5 + bob, 1, 10, '#8ba6bf');
+        px(ctx, item.x - 3, item.y - 4 + bob, 3, 2, '#d9ecff');
+        px(ctx, item.x + 1, item.y - 4 + bob, 3, 2, '#d9ecff');
+        px(ctx, item.x - 4, item.y - 1 + bob, 4, 2, '#b9d4ed');
+        px(ctx, item.x + 1, item.y - 1 + bob, 4, 2, '#b9d4ed');
+        px(ctx, item.x - 2, item.y + 2 + bob, 5, 2, '#7d9ab5');
+        px(ctx, item.x, item.y - 6 + bob, 1, 2, '#ffffff');
+      } else if (item.herbId === 'huyet_duong_xi') {
+        const pulse = 0.82 + Math.sin(time * 5.2 + item.x) * 0.18;
+        drawHalo(ctx, atlas, 'halo_crimson', item.x, item.y - 3 + bob, 0.82, pulse);
+        // Ember-crimson fern fronds with glowing ember tips
+        px(ctx, item.x - 5, item.y - 6 + bob, 11, 11, '#170709');
+        px(ctx, item.x, item.y - 5 + bob, 1, 10, '#69141a');
+        px(ctx, item.x - 3, item.y - 4 + bob, 3, 2, '#d92b2b');
+        px(ctx, item.x + 1, item.y - 4 + bob, 3, 2, '#d92b2b');
+        px(ctx, item.x - 4, item.y - 1 + bob, 4, 2, '#a81c22');
+        px(ctx, item.x + 1, item.y - 1 + bob, 4, 2, '#a81c22');
+        px(ctx, item.x - 4, item.y - 5 + bob, 1, 1, '#ff9947');
+        px(ctx, item.x + 4, item.y - 5 + bob, 1, 1, '#ff9947');
+        px(ctx, item.x, item.y - 6 + bob, 1, 2, '#ffd175');
       } else {
         const color =
           item.herbId === 'bi_ngan'
@@ -2853,14 +3584,19 @@ function drawPlayer(
 
   // Subtle circular herb buff aura glow behind warrior
   if (p.activeBuffs.length > 0 && p.action !== 'dead') {
+    const primaryHerb = p.activeBuffs[0].herbId;
     const haloKey =
-      p.activeBuffs[0].herbId === 'bi_ngan'
+      primaryHerb === 'bi_ngan' || primaryHerb === 'huyet_duong_xi'
         ? 'halo_buff_red'
-        : p.activeBuffs[0].herbId === 'bun_lanh' || p.activeBuffs[0].herbId === 'hoa_u_lan'
+        : primaryHerb === 'bun_lanh' ||
+            primaryHerb === 'hoa_u_lan' ||
+            primaryHerb === 'suong_mu_thao'
           ? 'halo_buff_blue'
-          : p.activeBuffs[0].herbId === 'mat_dang'
+          : primaryHerb === 'mat_dang' || primaryHerb === 'thuy_lien_den'
             ? 'halo_jade'
-            : 'halo_buff_ash';
+            : primaryHerb === 're_da_ngan_nam'
+              ? 'halo_gold'
+              : 'halo_buff_ash';
     drawHalo(ctx, atlas, haloKey, cx, bottomY - 18, 1.0, 0.85);
   }
 
@@ -3270,109 +4006,129 @@ function drawEnemy(
       drawHalo(ctx, atlas, 'halo_crimson', info.mouthPos.x, info.mouthPos.y, 1.15, pulse);
     }
   } else if (e.type === 'moc_tinh') {
-    // Act 2: Mộc Tinh — Ambush Forest Demon disguised in shadowy brush with glowing purple-crimson eyes!
-    const bob = Math.round(Math.sin(time * 4 + e.x) * 1);
-    const isHit = variant === 'flash';
+    // Act 2: Mộc Tinh Ẩn Mình — Detailed 2D Procedural Skeletal Rig (bark-and-moss demon with branch horns & claws)
     if (e.ambushHidden) {
-      // Disguised dark-violet mossy brush clump with glowing eyes peering out
-      topBarY = bottomY - 22;
-      px(ctx, cx - 14, bottomY - 14, 28, 14, '#15121a');
-      px(ctx, cx - 12, bottomY - 18, 24, 10, '#221a29');
-      px(ctx, cx - 9, bottomY - 20, 18, 6, '#2a3822');
-      px(ctx, cx - 11, bottomY - 8, 22, 4, '#3b1d4a'); // Hắc Linh root tendrils
-      const eyeGlow = 0.65 + Math.sin(time * 6 + e.x) * 0.35;
-      drawHalo(ctx, atlas, 'halo_violet', cx, bottomY - 11, 0.45, eyeGlow);
-      px(ctx, cx - 4, bottomY - 12, 2, 2, '#ff3b6b');
-      px(ctx, cx + 2, bottomY - 12, 2, 2, '#ff3b6b');
+      // Veiled inside an organic lush-moss fern thicket with subtle creeping Hắc Linh tendrils & glowing violet eyes!
+      const info = renderMocTinhRig(ctx, e, time, variant);
+      topBarY = info.topY;
+      ctx.save();
+      // Organic curved dark-forest fern & mossy foliage foreground camouflage
+      ctx.fillStyle = '#0d261a';
+      ctx.beginPath();
+      ctx.arc(cx - 8, bottomY - 7, 10, Math.PI, 0);
+      ctx.arc(cx + 8, bottomY - 6, 9, Math.PI, 0);
+      ctx.arc(cx, bottomY - 12, 11, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = '#1e5638';
+      ctx.beginPath();
+      ctx.arc(cx - 5, bottomY - 9, 8, Math.PI, 0);
+      ctx.arc(cx + 6, bottomY - 8, 7, Math.PI, 0);
+      ctx.fill();
+      // Subtle creeping dark-purple Hắc Linh root tendrils
+      ctx.strokeStyle = 'rgba(147, 51, 234, 0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - 13, bottomY - 2);
+      ctx.quadraticCurveTo(cx - 5, bottomY - 9, cx + 2, bottomY - 3);
+      ctx.quadraticCurveTo(cx + 8, bottomY - 8, cx + 14, bottomY - 2);
+      ctx.stroke();
+      ctx.restore();
+      const eyeGlow = 0.7 + Math.sin(time * 6 + e.x) * 0.3;
+      drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 2, bottomY - 14, 0.5, eyeGlow);
+      px(ctx, cx + e.facing * 2 - 2, bottomY - 15, 2, 2, '#f0abfc');
+      px(ctx, cx + e.facing * 2 + 2, bottomY - 15, 2, 2, '#f0abfc');
     } else {
-      topBarY = bottomY - 38;
-      const bodyCol = isHit ? '#ffffff' : '#2d212b';
-      const barkCol = isHit ? '#ffe0eb' : '#4a3529';
-      const veinCol = isHit ? '#ff6688' : '#a84dff';
-      // Gnarled root legs
-      px(ctx, cx - 7, bottomY - 10, 4, 10, barkCol);
-      px(ctx, cx + 3, bottomY - 10, 4, 10, barkCol);
-      // Twisted mossy bark torso with Hắc Linh violet veins
-      px(ctx, cx - 9, bottomY - 26 + bob, 18, 17, bodyCol);
-      px(ctx, cx - 7, bottomY - 25 + bob, 14, 14, barkCol);
-      px(ctx, cx - 2, bottomY - 23 + bob, 4, 10, veinCol);
-      // Branching antler twigs & glowing crimson-violet eyes
-      px(ctx, cx - 6, bottomY - 33 + bob, 12, 8, bodyCol);
-      px(ctx, cx - 9, bottomY - 38 + bob, 3, 6, '#3b522c');
-      px(ctx, cx + 6, bottomY - 38 + bob, 3, 6, '#3b522c');
-      px(ctx, cx + e.facing * 2 - 2, bottomY - 30 + bob, 2, 2, '#ff3b6b');
-      px(ctx, cx + e.facing * 2 + 2, bottomY - 30 + bob, 2, 2, '#ff3b6b');
-      // Long clawed vine arms
-      const armReach = e.state === 'attack' ? 14 : e.state === 'windup' ? -5 : 4;
-      px(ctx, cx + e.facing * (4 + armReach) - 3, bottomY - 22 + bob, 8, 4, barkCol);
-      px(ctx, cx + e.facing * (8 + armReach) - 2, bottomY - 22 + bob, 5, 3, '#ff4d79');
-      if (e.state === 'attack') {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(210, 82, 255, 0.85)';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(cx + e.facing * 12, bottomY - 18, 20, -1.1, 1.1);
-        ctx.stroke();
-        ctx.restore();
+      const info = renderMocTinhRig(ctx, e, time, variant);
+      topBarY = info.topY;
+      if (e.state === 'windup') {
+        drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 10, bottomY - 20, 0.7, 0.85);
       }
     }
   } else if (e.type === 'tan_binh') {
-    // Act 2: Tàn Binh Hắc Hóa — Corrupted 16th-century Lê–Mạc foot soldier in lacquered armor & nón lính
-    const bob = Math.round(Math.sin(time * 5 + e.x) * 1);
-    const isHit = variant === 'flash';
-    topBarY = bottomY - 36;
-    drawHalo(ctx, atlas, 'halo_violet', cx, bottomY - 20, 0.52, 0.36);
-    // Boots & greaves
-    px(ctx, cx - 5, bottomY - 10, 4, 10, isHit ? '#ffffff' : '#1b171c');
-    px(ctx, cx + 1, bottomY - 10, 4, 10, isHit ? '#ffffff' : '#1b171c');
-    // Dark crimson-bronze Lê-Mạc lamellar tunic (áo giáp vảy sơn son)
-    px(ctx, cx - 7, bottomY - 24 + bob, 14, 15, isHit ? '#ffffff' : '#3a1a22');
-    px(ctx, cx - 5, bottomY - 23 + bob, 10, 12, isHit ? '#ffe6cc' : '#5e232e');
-    px(ctx, cx - 6, bottomY - 17 + bob, 12, 2, '#9c783c'); // brass belt
-    px(ctx, cx - 3, bottomY - 21 + bob, 6, 3, '#a84dff'); // Hắc Linh corruption core
-    // Head & lacquered Vietnamese conical war hat (nón lính cổ)
-    px(ctx, cx - 4, bottomY - 29 + bob, 8, 5, '#2b2226');
-    px(ctx, cx + e.facing * 1, bottomY - 27 + bob, 2, 1, '#c084fc'); // corrupted eye
-    px(ctx, cx - 9, bottomY - 31 + bob, 18, 2, '#24171c');
-    px(ctx, cx - 6, bottomY - 33 + bob, 12, 2, '#4a252d');
-    px(ctx, cx - 3, bottomY - 35 + bob, 6, 2, '#7a4f2b');
-    px(ctx, cx - 1, bottomY - 37 + bob, 2, 2, '#d4a653'); // brass spike finial
-    // Polearm Spear (Trường Thương)
-    const thrust = e.state === 'attack' ? 14 : e.state === 'windup' ? -7 : 0;
-    const spearX = cx + e.facing * (4 + thrust);
-    px(ctx, spearX - 10, bottomY - 19 + bob, 26, 2, '#5c4028');
-    px(
-      ctx,
-      e.facing === 1 ? spearX + 14 : spearX - 16,
-      bottomY - 20 + bob,
-      6,
-      4,
-      e.state === 'windup' ? '#ffcf54' : '#c9d6e3',
-    );
+    // Act 2: Tàn Binh Nhiễm Hắc Khí — Multi-jointed Lê-era Warrior Skeletal Rig (iron helm, lamellar armor, spear/broadsword)
+    drawHalo(ctx, atlas, 'halo_violet', cx, bottomY - 20, 0.45, 0.28);
+    const info = renderTanBinhRig(ctx, e, time, variant);
+    topBarY = info.topY;
     if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_windup', cx + e.facing * 12, bottomY - 19 + bob, 0.75, 0.9);
+      drawHalo(ctx, atlas, 'halo_windup', info.tipPos.x, info.tipPos.y, 0.72, 0.9);
     }
   } else if (e.type === 'cung_thu_lua_den') {
-    // Act 2: Cung Thủ Lửa Đen — Bamboo-perch archer with black-violet flame bow!
-    const bob = Math.round(Math.sin(time * 3.5 + e.x) * 1);
-    const isHit = variant === 'flash';
-    topBarY = bottomY - 35;
-    drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 8, bottomY - 20, 0.58, 0.48);
-    px(ctx, cx - 5, bottomY - 10, 4, 10, '#18141c');
-    px(ctx, cx + 1, bottomY - 10, 4, 10, '#18141c');
-    px(ctx, cx - 6, bottomY - 24 + bob, 12, 14, isHit ? '#ffffff' : '#24182e');
-    px(ctx, cx - 4, bottomY - 22 + bob, 8, 10, isHit ? '#e9d5ff' : '#3e2752');
-    // Hooded head & glowing violet eyes
-    px(ctx, cx - 5, bottomY - 32 + bob, 10, 8, '#1a1122');
-    px(ctx, cx + e.facing * 2 - 1, bottomY - 29 + bob, 2, 2, '#d8b4fe');
-    // Curved Dark-Flame Bow
-    const bowX = cx + e.facing * 8;
-    px(ctx, bowX, bottomY - 27 + bob, 2, 16, '#581c87');
-    px(ctx, bowX - e.facing * 2, bottomY - 28 + bob, 2, 3, '#c084fc');
-    px(ctx, bowX - e.facing * 2, bottomY - 13 + bob, 2, 3, '#c084fc');
+    // Act 2: Cung Thủ Lửa Đen — Hooded Archer Skeletal Rig with quiver & visibly drawing dark-flame warbow!
+    drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 6, bottomY - 21, 0.48, 0.34);
+    const info = renderCungThuLuaDenRig(ctx, e, time, variant);
+    topBarY = info.topY;
     if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_violet', bowX + e.facing * 2, bottomY - 19 + bob, 0.95, 1.0);
-      px(ctx, bowX - 2, bottomY - 20 + bob, 8, 2, '#e879f9');
+      drawHalo(ctx, atlas, 'halo_violet', info.bowPos.x, info.bowPos.y, 0.88, 0.95);
+    }
+  } else if (e.type === 'linh_thuy_binh') {
+    // Act 2 Zone 2: Lính Thủy Binh Đắm Tàu — Barnacle-rusted naval halberdier skeletal rig
+    const info = renderLinhThuyBinhRig(ctx, e, time);
+    topBarY = info.topY;
+    if (e.state === 'windup') {
+      drawHalo(ctx, atlas, 'halo_soul', cx + e.facing * 14, bottomY - 20, 0.72, 0.88);
+    }
+  } else if (e.type === 'thuy_quy_phuc_kich') {
+    // Act 2 Zone 2: Thủy Quỷ Phục Kích — Submerged amphibious finned demon skeletal rig
+    const info = renderThuyQuyRig(ctx, e, time);
+    topBarY = info.topY;
+    if (!e.ambushHidden && e.state === 'windup') {
+      drawHalo(ctx, atlas, 'halo_soul', cx + e.facing * 10, bottomY - 18, 0.65, 0.82);
+    }
+  } else if (e.type === 'phu_thuy_suong_mu') {
+    // Act 2 Zone 2: Phù Thủy Sương Mù — Floating tattered-robe spirit casting Hắc Thủy Orbs
+    drawHalo(ctx, atlas, 'halo_soul', cx, bottomY - 22, 0.52, 0.28);
+    const info = renderPhuThuySuongMuRig(ctx, e, time);
+    topBarY = info.topY;
+    if (e.state === 'windup') {
+      drawHalo(ctx, atlas, 'halo_soul', info.orbPos.x, info.orbPos.y, 0.86, 0.92);
+    }
+  } else if (e.type === 'tran_hac_thuy') {
+    // Act 2 Zone 2 Mini-Boss: Đô Đốc Sa Ngã – Trần Hắc Thủy (Player-Proportioned Human Duelist!)
+    const info = renderTranHacThuyRig(ctx, e, time, variant);
+    topBarY = info.topY;
+    if (e.state === 'guard') {
+      drawHalo(ctx, atlas, 'halo_gold', cx + e.facing * 8, bottomY - 22, 0.75, 0.82);
+    } else if (e.state === 'windup') {
+      const windupHalo =
+        e.bossMove === 'duelist_flintlock'
+          ? 'halo_amber'
+          : e.bossMove === 'duelist_riposte'
+            ? 'halo_crimson'
+            : 'halo_soul';
+      drawHalo(ctx, atlas, windupHalo, cx + e.facing * 12, bottomY - 22, 0.85, 0.9);
+    }
+  } else if (e.type === 'tuong_dam_tau') {
+    const info = renderTuongDamTauRig(ctx, e, time, variant);
+    topBarY = info.topY;
+    if (e.state === 'windup') {
+      drawHalo(ctx, atlas, 'halo_windup', cx + e.facing * 14, bottomY - 24, 0.85, 0.92);
+    }
+  } else if (e.type === 'xa_thu_ngon_coc') {
+    const info = renderXaThuNgonCocRig(ctx, e, time, variant);
+    topBarY = info.topY;
+    if (e.state === 'windup') {
+      drawHalo(ctx, atlas, 'halo_jade', info.bowPos.x, info.bowPos.y, 0.78, 0.9);
+    }
+  } else if (e.type === 'giao_long_con') {
+    const info = renderGiaoLongConRig(ctx, e, time, variant);
+    topBarY = info.topY;
+    if (e.state === 'windup') {
+      drawHalo(ctx, atlas, 'halo_soul', info.mouthPos.x, info.mouthPos.y, 0.72, 0.9);
+    }
+  } else if (e.type === 'thuy_tinh') {
+    const info = renderThuyTinhRig(ctx, e, time, variant);
+    topBarY = info.topY;
+    if (e.state === 'windup' && !e.introPose) {
+      const pulse = 0.72 + Math.sin(time * 28) * 0.28;
+      drawHalo(
+        ctx,
+        atlas,
+        e.perilousWarning ? 'halo_crimson' : 'halo_soul',
+        info.tridentTip.x,
+        info.tridentTip.y,
+        1.15,
+        pulse,
+      );
     }
   } else {
     // Oán Hồn Sông Cạn (Hovering skeletal river wraith — sinks to floor before dissolving when dying!)
@@ -3384,6 +4140,18 @@ function drawEnemy(
     const drawY = bottomY - sprite.bottomRow + hoverY;
     topBarY = drawY - 4;
     drawBaked(ctx, sprite, drawX, drawY, 1, e.facing, variant);
+  }
+
+  // Subtle emerald-green aura under feet when afflicted by "Trì Trệ Vong Tình" (-25% speed from Muôi Đồng Vong Tình)
+  if ((e.slowTimer ?? 0) > 0 && e.state !== 'dying') {
+    const pulse = 0.55 + Math.sin(time * 8 + e.x) * 0.25;
+    ctx.save();
+    ctx.strokeStyle = `rgba(16, 185, 129, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, bottomY - 1, Math.max(9, e.w * 0.52), 3, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   ctx.restore();
@@ -3408,12 +4176,28 @@ function drawEnemy(
     ctx.restore();
   }
 
-  // Enemy world-space HP & Posture bar with Elden Ring-style golden-yellow damage trail (Bosses use bottom-center Boss Bar)
-  if (!e.isBoss && e.state !== 'dying' && (e.hp < e.maxHp || e.posture > 0 || e.isElite)) {
-    const barW = e.isElite ? 42 : 26;
+  // Enemy world-space compact overhead HP & Posture bar (Bosses use bottom-center Boss Bar; regular enemies ALWAYS use overhead bar)
+  const isRegularAct2 =
+    e.type === 'tan_binh' ||
+    e.type === 'moc_tinh' ||
+    e.type === 'cung_thu_lua_den' ||
+    e.type === 'linh_thuy_binh' ||
+    e.type === 'thuy_quy_phuc_kich' ||
+    e.type === 'phu_thuy_suong_mu';
+  const showOverheadBar =
+    !e.isBoss &&
+    e.state !== 'dying' &&
+    (e.hp < e.maxHp ||
+      e.posture > 0 ||
+      e.isElite ||
+      (e.slowTimer ?? 0) > 0 ||
+      (isRegularAct2 && !e.ambushHidden && e.state !== 'idle' && e.state !== 'patrol'));
+  if (showOverheadBar) {
+    const barW = e.isElite ? 42 : 28;
     const bx = Math.round(cx - barW / 2);
     const by = Math.round(topBarY - 6);
-    px(ctx, bx - 1, by - 1, barW + 2, 7, '#090608');
+    const slowed = (e.slowTimer ?? 0) > 0;
+    px(ctx, bx - 1, by - 1, barW + 2, 7, slowed ? '#10b981' : '#090608');
     const hpW = Math.max(0, Math.round((e.hp / e.maxHp) * barW));
     const trailHp = Math.max(e.hp, Math.min(e.maxHp, e.trailHp ?? e.hp));
     const trailW = Math.max(hpW, Math.round((trailHp / e.maxHp) * barW));
@@ -3482,75 +4266,436 @@ function drawAct2SkyAndParallax(
   cameraY: number,
   time: number,
 ) {
-  // 1. Warm golden-amber sunlight sky transitioning softly to sacred sanctuary twilight-gold
+  // 1. Lush golden-emerald Vietnamese mountain morning sky
   const skyGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
-  skyGrad.addColorStop(0, '#2a1d14');
-  skyGrad.addColorStop(0.28, '#5c3c1e');
-  skyGrad.addColorStop(0.62, '#a36b2c');
-  skyGrad.addColorStop(0.88, '#c98e3d');
-  skyGrad.addColorStop(1, '#3b2c1a');
+  skyGrad.addColorStop(0, '#0a1f16');
+  skyGrad.addColorStop(0.28, '#143d28');
+  skyGrad.addColorStop(0.58, '#28613f');
+  skyGrad.addColorStop(0.84, '#6b9453');
+  skyGrad.addColorStop(1, '#c9ba6c');
   ctx.fillStyle = skyGrad;
   ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT + 16);
 
-  // Warm sun disc veiled in mountain mist
-  const sunX = 355 - cameraX * 0.025;
-  const sunY = 48 - cameraY * 0.06;
-  drawHalo(ctx, atlas, 'halo_gold', sunX, sunY, 2.2, 0.65);
-  px(ctx, sunX - 12, sunY - 12, 24, 24, 'rgba(255, 236, 179, 0.72)');
-  px(ctx, sunX - 8, sunY - 8, 16, 16, '#fff8db');
+  // 2. TRUE CIRCULAR GLOWING SUN (ctx.arc) with radial golden-emerald atmospheric halo rings!
+  const sunX = 358 - cameraX * 0.022;
+  const sunY = 48 - cameraY * 0.05;
+  ctx.save();
+  // Outer golden-emerald atmospheric radial halo
+  const haloGrad = ctx.createRadialGradient(sunX, sunY, 8, sunX, sunY, 74);
+  haloGrad.addColorStop(0, 'rgba(255, 250, 214, 0.92)');
+  haloGrad.addColorStop(0.24, 'rgba(252, 224, 134, 0.52)');
+  haloGrad.addColorStop(0.58, 'rgba(94, 196, 134, 0.24)');
+  haloGrad.addColorStop(1, 'rgba(20, 61, 40, 0)');
+  ctx.fillStyle = haloGrad;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 74, 0, Math.PI * 2);
+  ctx.fill();
 
-  // 2. Distant Mount Tản Viên three-peak silhouette (Ba Vì / Tản Viên Sơn, Parallax 0.12)
-  const mOff = -(cameraX * 0.12) % 320;
+  // Concentric soft golden-emerald atmospheric halo rings
+  const ringPulse = Math.sin(time * 1.4) * 2.5;
+  ctx.strokeStyle = 'rgba(134, 239, 172, 0.16)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 44 + ringPulse, 0, Math.PI * 2);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(253, 230, 138, 0.28)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 27 + ringPulse * 0.5, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Crisp true circular glowing sun disc
+  ctx.fillStyle = '#fde68a';
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fffbeb';
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 11.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 3. PARALLAX LAYER 1 (#0d261a, Parallax 0.08): Rolling misty silhouettes of Mount Ba Vì (Tản Viên Sơn)
+  ctx.save();
+  const mOff = -(cameraX * 0.08) % 360;
   for (let rep = -1; rep <= 2; rep++) {
-    const base = mOff + rep * 320;
-    const peaks = [
-      { x: base + 40, w: 120, h: 98 },
-      { x: base + 145, w: 150, h: 126 }, // Đỉnh Vua Tản Viên
-      { x: base + 255, w: 110, h: 88 },
-    ];
-    for (const pk of peaks) {
-      for (let row = 0; row < pk.h; row += 3) {
-        const ratio = row / pk.h;
-        const span = Math.floor(pk.w * ratio);
-        px(ctx, pk.x - span / 2, VIRTUAL_HEIGHT - 44 - pk.h + row, span, 3, '#3b2b20');
+    const base = mOff + rep * 360;
+    ctx.fillStyle = '#0d261a';
+    ctx.beginPath();
+    ctx.moveTo(base - 20, VIRTUAL_HEIGHT);
+    ctx.lineTo(base - 20, VIRTUAL_HEIGHT - 86);
+    ctx.quadraticCurveTo(base + 38, VIRTUAL_HEIGHT - 142, base + 84, VIRTUAL_HEIGHT - 102);
+    ctx.quadraticCurveTo(base + 150, VIRTUAL_HEIGHT - 178, base + 218, VIRTUAL_HEIGHT - 108); // Đỉnh Vua Tản Viên
+    ctx.quadraticCurveTo(base + 278, VIRTUAL_HEIGHT - 148, base + 340, VIRTUAL_HEIGHT - 92);
+    ctx.lineTo(base + 360, VIRTUAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Soft sunlit emerald rim mist kissing mountain crests
+    ctx.strokeStyle = 'rgba(134, 239, 172, 0.14)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(base + 10, VIRTUAL_HEIGHT - 106);
+    ctx.quadraticCurveTo(base + 150, VIRTUAL_HEIGHT - 178, base + 295, VIRTUAL_HEIGHT - 118);
+    ctx.stroke();
+  }
+  // Soft valley mist band separating Ba Vì peaks from mid-forest
+  const mistGrad = ctx.createLinearGradient(0, VIRTUAL_HEIGHT - 135, 0, VIRTUAL_HEIGHT - 55);
+  mistGrad.addColorStop(0, 'rgba(187, 247, 208, 0)');
+  mistGrad.addColorStop(0.55, 'rgba(167, 243, 208, 0.14)');
+  mistGrad.addColorStop(1, 'rgba(20, 61, 40, 0)');
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(0, VIRTUAL_HEIGHT - 135, VIRTUAL_WIDTH, 80);
+
+  // 4. PARALLAX LAYER 2 (#143d28, Parallax 0.18): Dense rolling mountain forest hills with rounded canopy silhouettes
+  const hOff = -(cameraX * 0.18) % 240;
+  ctx.fillStyle = '#143d28';
+  for (let rep = -1; rep <= 3; rep++) {
+    const base = hOff + rep * 240;
+    ctx.beginPath();
+    ctx.moveTo(base, VIRTUAL_HEIGHT);
+    ctx.lineTo(base, VIRTUAL_HEIGHT - 74);
+    ctx.quadraticCurveTo(base + 60, VIRTUAL_HEIGHT - 110, base + 125, VIRTUAL_HEIGHT - 82);
+    ctx.quadraticCurveTo(base + 185, VIRTUAL_HEIGHT - 114, base + 240, VIRTUAL_HEIGHT - 74);
+    ctx.lineTo(base + 240, VIRTUAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+    // Rounded tree canopy crowns along far forest ridge
+    for (let c = 0; c < 6; c++) {
+      const cx = base + c * 40 + 18;
+      const cy = VIRTUAL_HEIGHT - 86 - (c % 3) * 10;
+      const cr = 18 + (c % 2) * 6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 5. PARALLAX LAYER 3 (#1e5638, Parallax 0.34): Sprawling ancient Vietnamese Banyan & Ironwood trees (cây đa, cây lim cổ thụ)
+  const tOff = -(cameraX * 0.34) % 180;
+  for (let rep = -1; rep <= 4; rep++) {
+    const tx = tOff + rep * 180 + 48;
+    const isBanyan = Math.abs(rep) % 2 === 0;
+    const treeH = isBanyan ? 148 : 162;
+    const canopyY = VIRTUAL_HEIGHT - treeH;
+
+    // Organic tapering gnarled trunk + curved boughs
+    ctx.fillStyle = '#122e20';
+    ctx.beginPath();
+    ctx.moveTo(tx - 12, VIRTUAL_HEIGHT);
+    ctx.quadraticCurveTo(tx - 7, canopyY + 52, tx - 5, canopyY + 14);
+    ctx.lineTo(tx + 6, canopyY + 14);
+    ctx.quadraticCurveTo(tx + 8, canopyY + 54, tx + 14, VIRTUAL_HEIGHT);
+    ctx.closePath();
+    ctx.fill();
+
+    // Spreading organic boughs
+    ctx.strokeStyle = '#122e20';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(tx, canopyY + 26);
+    ctx.quadraticCurveTo(tx - 24, canopyY + 14, tx - 38, canopyY + 4);
+    ctx.moveTo(tx + 2, canopyY + 22);
+    ctx.quadraticCurveTo(tx + 24, canopyY + 10, tx + 40, canopyY + 2);
+    ctx.stroke();
+
+    // Hanging aerial banyan roots swaying gently in forest breeze
+    if (isBanyan) {
+      ctx.strokeStyle = 'rgba(20, 61, 40, 0.78)';
+      ctx.lineWidth = 1.2;
+      for (let r = -2; r <= 2; r++) {
+        const rx = tx + r * 14;
+        const sway = Math.sin(time * 1.4 + rx * 0.05) * 3;
+        ctx.beginPath();
+        ctx.moveTo(rx, canopyY + 8);
+        ctx.quadraticCurveTo(rx + sway, canopyY + 46, rx + sway * 1.3, VIRTUAL_HEIGHT - 24);
+        ctx.stroke();
       }
     }
+
+    // Multi-layered rounded organic tree canopy (#143d28 base + #1e5638 mid + #2d7a4e sunlit crown)
+    ctx.fillStyle = '#143d28';
+    ctx.beginPath();
+    ctx.arc(tx - 32, canopyY + 6, 26, 0, Math.PI * 2);
+    ctx.arc(tx + 34, canopyY + 8, 25, 0, Math.PI * 2);
+    ctx.arc(tx, canopyY - 6, 34, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#1e5638';
+    ctx.beginPath();
+    ctx.arc(tx - 24, canopyY, 21, 0, Math.PI * 2);
+    ctx.arc(tx + 24, canopyY + 2, 20, 0, Math.PI * 2);
+    ctx.arc(tx, canopyY - 12, 26, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#2d7a4e';
+    ctx.beginPath();
+    ctx.arc(tx - 10, canopyY - 16, 15, 0, Math.PI * 2);
+    ctx.arc(tx + 14, canopyY - 11, 14, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // 3. Mid-ground Misty Bamboo Forest & Ancient Banyan Canopy (Parallax 0.34)
-  const bOff = -(cameraX * 0.34) % 96;
-  for (let x = bOff - 96; x < VIRTUAL_WIDTH + 96; x += 24) {
-    const h = 155 + (Math.abs(Math.floor(x)) % 3) * 26;
-    px(ctx, x, VIRTUAL_HEIGHT - h, 4, h, '#2c3621');
-    px(ctx, x + 1, VIRTUAL_HEIGHT - h, 1, h, '#465732');
-    for (let ny = VIRTUAL_HEIGHT - h + 16; ny < VIRTUAL_HEIGHT - 20; ny += 18) {
-      px(ctx, x - 1, ny, 6, 1, '#1a2113');
-      px(ctx, x + 4, ny - 3, 7, 2, '#3d5229');
-    }
-  }
-
-  // 4. Slanted Golden Sunbeams piercing through the tall bamboo forest
-  ctx.save();
+  // 6. Diagonal Golden-Emerald Sunbeams piercing through ancient forest canopies
   for (let i = 0; i < 6; i++) {
-    const bx = ((i * 98 - cameraX * 0.22) % (VIRTUAL_WIDTH + 120) + (VIRTUAL_WIDTH + 120)) % (VIRTUAL_WIDTH + 120) - 60;
-    const shimmer = 0.09 + Math.sin(time * 1.3 + i * 1.4) * 0.03;
-    ctx.fillStyle = `rgba(255, 224, 138, ${shimmer.toFixed(3)})`;
+    const bx =
+      (((i * 96 - cameraX * 0.24) % (VIRTUAL_WIDTH + 130)) + (VIRTUAL_WIDTH + 130)) %
+        (VIRTUAL_WIDTH + 130) -
+      65;
+    const shimmer = 0.08 + Math.sin(time * 1.3 + i * 1.5) * 0.03;
+    const rayGrad = ctx.createLinearGradient(bx, 0, bx - 52, VIRTUAL_HEIGHT);
+    rayGrad.addColorStop(0, `rgba(254, 240, 138, ${(shimmer * 1.45).toFixed(3)})`);
+    rayGrad.addColorStop(0.55, `rgba(134, 239, 172, ${(shimmer * 0.85).toFixed(3)})`);
+    rayGrad.addColorStop(1, 'rgba(45, 122, 78, 0)');
+    ctx.fillStyle = rayGrad;
     ctx.beginPath();
     ctx.moveTo(bx, 0);
-    ctx.lineTo(bx + 28, 0);
-    ctx.lineTo(bx - 36, VIRTUAL_HEIGHT);
-    ctx.lineTo(bx - 64, VIRTUAL_HEIGHT);
+    ctx.lineTo(bx + 26, 0);
+    ctx.lineTo(bx - 42, VIRTUAL_HEIGHT);
+    ctx.lineTo(bx - 68, VIRTUAL_HEIGHT);
     ctx.closePath();
     ctx.fill();
   }
+
+  // 7. PARALLAX LAYER 4 (#2d7a4e, Parallax 0.56): Lush green forest understory ferns & foliage silhouettes
+  const fOff = -(cameraX * 0.56) % 92;
+  for (let rep = -1; rep <= 7; rep++) {
+    const fx = fOff + rep * 92 + 24;
+    const fy = VIRTUAL_HEIGHT - 16;
+    ctx.fillStyle = '#1e5638';
+    ctx.beginPath();
+    ctx.arc(fx, fy + 4, 22, Math.PI, 0);
+    ctx.arc(fx + 28, fy + 6, 18, Math.PI, 0);
+    ctx.fill();
+    // Graceful arching fern fronds
+    ctx.strokeStyle = '#2d7a4e';
+    ctx.lineWidth = 2;
+    for (let fr = -2; fr <= 2; fr++) {
+      ctx.beginPath();
+      ctx.moveTo(fx, fy + 2);
+      ctx.quadraticCurveTo(fx + fr * 9, fy - 16, fx + fr * 17, fy - 7);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 
-  // 5. Drifting golden autumn leaves across viewport
-  for (let i = 0; i < 14; i++) {
-    const lx = ((i * 47 + time * (12 + (i % 4) * 4) - cameraX * 0.4) % (VIRTUAL_WIDTH + 20) + (VIRTUAL_WIDTH + 20)) % (VIRTUAL_WIDTH + 20) - 10;
-    const ly = ((i * 31 + time * (9 + (i % 3) * 3) + Math.sin(time * 2 + i) * 10) % (VIRTUAL_HEIGHT + 16));
-    px(ctx, lx, ly, 2, 1, i % 3 === 0 ? '#facc15' : i % 3 === 1 ? '#fb923c' : '#fde68a');
+  // 8. Drifting green-gold forest fireflies & floating tropical leaves
+  for (let i = 0; i < 18; i++) {
+    const isFirefly = i % 2 === 0;
+    const lx =
+      (((i * 43 + time * (isFirefly ? 7 : 13 + (i % 3) * 3) - cameraX * 0.42) %
+        (VIRTUAL_WIDTH + 24)) +
+        (VIRTUAL_WIDTH + 24)) %
+        (VIRTUAL_WIDTH + 24) -
+      12;
+    const ly =
+      ((i * 29 + time * (isFirefly ? 4 : 8) + Math.sin(time * (isFirefly ? 3.1 : 1.9) + i) * 14) %
+        (VIRTUAL_HEIGHT - 24)) +
+      16;
+    if (isFirefly) {
+      const glow = 0.45 + Math.sin(time * 5.2 + i * 1.9) * 0.45;
+      drawHalo(ctx, atlas, i % 4 === 0 ? 'halo_gold' : 'halo_jade', lx, ly, 0.22, glow);
+      px(ctx, lx, ly, 2, 2, i % 4 === 0 ? '#fef08a' : '#86efac');
+    } else {
+      px(ctx, lx, ly, 3, 1, i % 3 === 0 ? '#4ade80' : '#a3e635');
+    }
   }
+}
+
+function drawVietnameseTempleRoof(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  baseY: number,
+  width: number,
+  height: number,
+  isUpperTier = false,
+) {
+  const half = width / 2;
+  const topHalf = half * 0.56;
+  const eaveLift = isUpperTier ? 8 : 11;
+  ctx.save();
+
+  // Sweeping concave terracotta & mossy-jade tiled roof silhouette with upturned dragon eaves (mái đao cong)
+  const roofGrad = ctx.createLinearGradient(centerX, baseY - height, centerX, baseY + 4);
+  roofGrad.addColorStop(0, '#5e2b20'); // warm antique terracotta ridge
+  roofGrad.addColorStop(0.45, '#7c3824'); // Vietnamese âm dương clay tiles
+  roofGrad.addColorStop(0.82, '#3d4c2c'); // weathered mossy lower tiles
+  roofGrad.addColorStop(1, '#263621');
+  ctx.fillStyle = roofGrad;
+  ctx.beginPath();
+  ctx.moveTo(centerX - half - 8, baseY - eaveLift);
+  ctx.quadraticCurveTo(centerX - half * 0.72, baseY + 4, centerX - topHalf, baseY - height);
+  ctx.lineTo(centerX + topHalf, baseY - height);
+  ctx.quadraticCurveTo(centerX + half * 0.72, baseY + 4, centerX + half + 8, baseY - eaveLift);
+  ctx.quadraticCurveTo(centerX + half * 0.65, baseY + 7, centerX, baseY + 3);
+  ctx.quadraticCurveTo(centerX - half * 0.65, baseY + 7, centerX - half - 8, baseY - eaveLift);
+  ctx.closePath();
+  ctx.fill();
+
+  // Ribbed âm-dương curved tile grooves
+  ctx.strokeStyle = 'rgba(26, 18, 14, 0.45)';
+  ctx.lineWidth = 1;
+  const ribs = Math.max(8, Math.floor(width / 12));
+  for (let i = 1; i < ribs; i++) {
+    const t = i / ribs;
+    const rxBottom = centerX - half + t * width;
+    const rxTop = centerX - topHalf + t * topHalf * 2;
+    ctx.beginPath();
+    ctx.moveTo(rxTop, baseY - height + 2);
+    ctx.quadraticCurveTo((rxTop + rxBottom) * 0.5, baseY - height * 0.25, rxBottom, baseY + 2);
+    ctx.stroke();
+  }
+
+  // Carved golden-bronze ridge beam & twin upturned dragon finials (đầu đao rồng cong)
+  ctx.strokeStyle = '#d4a653';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(centerX - topHalf - 2, baseY - height);
+  ctx.lineTo(centerX + topHalf + 2, baseY - height);
+  ctx.stroke();
+
+  // Upturned dragon eaves curls at both roof corners
+  ctx.strokeStyle = '#e6bd63';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(centerX - half - 2, baseY - eaveLift + 4);
+  ctx.quadraticCurveTo(centerX - half - 11, baseY - eaveLift - 3, centerX - half - 7, baseY - eaveLift - 9);
+  ctx.moveTo(centerX + half + 2, baseY - eaveLift + 4);
+  ctx.quadraticCurveTo(centerX + half + 11, baseY - eaveLift - 3, centerX + half + 7, baseY - eaveLift - 9);
+  ctx.stroke();
+
+  // Ornamental lotus pearl crest at center of upper tier
+  if (isUpperTier) {
+    ctx.fillStyle = '#f5c762';
+    ctx.beginPath();
+    ctx.arc(centerX, baseY - height - 4, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAncientVietnameseTree(
+  ctx: CanvasRenderingContext2D,
+  gx: number,
+  groundY: number,
+  time: number,
+  variantIndex: number,
+) {
+  const isBanyan = variantIndex % 2 === 0;
+  const trunkH = isBanyan ? 124 : 138;
+  const canopyY = groundY - trunkH;
+  ctx.save();
+
+  // Buttressed gnarled ancient trunk (cây đa / cây lim cổ thụ)
+  ctx.fillStyle = '#241a13';
+  ctx.beginPath();
+  ctx.moveTo(gx - 22, groundY);
+  ctx.quadraticCurveTo(gx - 12, groundY - 24, gx - 11, canopyY + 18);
+  ctx.lineTo(gx + 11, canopyY + 18);
+  ctx.quadraticCurveTo(gx + 13, groundY - 22, gx + 24, groundY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Warm bark highlight ridge + moss strips on trunk
+  ctx.fillStyle = '#3d2c20';
+  ctx.beginPath();
+  ctx.moveTo(gx - 7, groundY - 4);
+  ctx.quadraticCurveTo(gx - 4, groundY - 58, gx - 5, canopyY + 20);
+  ctx.lineTo(gx + 2, canopyY + 20);
+  ctx.quadraticCurveTo(gx + 3, groundY - 58, gx + 5, groundY - 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#1e5638';
+  ctx.fillRect(gx - 12, groundY - 38, 4, 24);
+  ctx.fillRect(gx + 6, groundY - 56, 3, 28);
+
+  // Curved organic branches reaching into canopy
+  ctx.strokeStyle = '#241a13';
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.moveTo(gx - 4, canopyY + 34);
+  ctx.quadraticCurveTo(gx - 32, canopyY + 16, gx - 48, canopyY - 2);
+  ctx.moveTo(gx + 4, canopyY + 30);
+  ctx.quadraticCurveTo(gx + 34, canopyY + 14, gx + 50, canopyY);
+  ctx.stroke();
+
+  // Hanging banyan aerial roots (rễ đa cổ thụ buông xuống)
+  if (isBanyan) {
+    ctx.strokeStyle = '#3b2b1e';
+    ctx.lineWidth = 1.4;
+    for (const rxOff of [-42, -26, 28, 44]) {
+      const sway = Math.sin(time * 1.6 + gx * 0.02 + rxOff) * 2.5;
+      ctx.beginPath();
+      ctx.moveTo(gx + rxOff, canopyY + 6);
+      ctx.quadraticCurveTo(gx + rxOff + sway, canopyY + 56, gx + rxOff + sway * 1.2, groundY - 6);
+      ctx.stroke();
+    }
+  }
+
+  // Rich organic 4-layer rounded lush green canopy (ZERO rectangular Minecraft blocks!)
+  // Shadow underside (#0d261a)
+  ctx.fillStyle = '#0d261a';
+  ctx.beginPath();
+  ctx.arc(gx - 44, canopyY + 4, 28, 0, Math.PI * 2);
+  ctx.arc(gx + 46, canopyY + 6, 26, 0, Math.PI * 2);
+  ctx.arc(gx, canopyY - 10, 38, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Deep forest foliage (#143d28)
+  ctx.fillStyle = '#143d28';
+  ctx.beginPath();
+  ctx.arc(gx - 34, canopyY - 6, 24, 0, Math.PI * 2);
+  ctx.arc(gx + 34, canopyY - 4, 24, 0, Math.PI * 2);
+  ctx.arc(gx, canopyY - 18, 32, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mid emerald tropical foliage (#1e5638)
+  ctx.fillStyle = '#1e5638';
+  ctx.beginPath();
+  ctx.arc(gx - 22, canopyY - 14, 19, 0, Math.PI * 2);
+  ctx.arc(gx + 22, canopyY - 12, 18, 0, Math.PI * 2);
+  ctx.arc(gx - 2, canopyY - 26, 22, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Sunlit forest canopy crown (#2d7a4e + soft #4ca66c leaf tufts)
+  ctx.fillStyle = '#2d7a4e';
+  ctx.beginPath();
+  ctx.arc(gx - 12, canopyY - 24, 13, 0, Math.PI * 2);
+  ctx.arc(gx + 15, canopyY - 20, 12, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#4ca66c';
+  ctx.beginPath();
+  ctx.arc(gx - 6, canopyY - 30, 7, 0, Math.PI * 2);
+  ctx.arc(gx + 12, canopyY - 24, 6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Lush curving tropical ferns around tree base
+  for (const fxOff of [-28, -14, 16, 30]) {
+    ctx.strokeStyle = '#2d7a4e';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(gx + fxOff, groundY);
+    ctx.quadraticCurveTo(gx + fxOff + (fxOff < 0 ? -7 : 7), groundY - 13, gx + fxOff + (fxOff < 0 ? -13 : 13), groundY - 6);
+    ctx.stroke();
+  }
+
+  // Subtle creeping dark-purple Hắc Linh tendrils weaving through shadowed ambush thickets
+  if (variantIndex % 2 === 1) {
+    const pulse = 0.45 + Math.sin(time * 3.2 + gx * 0.02) * 0.25;
+    ctx.strokeStyle = `rgba(126, 34, 206, ${pulse.toFixed(2)})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(gx - 26, groundY - 1);
+    ctx.quadraticCurveTo(gx - 12, groundY - 9, gx, groundY - 3);
+    ctx.quadraticCurveTo(gx + 14, groundY - 8, gx + 28, groundY - 2);
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(216, 180, 254, ${(pulse * 0.7).toFixed(2)})`;
+    ctx.lineWidth = 0.9;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function drawAct2WorldArchitecture(
@@ -3570,12 +4715,10 @@ function drawAct2WorldArchitecture(
     ctx.globalAlpha = Math.min(1, riftAlpha);
     drawHalo(ctx, atlas, 'halo_violet', rx, ry, 2.2, 0.92);
     drawHalo(ctx, atlas, 'halo_gold', rx, ry, 1.5, 0.85);
-    // Horizontal crackling dimensional tear
     const tearW = Math.round(78 * Math.min(1, riftAlpha * 1.2));
     px(ctx, rx - tearW / 2, ry - 9, tearW, 18, '#160624');
     px(ctx, rx - tearW / 2 + 4, ry - 5, tearW - 8, 10, '#8b2cf5');
     px(ctx, rx - tearW / 2 + 10, ry - 2, tearW - 20, 4, '#fff4bd');
-    // Crackling lightning tendrils
     for (let t = 0; t < 5; t++) {
       const tx = rx - tearW / 2 + 8 + t * 14;
       const jag = Math.round(Math.sin(time * 36 + t * 2.1) * 7);
@@ -3584,90 +4727,300 @@ function drawAct2WorldArchitecture(
     ctx.restore();
   }
 
-  // 2. Bìa Rừng Tản Viên (X: 0 .. 2000): Ancient Banyan Trees, Bamboo Groves & Creeping Dark-Violet Hắc Linh Roots
-  for (let gx = 90; gx < ACT2_SANCTUARY_START_X - 40; gx += 220) {
-    if (gx + 120 < cameraX || gx - 120 > cameraX + VIRTUAL_WIDTH) continue;
-    // Ancient Banyan trunk with hanging aerial roots
-    px(ctx, gx - 14, GROUND_Y - 128, 28, 128, '#2b2017');
-    px(ctx, gx - 9, GROUND_Y - 128, 8, 128, '#3f3021');
-    // Mossy leafy canopy
-    px(ctx, gx - 48, GROUND_Y - 156, 96, 32, '#24381e');
-    px(ctx, gx - 38, GROUND_Y - 168, 76, 16, '#39572a');
-    px(ctx, gx - 20, GROUND_Y - 174, 44, 10, '#5a7d39');
-    // Creeping dark-violet Hắc Linh corruption roots snaking around base
-    px(ctx, gx - 24, GROUND_Y - 8, 48, 8, '#1f1029');
-    px(ctx, gx - 18, GROUND_Y - 6, 36, 3, '#7e22ce');
-    const pulse = 0.45 + Math.sin(time * 3.5 + gx * 0.02) * 0.25;
-    px(ctx, gx - 8, GROUND_Y - 5, 16, 2, `rgba(216, 180, 254, ${pulse.toFixed(2)})`);
+  // 2. Bìa Rừng Tản Viên (X: 0 .. 2000): Ancient Vietnamese Banyan & Ironwood Trees, Lush Ferns, Moss Ruins & Subtle Hắc Linh Tendrils
+  let treeIdx = 0;
+  for (let gx = 95; gx < ACT2_SANCTUARY_START_X - 45; gx += 210) {
+    treeIdx++;
+    if (gx + 130 < cameraX || gx - 130 > cameraX + VIRTUAL_WIDTH) continue;
+    drawAncientVietnameseTree(ctx, gx, GROUND_Y, time, treeIdx);
   }
 
-  // Overgrown forest stone ruin pillars near Khối Thần Thiết Lớn chest (X: 1480)
-  if (1480 + 100 >= cameraX && 1480 - 100 <= cameraX + VIRTUAL_WIDTH) {
-    px(ctx, 1434, GROUND_Y - 66, 14, 66, '#3b3730');
-    px(ctx, 1436, GROUND_Y - 66, 4, 66, '#575247');
-    px(ctx, 1512, GROUND_Y - 52, 14, 52, '#3b3730');
-    px(ctx, 1514, GROUND_Y - 52, 4, 52, '#575247');
-    px(ctx, 1430, GROUND_Y - 68, 22, 4, '#4f6e38'); // moss cap
+  // Moss-covered ancient Vietnamese stone ruins along forest trail (near X: 620 & Khối Thần Thiết Lớn chest X: 1480)
+  for (const ruin of [
+    { x: 620, h1: 42, h2: 32 },
+    { x: 1480, h1: 66, h2: 52 },
+  ]) {
+    if (ruin.x + 110 < cameraX || ruin.x - 110 > cameraX + VIRTUAL_WIDTH) continue;
+    const x1 = ruin.x - 46;
+    const x2 = ruin.x + 32;
+    px(ctx, x1, GROUND_Y - ruin.h1, 14, ruin.h1, '#393b33');
+    px(ctx, x1 + 2, GROUND_Y - ruin.h1, 4, ruin.h1, '#585c4e');
+    px(ctx, x2, GROUND_Y - ruin.h2, 14, ruin.h2, '#393b33');
+    px(ctx, x2 + 2, GROUND_Y - ruin.h2, 4, ruin.h2, '#585c4e');
+    // Organic moss cushions & draped forest vines on stone ruins
+    ctx.save();
+    ctx.fillStyle = '#1e5638';
+    ctx.beginPath();
+    ctx.arc(x1 + 7, GROUND_Y - ruin.h1, 8, Math.PI, 0);
+    ctx.arc(x2 + 7, GROUND_Y - ruin.h2, 7, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#2d7a4e';
+    ctx.beginPath();
+    ctx.arc(x1 + 5, GROUND_Y - ruin.h1 - 1, 5, Math.PI, 0);
+    ctx.fill();
+    ctx.restore();
   }
 
-  // 3. Golden Protective Barrier Arch at Sanctuary Boundary (X: 2000)
-  if (ACT2_SANCTUARY_START_X + 90 >= cameraX && ACT2_SANCTUARY_START_X - 90 <= cameraX + VIRTUAL_WIDTH) {
+  // 3. Tam Quan Gate & Golden Protective Sanctuary Barrier (X: 2000)
+  if (ACT2_SANCTUARY_START_X + 100 >= cameraX && ACT2_SANCTUARY_START_X - 100 <= cameraX + VIRTUAL_WIDTH) {
     const bx = ACT2_SANCTUARY_START_X;
-    // Tall carved stone Tam Quan entrance pillars to Đền Tản Viên
-    px(ctx, bx - 22, GROUND_Y - 118, 14, 118, '#4a4337');
-    px(ctx, bx - 19, GROUND_Y - 118, 5, 118, '#6e6452');
-    px(ctx, bx + 8, GROUND_Y - 118, 14, 118, '#4a4337');
-    px(ctx, bx + 11, GROUND_Y - 118, 5, 118, '#6e6452');
-    drawCurvedPagodaRoof(ctx, bx, GROUND_Y - 116, 78, 14, '#2f3d28', '#465e39', '#b89448');
-    // Shimmering translucent golden protective barrier screen keeping Hắc Linh demons outside
-    const barrierAlpha = 0.22 + Math.sin(time * 3.8) * 0.08;
-    ctx.fillStyle = `rgba(250, 204, 21, ${barrierAlpha.toFixed(2)})`;
-    ctx.fillRect(bx - 7, GROUND_Y - 108, 14, 108);
-    px(ctx, bx - 1, GROUND_Y - 108, 2, 108, 'rgba(255, 248, 196, 0.65)');
-    drawHalo(ctx, atlas, 'halo_gold', bx, GROUND_Y - 54, 1.5, 0.72);
+    // Carved ancient stone & vermilion Tam Quan gate pillars
+    px(ctx, bx - 26, GROUND_Y - 118, 14, 118, '#4a4337');
+    px(ctx, bx - 23, GROUND_Y - 118, 5, 118, '#736854');
+    px(ctx, bx - 22, GROUND_Y - 100, 6, 86, '#7a1c22'); // vermilion lacquer inset
+    px(ctx, bx + 12, GROUND_Y - 118, 14, 118, '#4a4337');
+    px(ctx, bx + 15, GROUND_Y - 118, 5, 118, '#736854');
+    px(ctx, bx + 16, GROUND_Y - 100, 6, 86, '#7a1c22');
+    // Double-tiered authentic 16th-century curved roof with upturned dragon eaves
+    drawVietnameseTempleRoof(ctx, bx, GROUND_Y - 110, 92, 16, false);
+    drawVietnameseTempleRoof(ctx, bx, GROUND_Y - 128, 62, 13, true);
+    // Hanging red silk temple lanterns beneath Tam Quan eaves
+    for (const side of [-34, 34]) {
+      const sway = Math.round(Math.sin(time * 2.4 + side) * 1.5);
+      px(ctx, bx + side + sway, GROUND_Y - 110, 1, 10, '#c9973e');
+      px(ctx, bx + side + sway - 3, GROUND_Y - 100, 7, 10, '#b91c1c');
+      px(ctx, bx + side + sway - 2, GROUND_Y - 98, 5, 6, '#fbbf24');
+      drawHalo(ctx, atlas, 'halo_amber', bx + side + sway, GROUND_Y - 95, 0.55, 0.65);
+    }
+    // Warm golden protective barrier arch keeping Hắc Linh demons outside
+    ctx.save();
+    const barrierAlpha = 0.24 + Math.sin(time * 3.6) * 0.08;
+    const bGrad = ctx.createLinearGradient(bx - 12, 0, bx + 12, 0);
+    bGrad.addColorStop(0, 'rgba(250, 204, 21, 0)');
+    bGrad.addColorStop(0.5, `rgba(250, 204, 21, ${barrierAlpha.toFixed(2)})`);
+    bGrad.addColorStop(1, 'rgba(250, 204, 21, 0)');
+    ctx.fillStyle = bGrad;
+    ctx.fillRect(bx - 12, GROUND_Y - 106, 24, 106);
+    ctx.strokeStyle = `rgba(255, 245, 179, ${(barrierAlpha + 0.3).toFixed(2)})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(bx, GROUND_Y - 106);
+    ctx.lineTo(bx, GROUND_Y);
+    ctx.stroke();
+    ctx.restore();
+    drawHalo(ctx, atlas, 'halo_gold', bx, GROUND_Y - 54, 1.65, 0.76);
   }
 
-  // 4. Đền Tản Viên Sanctuary Architecture (X: 2000 .. 4200): Stone Dragon Balustrades, Oil Lanterns, Curved Moss-Tiled Roofs
-  if (cameraX + VIRTUAL_WIDTH >= ACT2_SANCTUARY_START_X) {
-    // Low carved stone dragon balustrade along sanctuary courtyard
-    for (let sx = Math.max(ACT2_SANCTUARY_START_X + 36, Math.floor(cameraX / 64) * 64); sx < Math.min(ACT2_EXIT_GATE_X - 40, cameraX + VIRTUAL_WIDTH + 64); sx += 64) {
-      px(ctx, sx, GROUND_Y - 14, 58, 3, '#6e6554');
-      px(ctx, sx, GROUND_Y - 11, 58, 11, '#3b352c');
-      px(ctx, sx + 2, GROUND_Y - 18, 6, 18, '#5c5446');
-      px(ctx, sx + 2, GROUND_Y - 20, 6, 2, '#998b70');
-    }
-
-    // Main Đền Tản Viên Temple Pavilion behind Lư Hương (X: 2420..2800)
-    if (2820 >= cameraX && 2400 <= cameraX + VIRTUAL_WIDTH) {
-      const tx = ACT2_SHRINE_X;
-      px(ctx, tx - 120, GROUND_Y - 92, 240, 92, '#241b16');
-      // Red-lacquered wooden temple columns (cột gỗ lim sơn son)
-      for (const colX of [tx - 102, tx - 52, tx + 44, tx + 94]) {
-        px(ctx, colX, GROUND_Y - 94, 9, 94, '#5e1a1e');
-        px(ctx, colX + 2, GROUND_Y - 94, 3, 94, '#8f2930');
-        px(ctx, colX - 2, GROUND_Y - 8, 13, 8, '#544d40'); // stone plinth
+  // 3b. Thung Lũng Suối Rêu & Phế Tích Cổ Tự (X: 2000 .. 4400)
+  if (cameraX + VIRTUAL_WIDTH >= ACT2_VALLEY_START_X - 80 && cameraX <= ACT2_SANCTUARY_START_X + 80) {
+    // Two sunken mossy brook ravines spanned by wooden rope suspension bridges
+    const ravines = [
+      { x0: 2258, x1: 2492 },
+      { x0: 3548, x1: 3812 },
+    ];
+    for (const rv of ravines) {
+      if (rv.x1 + 40 < cameraX || rv.x0 - 40 > cameraX + VIRTUAL_WIDTH) continue;
+      // Sunken turquoise-emerald rushing forest stream at ravine floor
+      const waterY = GROUND_Y + 32;
+      px(ctx, rv.x0 - 6, waterY, rv.x1 - rv.x0 + 12, 34, '#0c3b36');
+      px(ctx, rv.x0 - 4, waterY + 2, rv.x1 - rv.x0 + 8, 12, '#14665c');
+      for (let wx = rv.x0; wx < rv.x1; wx += 18) {
+        const ripple = Math.round(Math.sin(time * 4.5 + wx * 0.08) * 3);
+        px(ctx, wx + ripple, waterY + 4, 10, 2, '#5eead4');
+        px(ctx, wx + 6 - ripple, waterY + 11, 7, 1, '#2dd4bf');
       }
-      // Double-tiered Vietnamese curved moss-tiled roof
-      drawCurvedPagodaRoof(ctx, tx, GROUND_Y - 92, 268, 22, '#2d3b26', '#46593a', '#c9a24b');
-      drawCurvedPagodaRoof(ctx, tx, GROUND_Y - 116, 196, 18, '#283622', '#3f5234', '#e0b85c');
-      // Golden plaque "ĐỀN TẢN VIÊN"
-      px(ctx, tx - 28, GROUND_Y - 90, 56, 14, '#59161a');
-      px(ctx, tx - 26, GROUND_Y - 88, 52, 10, '#c99738');
-      px(ctx, tx - 24, GROUND_Y - 86, 48, 6, '#701b20');
+      // Stone ravine retaining piers & moss cushions
+      px(ctx, rv.x0 - 12, GROUND_Y, 14, 52, '#28362c');
+      px(ctx, rv.x1 - 2, GROUND_Y, 14, 52, '#28362c');
+      px(ctx, rv.x0 - 14, GROUND_Y - 2, 16, 4, '#2d7a4e');
+      px(ctx, rv.x1 - 2, GROUND_Y - 2, 16, 4, '#2d7a4e');
+
+      // Wooden timber suspension bridge posts, catenary rope cables & plank railing
+      const postL = rv.x0 + 6;
+      const postR = rv.x1 - 10;
+      px(ctx, postL, GROUND_Y - 38, 6, 40, '#4a2e1a');
+      px(ctx, postL + 1, GROUND_Y - 38, 2, 38, '#73492a');
+      px(ctx, postR, GROUND_Y - 38, 6, 40, '#4a2e1a');
+      px(ctx, postR + 1, GROUND_Y - 38, 2, 38, '#73492a');
+      ctx.save();
+      ctx.strokeStyle = '#9c7849';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(postL + 3, GROUND_Y - 34);
+      ctx.quadraticCurveTo((postL + postR) / 2, GROUND_Y - 12, postR + 3, GROUND_Y - 34);
+      ctx.stroke();
+      ctx.strokeStyle = '#6e4e2a';
+      ctx.lineWidth = 1.2;
+      const span = postR - postL;
+      for (let s = 1; s < 8; s++) {
+        const frac = s / 8;
+        const sx = postL + 3 + span * frac;
+        const sag = 4 * frac * (1 - frac) * 11;
+        ctx.beginPath();
+        ctx.moveTo(sx, GROUND_Y - 34 + sag);
+        ctx.lineTo(sx, GROUND_Y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
-    // Warm Oil Lanterns lining Sanctuary Courtyard
-    for (const lx of [2140, 2360, 2780, 3160, 3540, 3860]) {
+    // Ancient Moss-Covered Multi-Tiered Stone Temple Ruins in Valley (X: 2560..2980 & 3885..4200)
+    const ruins = [
+      { cx: 2770, w: 230, tall: true },
+      { cx: 4040, w: 196, tall: false },
+    ];
+    for (const rn of ruins) {
+      if (rn.cx + rn.w < cameraX || rn.cx - rn.w > cameraX + VIRTUAL_WIDTH) continue;
+      const left = rn.cx - rn.w / 2;
+      // Weathered stone foundation & broken colonnade
+      px(ctx, left, GROUND_Y - 82, rn.w, 82, '#1a241e');
+      for (let c = 0; c < 5; c++) {
+        const colX = left + 12 + c * ((rn.w - 30) / 4);
+        const colH = c === 2 ? 78 : c % 2 === 0 ? 86 : 64;
+        px(ctx, colX, GROUND_Y - colH, 10, colH, '#39453c');
+        px(ctx, colX + 2, GROUND_Y - colH, 3, colH, '#57695b');
+        px(ctx, colX - 1, GROUND_Y - colH, 12, 4, '#2d7a4e'); // moss cap
+      }
+      // Broken curving terracotta roof tier overgrown with emerald moss & hanging vines
+      drawVietnameseTempleRoof(ctx, rn.cx, GROUND_Y - 82, rn.w + 26, 20, false);
+      if (rn.tall) {
+        drawVietnameseTempleRoof(ctx, rn.cx, GROUND_Y - 110, rn.w - 42, 16, true);
+      }
+      // Hanging forest vines draping off broken eaves
+      for (let v = 0; v < 7; v++) {
+        const vx = left + 18 + v * (rn.w / 7);
+        const vLen = 18 + (v % 3) * 11;
+        const sway = Math.round(Math.sin(time * 2.1 + v) * 1.5);
+        px(ctx, vx + sway, GROUND_Y - 78, 2, vLen, '#1e5638');
+        px(ctx, vx + sway + 1, GROUND_Y - 74, 1, vLen - 4, '#34995f');
+      }
+    }
+
+    // Lush ancient banyan trees framing Lư Hương Suối Rêu & valley paths
+    for (const vtx of [2130, 3020, 3260, 4260]) {
+      if (vtx + 130 >= cameraX && vtx - 130 <= cameraX + VIRTUAL_WIDTH) {
+        drawAncientVietnameseTree(ctx, vtx, GROUND_Y, time, 1);
+      }
+    }
+
+    // Valley Checkpoint Shrine: Lư Hương Suối Rêu (X: 3100)
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT2_SHRINE_SUOI_REU_X,
+      GROUND_Y,
+      Boolean(state.shrineSuoiReuLit),
+      state.shrineSuoiReuWaveTimer ?? 0,
+      time,
+    );
+  }
+
+  // 4. Đền Tản Viên Sanctuary Architecture (X: 4400 .. 6800)
+  if (cameraX + VIRTUAL_WIDTH >= ACT2_SANCTUARY_START_X) {
+    // Lush guardian banyan trees framing the sanctuary edges
+    for (const stx of [
+      ACT2_SANCTUARY_START_X + 190,
+      ACT2_SHRINE_X + 530,
+      ACT2_TAOIST_X + 330,
+    ]) {
+      if (stx + 130 >= cameraX && stx - 130 <= cameraX + VIRTUAL_WIDTH) {
+        drawAncientVietnameseTree(ctx, stx, GROUND_Y, time, 2);
+      }
+    }
+
+    // Low carved stone dragon balustrade along sanctuary courtyard
+    for (
+      let sx = Math.max(ACT2_SANCTUARY_START_X + 36, Math.floor(cameraX / 64) * 64);
+      sx < Math.min(ACT2_EXIT_GATE_X - 40, cameraX + VIRTUAL_WIDTH + 64);
+      sx += 64
+    ) {
+      px(ctx, sx, GROUND_Y - 14, 58, 3, '#786e5c');
+      px(ctx, sx, GROUND_Y - 11, 58, 11, '#3b352c');
+      px(ctx, sx + 2, GROUND_Y - 19, 6, 19, '#5e5648');
+      px(ctx, sx + 1, GROUND_Y - 21, 8, 2, '#b09e7e'); // carved lotus finial
+    }
+
+    // Main 16th-Century Đền Tản Viên Temple Pavilion behind Lư Hương (centered at ACT2_SHRINE_X)
+    if (
+      ACT2_SHRINE_X + 240 >= cameraX &&
+      ACT2_SHRINE_X - 240 <= cameraX + VIRTUAL_WIDTH
+    ) {
+      const tx = ACT2_SHRINE_X;
+      // Raised carved stone sanctuary foundation & stone dragon steps (bậc thềm rồng đá)
+      px(ctx, tx - 134, GROUND_Y - 14, 268, 14, '#474137');
+      px(ctx, tx - 138, GROUND_Y - 8, 276, 8, '#363129');
+      px(ctx, tx - 134, GROUND_Y - 15, 268, 2, '#857a65');
+      // Center stone steps & carved stone dragon railings flanking stairs
+      for (let st = 0; st < 4; st++) {
+        px(ctx, tx - 28 - st * 2, GROUND_Y - 14 + st * 3.5, 56 + st * 4, 3, st % 2 === 0 ? '#6e6554' : '#575042');
+      }
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.strokeStyle = '#9e927a';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(tx + side * 26, GROUND_Y - 16);
+        ctx.quadraticCurveTo(tx + side * 34, GROUND_Y - 11, tx + side * 36, GROUND_Y - 2);
+        ctx.stroke();
+        // Dragon head carving at foot of steps
+        ctx.fillStyle = '#b5a78b';
+        ctx.beginPath();
+        ctx.arc(tx + side * 36, GROUND_Y - 4, 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Deep shaded temple interior hall
+      px(ctx, tx - 122, GROUND_Y - 102, 244, 88, '#1f1512');
+      // Carved wooden lattice doors (cửa bức bàn sơn son)
+      for (let d = -3; d <= 3; d++) {
+        const dx = tx + d * 28;
+        px(ctx, dx - 10, GROUND_Y - 68, 20, 54, '#3d1619');
+        px(ctx, dx - 8, GROUND_Y - 64, 16, 22, '#5c2225');
+        px(ctx, dx - 6, GROUND_Y - 61, 12, 16, '#2b1012');
+      }
+
+      // Vermilion lacquered ironwood pillars (cột gỗ lim sơn son thếp vàng)
+      for (const colX of [tx - 112, tx - 62, tx - 24, tx + 15, tx + 53, tx + 103]) {
+        px(ctx, colX, GROUND_Y - 104, 9, 90, '#78191f');
+        px(ctx, colX + 2, GROUND_Y - 104, 3, 90, '#b52830');
+        px(ctx, colX, GROUND_Y - 100, 9, 3, '#d4a653'); // gilded collar
+        px(ctx, colX - 2, GROUND_Y - 20, 13, 6, '#635b4b'); // carved stone plinth
+      }
+
+      // Multi-tiered authentic 16th-century curved terracotta & moss-tiled roofs with upturned dragon eaves
+      drawVietnameseTempleRoof(ctx, tx, GROUND_Y - 102, 286, 24, false);
+      drawVietnameseTempleRoof(ctx, tx, GROUND_Y - 128, 204, 20, true);
+
+      // Gilded lacquered plaque "ĐỀN TẢN VIÊN" (Hoành phi sơn son thếp vàng)
+      px(ctx, tx - 32, GROUND_Y - 98, 64, 15, '#591217');
+      px(ctx, tx - 30, GROUND_Y - 96, 60, 11, '#d4a246');
+      px(ctx, tx - 28, GROUND_Y - 94, 56, 7, '#70181e');
+      px(ctx, tx - 20, GROUND_Y - 91, 40, 2, '#fde68a');
+
+      // Hanging glowing silk lanterns swaying under temple eaves
+      for (const lxOff of [-126, -86, 86, 126]) {
+        const sway = Math.round(Math.sin(time * 2.2 + lxOff) * 1.4);
+        const lx = tx + lxOff + sway;
+        const ly = GROUND_Y - 96;
+        px(ctx, lx, ly - 8, 1, 8, '#c9973e');
+        px(ctx, lx - 3, ly, 7, 10, '#c81e1e');
+        px(ctx, lx - 2, ly + 2, 5, 6, '#fcd34d');
+        px(ctx, lx, ly + 10, 1, 4, '#ef4444'); // silk tassel
+        drawHalo(ctx, atlas, 'halo_amber', lx, ly + 5, 0.58, 0.68);
+      }
+    }
+
+    // Warm Courtyard Stone & Silk Lanterns lining Đền Tản Viên
+    for (const lx of [
+      ACT2_SANCTUARY_START_X + 140,
+      ACT2_SANCTUARY_START_X + 360,
+      ACT2_SHRINE_X + 180,
+      ACT2_BLACKSMITH_X + 210,
+      ACT2_TAOIST_X + 190,
+      ACT2_EXIT_GATE_X - 275,
+    ]) {
       if (lx + 40 < cameraX || lx - 40 > cameraX + VIRTUAL_WIDTH) continue;
-      px(ctx, lx - 2, GROUND_Y - 46, 4, 46, '#3d3328');
-      px(ctx, lx - 5, GROUND_Y - 54, 10, 10, '#241c15');
+      px(ctx, lx - 2, GROUND_Y - 46, 4, 46, '#45392d');
+      px(ctx, lx - 6, GROUND_Y - 56, 12, 2, '#781d22');
+      px(ctx, lx - 5, GROUND_Y - 54, 10, 10, '#8c1d24');
       px(ctx, lx - 3, GROUND_Y - 52, 6, 6, '#ffcf66');
       px(ctx, lx - 1, GROUND_Y - 50, 2, 3, '#fff9db');
       const glow = 0.78 + Math.sin(time * 7 + lx) * 0.14;
       drawHalo(ctx, atlas, 'halo_amber', lx, GROUND_Y - 49, 0.95, glow);
     }
 
-    // Central Sanctuary Shrine: Lư Hương Đền Tản Viên (X: 2600)
+    // Central Sanctuary Shrine: Lư Hương Đền Tản Viên (X: 5000)
     drawShrineAt(
       ctx,
       atlas,
@@ -3678,12 +5031,12 @@ function drawAct2WorldArchitecture(
       time,
     );
 
-    // NPC 1: Lão Tượng Thần — Master Blacksmith & Glowing Hearth Forge (X: 2950)
-    if (ACT2_BLACKSMITH_X + 90 >= cameraX && ACT2_BLACKSMITH_X - 90 <= cameraX + VIRTUAL_WIDTH) {
+    // NPC 1: Lão Tượng Thần — Master Blacksmith & Detailed Stone-and-Brick Forge (X: 2950)
+    if (ACT2_BLACKSMITH_X + 100 >= cameraX && ACT2_BLACKSMITH_X - 100 <= cameraX + VIRTUAL_WIDTH) {
       drawBlacksmithNpc(ctx, atlas, ACT2_BLACKSMITH_X, GROUND_Y, time);
     }
 
-    // NPC 2: Đạo Sĩ Thủ Đền — Temple Guardian Taoist (X: 3350)
+    // NPC 2: Đạo Sĩ Thủ Đền — Temple Guardian Taoist Skeletal Rig (X: 3350)
     if (ACT2_TAOIST_X + 70 >= cameraX && ACT2_TAOIST_X - 70 <= cameraX + VIRTUAL_WIDTH) {
       drawDaoSiNpc(ctx, atlas, ACT2_TAOIST_X, GROUND_Y, Boolean(state.daoSiMet), time);
     }
@@ -3691,12 +5044,11 @@ function drawAct2WorldArchitecture(
     // Exit Gate to Act 2 Zone 2: Cổng Đá Đông Sơn overlooking misty flooded lowlands (X: 4135)
     if (ACT2_EXIT_GATE_X + 90 >= cameraX && ACT2_EXIT_GATE_X - 90 <= cameraX + VIRTUAL_WIDTH) {
       const gx = ACT2_EXIT_GATE_X;
-      // Distant blue-slate flooded lowlands mist beyond archway
       ctx.fillStyle = 'rgba(110, 152, 178, 0.28)';
       ctx.fillRect(gx - 28, GROUND_Y - 120, 88, 120);
       px(ctx, gx - 24, GROUND_Y - 112, 14, 112, '#3d3930');
       px(ctx, gx + 10, GROUND_Y - 112, 14, 112, '#3d3930');
-      drawCurvedPagodaRoof(ctx, gx, GROUND_Y - 110, 74, 14, '#2a3824', '#405436', '#9e8855');
+      drawVietnameseTempleRoof(ctx, gx, GROUND_Y - 110, 84, 16, false);
       drawHalo(ctx, atlas, 'halo_soul', gx, GROUND_Y - 52, 1.15, 0.65);
     }
   }
@@ -3710,43 +5062,54 @@ function drawBlacksmithNpc(
   baseY: number,
   time: number,
 ) {
-  // Covered Timber Forge Canopy + Glowing Stone Hearth behind Lão Tượng Thần
-  px(ctx, x - 44, baseY - 68, 88, 68, '#1e1612');
-  px(ctx, x - 44, baseY - 70, 5, 70, '#4a3222');
-  px(ctx, x + 39, baseY - 70, 5, 70, '#4a3222');
-  drawCurvedPagodaRoof(ctx, x, baseY - 68, 108, 14, '#2d3b26', '#46593a', '#b58d42');
+  // Covered Vietnamese Timber Forge Pavilion with Curved Eaves Roof
+  px(ctx, x - 48, baseY - 72, 96, 72, '#1c1411');
+  px(ctx, x - 48, baseY - 74, 6, 74, '#6b1d20'); // vermilion-stained ironwood posts
+  px(ctx, x + 42, baseY - 74, 6, 74, '#6b1d20');
+  drawVietnameseTempleRoof(ctx, x, baseY - 72, 118, 16, false);
 
-  // Glowing stone furnace hearth
-  px(ctx, x + 10, baseY - 34, 24, 34, '#36302c');
-  px(ctx, x + 14, baseY - 22, 16, 16, '#140b09');
-  const firePulse = 0.8 + Math.sin(time * 12) * 0.2;
-  px(ctx, x + 15, baseY - 18, 14, 11, '#ea580c');
-  px(ctx, x + 17, baseY - 15, 10, 7, '#facc15');
-  drawHalo(ctx, atlas, 'halo_amber', x + 22, baseY - 14, 1.35, firePulse);
+  // Detailed Stone-and-Brick Forge Furnace + Brick Chimney with Glowing Embers!
+  const fx = x + 10;
+  // Brick chimney rising through roof
+  px(ctx, fx + 8, baseY - 86, 12, 46, '#593326');
+  px(ctx, fx + 10, baseY - 86, 4, 46, '#7a4534');
+  // Stone-and-brick forge hearth masonry (alternating carved stone & fired terracotta bricks)
+  px(ctx, fx, baseY - 40, 30, 40, '#453b35');
+  for (let row = 0; row < 5; row++) {
+    const ry = baseY - 38 + row * 7;
+    const shift = (row % 2) * 5;
+    px(ctx, fx + 2 + shift, ry, 8, 5, row % 2 === 0 ? '#6e3a2b' : '#574e47');
+    px(ctx, fx + 13 + shift, ry, 8, 5, row % 2 === 0 ? '#5c524a' : '#7a4030');
+  }
+  // Arched furnace fire mouth filled with glowing coals & roaring embers
+  px(ctx, fx + 5, baseY - 24, 20, 18, '#140806');
+  const firePulse = 0.8 + Math.sin(time * 13) * 0.2;
+  px(ctx, fx + 6, baseY - 19, 18, 12, '#c2410c');
+  px(ctx, fx + 8, baseY - 16, 14, 9, '#f97316');
+  px(ctx, fx + 10, baseY - 13, 10, 5, '#fef08a');
+  // Rising glowing forge embers
+  for (let em = 0; em < 4; em++) {
+    const prog = (time * 1.4 + em * 0.25) % 1;
+    const ex = fx + 10 + em * 3 + Math.sin(time * 6 + em) * 2;
+    const ey = baseY - 18 - prog * 28;
+    px(ctx, ex, ey, 2, 2, em % 2 === 0 ? '#fde047' : '#fb923c');
+  }
+  drawHalo(ctx, atlas, 'halo_amber', fx + 15, baseY - 15, 1.5, firePulse);
 
-  // Heavy Iron Anvil in front of him
-  px(ctx, x - 24, baseY - 12, 18, 12, '#27272a');
-  px(ctx, x - 27, baseY - 16, 24, 5, '#52525b');
-  px(ctx, x - 25, baseY - 16, 20, 2, '#9ca3af');
+  // Heavy Forged Iron Anvil + Quenching Water Barrel
+  px(ctx, x - 40, baseY - 16, 11, 16, '#4a3220');
+  px(ctx, x - 39, baseY - 16, 9, 3, '#38bdf8'); // quench water sheen
+  px(ctx, x - 24, baseY - 11, 16, 11, '#27272a');
+  px(ctx, x - 28, baseY - 16, 24, 5, '#52525b');
+  px(ctx, x - 26, baseY - 16, 20, 2, '#a1a1aa');
 
-  // Broad-shouldered Master Smith (Lão Tượng Thần) with rhythmic hammer strike
-  const strike = Math.sin(time * 4.4);
-  const armLift = strike > 0.35 ? -6 : 2;
-  px(ctx, x - 7, baseY - 12, 5, 12, '#29201c');
-  px(ctx, x + 2, baseY - 12, 5, 12, '#29201c');
-  px(ctx, x - 9, baseY - 29, 18, 18, '#523424'); // leather forge apron
-  px(ctx, x - 8, baseY - 28, 16, 8, '#b8845c'); // bare muscular shoulders
-  px(ctx, x - 5, baseY - 37, 10, 8, '#c9966b');
-  px(ctx, x - 5, baseY - 33, 9, 5, '#e5e7eb'); // thick white beard
-  // Hammer hand swinging onto anvil
-  px(ctx, x - 14, baseY - 24 + armLift, 7, 3, '#b8845c');
-  px(ctx, x - 18, baseY - 30 + armLift, 3, 10, '#6b4628');
-  px(ctx, x - 21, baseY - 32 + armLift, 8, 5, '#71717a');
-  if (strike < -0.78) {
-    // Sparks flying off anvil on hammer strike!
-    px(ctx, x - 18, baseY - 20, 2, 2, '#fef08a');
-    px(ctx, x - 12, baseY - 22, 2, 2, '#fb923c');
-    px(ctx, x - 22, baseY - 18, 2, 2, '#ffffff');
+  // Detailed 2D Procedural Skeletal Rig: Lão Tượng Thần (bearded master elder in apron swinging forge hammer!)
+  const smithInfo = renderBlacksmithNpcRig(ctx, x, baseY, time);
+  if (smithInfo.strikeImpact) {
+    drawHalo(ctx, atlas, 'halo_gold', smithInfo.anvilSparkX, smithInfo.anvilSparkY, 0.55, 0.9);
+    px(ctx, smithInfo.anvilSparkX - 3, smithInfo.anvilSparkY - 2, 2, 2, '#fef08a');
+    px(ctx, smithInfo.anvilSparkX + 4, smithInfo.anvilSparkY - 4, 2, 2, '#fb923c');
+    px(ctx, smithInfo.anvilSparkX - 6, smithInfo.anvilSparkY + 1, 2, 2, '#ffffff');
   }
 }
 
@@ -3759,22 +5122,12 @@ function drawDaoSiNpc(
   time: number,
 ) {
   const breathe = Math.round(Math.sin(time * 2.3) * 1);
-  drawHalo(ctx, atlas, 'halo_jade', x, baseY - 22, 0.85, 0.45);
-  // Flowing pale-jade & bronze Vietnamese Taoist robe (Đạo Bào)
-  px(ctx, x - 7, baseY - 24 + breathe, 14, 24, '#243c38');
-  px(ctx, x - 5, baseY - 23 + breathe, 10, 22, '#345952');
-  px(ctx, x - 5, baseY - 16 + breathe, 10, 2, '#d4a653'); // gold sash
-  // Head, topknot hair & white beard
-  px(ctx, x - 4, baseY - 32 + breathe, 8, 8, '#d4b494');
-  px(ctx, x - 3, baseY - 27 + breathe, 6, 4, '#f3f4f6');
-  px(ctx, x - 3, baseY - 35 + breathe, 6, 4, '#1f2937');
-  px(ctx, x - 1, baseY - 37 + breathe, 2, 2, '#e0b85c'); // jade hairpin
-  // Wooden Taoist Staff with glowing jade talisman
-  px(ctx, x + 8, baseY - 38, 2, 38, '#6b4b2b');
-  px(ctx, x + 7, baseY - 36, 4, 6, '#34d399');
+  drawHalo(ctx, atlas, 'halo_jade', x, baseY - 22, 0.9, 0.48);
+  // Detailed 2D Procedural Skeletal Rig: Đạo Sĩ Thủ Đền (bearded Vietnamese Taoist elder with jade staff)
+  renderDaoSiNpcRig(ctx, x, baseY, time);
 
   if (!alreadyMet) {
-    const my = baseY - 44 + breathe;
+    const my = baseY - 46 + breathe;
     ctx.font = 'bold 9px "JetBrains Mono", monospace';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#090608';
@@ -3783,4 +5136,2397 @@ function drawDaoSiNpc(
     ctx.fillText('!', x, my);
   }
 }
+
+// =========================================================================
+// ACT 2 - ZONE 2: CÁNH ĐỒNG TRẦM THỦY (THE SUNKEN FLOODPLAINS, X: 0 - 8400)
+// Realistic 4-Layer Vietnamese Flooded Landscape & Two-Pass Deep Floodwater
+// =========================================================================
+
+function getHacThuyWaveY(baseY: number, worldX: number, time: number): number {
+  return (
+    baseY +
+    Math.sin(time * 2.55 + worldX * 0.062) * 1.45 +
+    Math.cos(time * 1.7 - worldX * 0.105) * 0.8 +
+    Math.sin(time * 4.1 + worldX * 0.19) * 0.32
+  );
+}
+
+function drawOrganicCloudCluster(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  scaleX: number,
+  scaleY: number,
+  bodyColor: string,
+  rimColor: string,
+) {
+  ctx.fillStyle = rimColor;
+  ctx.beginPath();
+  ctx.ellipse(cx - 24 * scaleX, cy - 3 * scaleY, 26 * scaleX, 9 * scaleY, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 4 * scaleX, cy - 7 * scaleY, 34 * scaleX, 12 * scaleY, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 32 * scaleX, cy - 2 * scaleY, 24 * scaleX, 8 * scaleY, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = bodyColor;
+  ctx.beginPath();
+  ctx.ellipse(cx - 26 * scaleX, cy + 1 * scaleY, 28 * scaleX, 10 * scaleY, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 2 * scaleX, cy - 2 * scaleY, 36 * scaleX, 13 * scaleY, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 34 * scaleX, cy + 2 * scaleY, 26 * scaleX, 9.5 * scaleY, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 6 * scaleX, cy + 5 * scaleY, 44 * scaleX, 8.5 * scaleY, 0, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawCurvedDinhSilhouette(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  waterY: number,
+  scale: number,
+  bodyColor: string,
+  roofColor: string,
+  highlightColor: string,
+) {
+  const s = scale;
+  ctx.save();
+
+  // Submerged tapering pillars & open-bay timber eaves dipping into the floodwater
+  ctx.fillStyle = bodyColor;
+  const colXs = [-24 * s, -10 * s, 10 * s, 24 * s];
+  for (const ox of colXs) {
+    ctx.beginPath();
+    ctx.moveTo(cx + ox - 2 * s, waterY - 22 * s);
+    ctx.lineTo(cx + ox + 2 * s, waterY - 22 * s);
+    ctx.lineTo(cx + ox + 2.6 * s, waterY + 4);
+    ctx.lineTo(cx + ox - 2.6 * s, waterY + 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Curved arched interior lintel beam
+  ctx.beginPath();
+  ctx.moveTo(cx - 25 * s, waterY - 19 * s);
+  ctx.quadraticCurveTo(cx, waterY - 24 * s, cx + 25 * s, waterY - 19 * s);
+  ctx.lineTo(cx + 25 * s, waterY - 13 * s);
+  ctx.quadraticCurveTo(cx, waterY - 17 * s, cx - 25 * s, waterY - 13 * s);
+  ctx.closePath();
+  ctx.fill();
+
+  // Lower tier swept curved Vietnamese mái đình (upturned đầu đao tips!)
+  ctx.fillStyle = roofColor;
+  ctx.beginPath();
+  ctx.moveTo(cx - 44 * s, waterY - 24 * s);
+  ctx.quadraticCurveTo(cx - 24 * s, waterY - 23 * s, cx - 18 * s, waterY - 34 * s);
+  ctx.lineTo(cx + 18 * s, waterY - 34 * s);
+  ctx.quadraticCurveTo(cx + 24 * s, waterY - 23 * s, cx + 44 * s, waterY - 24 * s);
+  ctx.quadraticCurveTo(cx + 35 * s, waterY - 17 * s, cx + 26 * s, waterY - 19 * s);
+  ctx.lineTo(cx - 26 * s, waterY - 19 * s);
+  ctx.quadraticCurveTo(cx - 35 * s, waterY - 17 * s, cx - 44 * s, waterY - 24 * s);
+  ctx.closePath();
+  ctx.fill();
+
+  // Upper tier curved communal house roof with dragon-tail finials
+  ctx.beginPath();
+  ctx.moveTo(cx - 31 * s, waterY - 36 * s);
+  ctx.quadraticCurveTo(cx - 14 * s, waterY - 35 * s, cx - 7 * s, waterY - 46 * s);
+  ctx.quadraticCurveTo(cx, waterY - 49 * s, cx + 7 * s, waterY - 46 * s);
+  ctx.quadraticCurveTo(cx + 14 * s, waterY - 35 * s, cx + 31 * s, waterY - 36 * s);
+  ctx.quadraticCurveTo(cx + 22 * s, waterY - 30 * s, cx + 16 * s, waterY - 32 * s);
+  ctx.lineTo(cx - 16 * s, waterY - 32 * s);
+  ctx.quadraticCurveTo(cx - 22 * s, waterY - 30 * s, cx - 31 * s, waterY - 36 * s);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle moonlight rim along curved roof ridge
+  ctx.strokeStyle = highlightColor;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cx - 30 * s, waterY - 36 * s);
+  ctx.quadraticCurveTo(cx - 14 * s, waterY - 35 * s, cx - 7 * s, waterY - 46 * s);
+  ctx.quadraticCurveTo(cx, waterY - 49 * s, cx + 7 * s, waterY - 46 * s);
+  ctx.quadraticCurveTo(cx + 14 * s, waterY - 35 * s, cx + 30 * s, waterY - 36 * s);
+  ctx.stroke();
+
+  // Soft shimmering inverted reflection beneath the floodline
+  ctx.globalAlpha = 0.24;
+  ctx.fillStyle = roofColor;
+  ctx.beginPath();
+  ctx.moveTo(cx - 36 * s, waterY + 2);
+  ctx.quadraticCurveTo(cx, waterY + 22 * s, cx + 36 * s, waterY + 2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawGnarledBanyanSilhouette(
+  ctx: CanvasRenderingContext2D,
+  bx: number,
+  baseY: number,
+  scale: number,
+  time: number,
+  seed: number,
+  trunkColor: string,
+  canopyColor: string,
+  rimColor: string,
+) {
+  const s = scale;
+  const sway = Math.sin(time * 1.15 + seed) * 2.2 * s;
+  ctx.save();
+
+  // Gnarled buttressed trunk curving organically out of the floodwater
+  ctx.fillStyle = trunkColor;
+  ctx.beginPath();
+  ctx.moveTo(bx - 11 * s, baseY + 4);
+  ctx.bezierCurveTo(bx - 7 * s, baseY - 12 * s, bx - 4 * s, baseY - 26 * s, bx - 6 * s + sway * 0.3, baseY - 40 * s);
+  ctx.lineTo(bx + 4 * s + sway * 0.3, baseY - 40 * s);
+  ctx.bezierCurveTo(bx + 3 * s, baseY - 24 * s, bx + 8 * s, baseY - 11 * s, bx + 13 * s, baseY + 4);
+  ctx.closePath();
+  ctx.fill();
+
+  // Spreading crooked limbs
+  ctx.strokeStyle = trunkColor;
+  ctx.lineCap = 'round';
+  ctx.lineWidth = Math.max(2, 3.6 * s);
+  ctx.beginPath();
+  ctx.moveTo(bx - 2 * s, baseY - 34 * s);
+  ctx.quadraticCurveTo(bx - 16 * s, baseY - 42 * s, bx - 27 * s + sway * 0.5, baseY - 47 * s);
+  ctx.moveTo(bx + 1 * s, baseY - 35 * s);
+  ctx.quadraticCurveTo(bx + 15 * s, baseY - 45 * s, bx + 28 * s + sway * 0.5, baseY - 45 * s);
+  ctx.stroke();
+
+  // Multi-clustered organic drooping banyan canopy (layered rounded lobes)
+  const lobes = [
+    { ox: -26, oy: -48, r: 16 },
+    { ox: -12, oy: -58, r: 19 },
+    { ox: 6, oy: -60, r: 21 },
+    { ox: 24, oy: -50, r: 17 },
+    { ox: 0, oy: -47, r: 18 },
+    { ox: -34, oy: -41, r: 12 },
+    { ox: 33, oy: -42, r: 12 },
+  ];
+  // Pale moonlight top rim on upper foliage
+  ctx.fillStyle = rimColor;
+  for (let i = 0; i < 4; i++) {
+    const l = lobes[i];
+    ctx.beginPath();
+    ctx.arc(bx + l.ox * s + sway * 0.65, baseY + (l.oy - 1.5) * s, l.r * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = canopyColor;
+  for (const l of lobes) {
+    ctx.beginPath();
+    ctx.arc(bx + l.ox * s + sway * 0.65, baseY + l.oy * s, l.r * s, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Hanging aerial roots (rễ đa buông rủ) swaying gently in storm wind
+  ctx.strokeStyle = trunkColor;
+  ctx.lineWidth = Math.max(0.8, 1.15 * s);
+  const rootOffsets = [-25, -16, -7, 8, 18, 27];
+  for (let i = 0; i < rootOffsets.length; i++) {
+    const rx = bx + rootOffsets[i] * s + sway * 0.5;
+    const rLen = (18 + ((i * 7 + Math.abs(seed)) % 14)) * s;
+    const rootSway = Math.sin(time * 2.1 + seed + i * 1.1) * 2.8 * s;
+    ctx.beginPath();
+    ctx.moveTo(rx, baseY - 40 * s);
+    ctx.quadraticCurveTo(rx + rootSway * 0.6, baseY - 40 * s + rLen * 0.55, rx + rootSway, baseY - 40 * s + rLen);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawLeaningBambooGroveSilhouette(
+  ctx: CanvasRenderingContext2D,
+  gx: number,
+  baseY: number,
+  scale: number,
+  time: number,
+  seed: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i++) {
+    const ox = (i - 2) * 7.5 * scale;
+    const h = (38 + ((i * 11 + Math.abs(seed)) % 22)) * scale;
+    const lean = (8 + (i % 3) * 5) * scale + Math.sin(time * 2.3 + seed + i * 0.8) * 3.8 * scale;
+    ctx.lineWidth = Math.max(1, 1.7 * scale);
+    ctx.beginPath();
+    ctx.moveTo(gx + ox, baseY + 4);
+    ctx.quadraticCurveTo(gx + ox + lean * 0.35, baseY - h * 0.55, gx + ox + lean, baseY - h);
+    ctx.stroke();
+
+    // Feathered bamboo leaf tufts along upper arching culm
+    const tipX = gx + ox + lean;
+    const tipY = baseY - h;
+    for (let lf = 0; lf < 3; lf++) {
+      const lx = tipX - lf * 2.5 * scale;
+      const ly = tipY + lf * 5 * scale;
+      ctx.beginPath();
+      ctx.ellipse(lx + 4 * scale, ly + 1.5 * scale, 5.5 * scale, 1.5 * scale, 0.35, 0, Math.PI * 2);
+      ctx.ellipse(lx - 3.5 * scale, ly + 2.5 * scale, 4.5 * scale, 1.3 * scale, -0.45, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawBrokenWatchtowerSilhouette(
+  ctx: CanvasRenderingContext2D,
+  wx: number,
+  waterY: number,
+  scale: number,
+  time: number,
+  color: string,
+  rimColor: string,
+) {
+  const s = scale;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = Math.max(1.5, 2.3 * s);
+  // Tilted A-frame timber stilt legs emerging from floodwater
+  ctx.beginPath();
+  ctx.moveTo(wx - 17 * s, waterY + 5);
+  ctx.lineTo(wx - 9 * s, waterY - 34 * s);
+  ctx.moveTo(wx + 15 * s, waterY + 5);
+  ctx.lineTo(wx + 11 * s, waterY - 32 * s);
+  // Diagonal cross-bracing timbers
+  ctx.lineWidth = Math.max(1, 1.3 * s);
+  ctx.moveTo(wx - 15 * s, waterY - 4 * s);
+  ctx.lineTo(wx + 12 * s, waterY - 22 * s);
+  ctx.moveTo(wx + 13 * s, waterY - 4 * s);
+  ctx.lineTo(wx - 11 * s, waterY - 22 * s);
+  ctx.stroke();
+
+  // Slanted watch deck & broken railing posts
+  ctx.beginPath();
+  ctx.moveTo(wx - 17 * s, waterY - 34 * s);
+  ctx.lineTo(wx + 18 * s, waterY - 31 * s);
+  ctx.lineTo(wx + 17 * s, waterY - 28 * s);
+  ctx.lineTo(wx - 18 * s, waterY - 31 * s);
+  ctx.closePath();
+  ctx.fill();
+
+  // Broken roof posts + skewed curved thatch roof
+  ctx.lineWidth = Math.max(1.1, 1.6 * s);
+  ctx.beginPath();
+  ctx.moveTo(wx - 10 * s, waterY - 33 * s);
+  ctx.lineTo(wx - 8 * s, waterY - 49 * s);
+  ctx.moveTo(wx + 10 * s, waterY - 31 * s);
+  ctx.lineTo(wx + 13 * s, waterY - 45 * s);
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(wx - 21 * s, waterY - 46 * s);
+  ctx.quadraticCurveTo(wx + 2 * s, waterY - 60 * s, wx + 23 * s, waterY - 42 * s);
+  ctx.lineTo(wx + 16 * s, waterY - 41 * s);
+  ctx.quadraticCurveTo(wx + 1 * s, waterY - 50 * s, wx - 16 * s, waterY - 44 * s);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = rimColor;
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(wx - 20 * s, waterY - 46 * s);
+  ctx.quadraticCurveTo(wx + 2 * s, waterY - 60 * s, wx + 22 * s, waterY - 42 * s);
+  ctx.stroke();
+
+  // Whipping tattered storm pennant
+  const whip = Math.sin(time * 5.8 + wx * 0.05) * 4 * s;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(wx - 14 * s, waterY - 45 * s);
+  ctx.quadraticCurveTo(wx - 22 * s, waterY - 42 * s + whip * 0.5, wx - 28 * s, waterY - 44 * s + whip);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawAct2Zone2SkyAndParallax(
+  ctx: CanvasRenderingContext2D,
+  _atlas: SpriteAtlas,
+  cameraX: number,
+  cameraY: number,
+  time: number,
+) {
+  // Periodic distant storm lightning flash (brief atmospheric double-flicker every ~7.5s)
+  const flashCycle = (time * 0.135) % 1;
+  const flashA = flashCycle > 0.86 && flashCycle < 0.89 ? Math.sin(((flashCycle - 0.86) / 0.03) * Math.PI) : 0;
+  const flashB = flashCycle > 0.905 && flashCycle < 0.945 ? Math.sin(((flashCycle - 0.905) / 0.04) * Math.PI) * 0.72 : 0;
+  const lightningFlash = Math.max(flashA, flashB);
+
+  // =========================================================================
+  // LAYER 1: STORMY NIGHT SKY, VEILED FULL MOON & DISTANT LIGHTNING
+  // =========================================================================
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
+  skyGrad.addColorStop(0, '#06131a');
+  skyGrad.addColorStop(0.32, '#0a1f28');
+  skyGrad.addColorStop(0.62, '#102a33');
+  skyGrad.addColorStop(0.84, '#0d252e');
+  skyGrad.addColorStop(1, '#07171d');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT + 16);
+
+  if (lightningFlash > 0.02) {
+    ctx.save();
+    ctx.fillStyle = `rgba(175, 232, 245, ${lightningFlash * 0.18})`;
+    ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT * 0.68);
+    ctx.restore();
+  }
+
+  // Veiled Circular Full Moon (true ctx.arc + multi-ring atmospheric mist halo)
+  const moonX = 338 - ((cameraX * 0.012) % 110);
+  const moonY = 52 - Math.max(-42, Math.min(28, cameraY * 0.12));
+  ctx.save();
+  const outerHalo = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 86);
+  outerHalo.addColorStop(0, 'rgba(224, 249, 248, 0.58)');
+  outerHalo.addColorStop(0.28, 'rgba(130, 206, 214, 0.24)');
+  outerHalo.addColorStop(0.62, 'rgba(38, 102, 114, 0.09)');
+  outerHalo.addColorStop(1, 'rgba(8, 24, 32, 0)');
+  ctx.fillStyle = outerHalo;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 86, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Moon disc with soft crater shadows
+  ctx.fillStyle = 'rgba(232, 251, 250, 0.86)';
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 16.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(148, 198, 206, 0.26)';
+  ctx.beginPath();
+  ctx.arc(moonX - 4.5, moonY - 3, 5.2, 0, Math.PI * 2);
+  ctx.arc(moonX + 5.5, moonY + 4, 4.1, 0, Math.PI * 2);
+  ctx.arc(moonX + 2, moonY - 6, 2.8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Faint distant forked lightning bolt behind storm clouds during peak flash
+  if (lightningFlash > 0.35) {
+    const boltX = 110 + (Math.floor(time * 0.135) * 97) % 270;
+    ctx.save();
+    ctx.strokeStyle = `rgba(218, 250, 255, ${lightningFlash * 0.62})`;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.moveTo(boltX, 18);
+    ctx.lineTo(boltX - 8, 46);
+    ctx.lineTo(boltX + 4, 72);
+    ctx.lineTo(boltX - 11, 106);
+    ctx.lineTo(boltX - 3, 134);
+    ctx.stroke();
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(boltX + 4, 72);
+    ctx.lineTo(boltX + 18, 96);
+    ctx.moveTo(boltX - 8, 46);
+    ctx.lineTo(boltX - 22, 68);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Drifting layered organic storm clouds veiling the moon & glowing on lightning rim
+  ctx.save();
+  const cloudRimAlpha = 0.16 + lightningFlash * 0.34;
+  for (let i = 0; i < 6; i++) {
+    const span = VIRTUAL_WIDTH + 180;
+    const cx = ((((i * 116 - cameraX * 0.032 - time * (3.2 + (i % 3) * 1.1)) % span) + span) % span) - 90;
+    const cy = 22 + (i % 3) * 20;
+    const sx = 0.85 + (i % 3) * 0.24;
+    const sy = 0.8 + (i % 2) * 0.25;
+    drawOrganicCloudCluster(
+      ctx,
+      cx,
+      cy,
+      sx,
+      sy,
+      'rgba(10, 28, 36, 0.62)',
+      `rgba(165, 224, 232, ${cloudRimAlpha})`,
+    );
+  }
+  ctx.restore();
+
+  // =========================================================================
+  // LAYER 2: DISTANT MISTY MOUNTAINS (BA VÌ / TAM ĐẢO) & FLOODED RIVER HORIZON
+  // =========================================================================
+  const horizonY = 166;
+  ctx.save();
+
+  // Far misty mountain ridge (parallax 0.055)
+  ctx.fillStyle = '#0c242d';
+  ctx.beginPath();
+  ctx.moveTo(-12, horizonY + 18);
+  for (let sx = -12; sx <= VIRTUAL_WIDTH + 24; sx += 10) {
+    const wx = sx + cameraX * 0.055;
+    const ridge =
+      118 +
+      Math.sin(wx * 0.0062) * 22 +
+      Math.cos(wx * 0.0145 + 1.1) * 13 +
+      Math.sin(wx * 0.029) * 5;
+    ctx.lineTo(sx, ridge);
+  }
+  ctx.lineTo(VIRTUAL_WIDTH + 24, horizonY + 18);
+  ctx.closePath();
+  ctx.fill();
+
+  // Mid-far Ba Vì / Tam Đảo karst peaks emerging from river fog (parallax 0.115)
+  ctx.fillStyle = '#091d25';
+  ctx.beginPath();
+  ctx.moveTo(-12, horizonY + 24);
+  for (let sx = -12; sx <= VIRTUAL_WIDTH + 24; sx += 8) {
+    const wx = sx + cameraX * 0.115;
+    const peak =
+      132 +
+      Math.sin(wx * 0.0095 + 0.6) * 19 +
+      Math.cos(wx * 0.022 - 0.8) * 11 +
+      Math.sin(wx * 0.044) * 3.5;
+    ctx.lineTo(sx, peak);
+  }
+  ctx.lineTo(VIRTUAL_WIDTH + 24, horizonY + 24);
+  ctx.closePath();
+  ctx.fill();
+
+  // Silver-blue river fog bank blanketing the mountain base
+  const fogGrad = ctx.createLinearGradient(0, 126, 0, horizonY + 8);
+  fogGrad.addColorStop(0, 'rgba(130, 198, 210, 0)');
+  fogGrad.addColorStop(0.58, 'rgba(112, 184, 198, 0.16)');
+  fogGrad.addColorStop(1, 'rgba(28, 72, 84, 0.34)');
+  ctx.fillStyle = fogGrad;
+  ctx.fillRect(0, 126, VIRTUAL_WIDTH, horizonY - 118);
+
+  // Distant flooded river expanse reflecting pale moonlight
+  const distWaterGrad = ctx.createLinearGradient(0, horizonY, 0, VIRTUAL_HEIGHT);
+  distWaterGrad.addColorStop(0, '#0d2932');
+  distWaterGrad.addColorStop(0.45, '#092028');
+  distWaterGrad.addColorStop(1, '#05141a');
+  ctx.fillStyle = distWaterGrad;
+  ctx.fillRect(0, horizonY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT - horizonY);
+
+  // Shimmering vertical moonlight reflection column dancing across the distant flooded horizon
+  for (let row = 0; row < 14; row++) {
+    const ry = horizonY + 3 + row * 4.2;
+    const spread = 14 + row * 2.8;
+    const shimmerX = moonX + Math.sin(time * 2.4 + row * 0.9) * (3 + row * 0.45);
+    const barW = Math.max(6, spread - (row % 3) * 4);
+    const alpha = Math.max(0.05, 0.34 - row * 0.02);
+    ctx.fillStyle = `rgba(196, 246, 244, ${alpha})`;
+    ctx.fillRect(Math.round(shimmerX - barW * 0.5), Math.round(ry), Math.round(barW), 1.5);
+  }
+  ctx.restore();
+
+  // =========================================================================
+  // LAYER 3: HALF-SUBMERGED 16TH-CENTURY VIETNAMESE VILLAGE & BANYAN SILHOUETTES
+  // (ZERO RECTANGULAR BLOCKS — ALL ORGANIC CURVED SILHOUETTES!)
+  // =========================================================================
+  ctx.save();
+  // Distant bank silhouettes (parallax 0.22)
+  const farOff = cameraX * 0.22;
+  const farStart = Math.floor((farOff - 120) / 165);
+  for (let i = farStart; i <= farStart + 5; i++) {
+    const sx = i * 165 - farOff + ((Math.abs(i * 31) % 24) - 12);
+    const mod = ((i % 4) + 4) % 4;
+    if (mod === 0) {
+      drawCurvedDinhSilhouette(ctx, sx + 48, horizonY + 12, 0.72, '#071920', '#0a222b', 'rgba(136, 212, 218, 0.22)');
+    } else if (mod === 1) {
+      drawGnarledBanyanSilhouette(ctx, sx + 50, horizonY + 12, 0.68, time, i * 1.7, '#06171d', '#092028', 'rgba(116, 194, 202, 0.16)');
+    } else if (mod === 2) {
+      drawBrokenWatchtowerSilhouette(ctx, sx + 42, horizonY + 13, 0.78, time, '#081b22', 'rgba(140, 212, 220, 0.2)');
+    } else {
+      drawLeaningBambooGroveSilhouette(ctx, sx + 44, horizonY + 13, 0.75, time, i * 2.1, '#081d24');
+    }
+  }
+
+  // Closer half-submerged Vietnamese village roofline, banyans & swaying bamboo (parallax 0.34)
+  const midOff = cameraX * 0.34;
+  const midStart = Math.floor((midOff - 140) / 195);
+  for (let i = midStart; i <= midStart + 5; i++) {
+    const sx = i * 195 - midOff + ((Math.abs(i * 47) % 28) - 14);
+    const mod = ((i % 4) + 4) % 4;
+    if (mod === 0) {
+      drawCurvedDinhSilhouette(ctx, sx + 60, 198, 0.96, '#06151b', '#0b242e', 'rgba(148, 226, 230, 0.25)');
+    } else if (mod === 1) {
+      drawGnarledBanyanSilhouette(ctx, sx + 62, 199, 0.92, time, i * 2.3, '#051319', '#091f27', 'rgba(125, 208, 214, 0.18)');
+    } else if (mod === 2) {
+      drawLeaningBambooGroveSilhouette(ctx, sx + 52, 200, 1.0, time, i * 3.1, '#071a21');
+    } else {
+      drawBrokenWatchtowerSilhouette(ctx, sx + 55, 199, 0.95, time, '#071820', 'rgba(145, 220, 228, 0.22)');
+    }
+  }
+  ctx.restore();
+
+  // Drifting translucent silver-teal river mist veiling the background horizon
+  drawMistBand(ctx, cameraX * 0.42 + time * 4.5, time, 186, 'rgba(104, 190, 196, 0.13)');
+
+  // Soft distant background rain streaks (fine depth layer)
+  ctx.save();
+  ctx.strokeStyle = 'rgba(154, 218, 228, 0.16)';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  for (let r = 0; r < 40; r++) {
+    const spanW = VIRTUAL_WIDTH + 60;
+    const rx = (((r * 41 - time * 58 - cameraX * 0.35) % spanW) + spanW) % spanW - 20;
+    const ry = ((r * 63 + time * 245) % (VIRTUAL_HEIGHT + 30)) - 15;
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx - 3.5, ry + 11);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Pass 1 (Rendered BEHIND dry dikes, platforms, props, enemies & player):
+// Single continuous deep floodwater layer spanning the entire bottom of Zone 2 from ACT2_Z2_WATER_SURFACE_Y down to screen bottom.
+function drawHacThuyBackLayer(
+  ctx: CanvasRenderingContext2D,
+  cameraX: number,
+  cameraY: number,
+  _time: number,
+) {
+  const waterY = ACT2_Z2_WATER_SURFACE_Y;
+  const bottomY = cameraY + VIRTUAL_HEIGHT + 36;
+  if (waterY > bottomY) return;
+
+  const visL = Math.max(-24, cameraX - 24);
+  const visR = Math.min(ACT2_Z2_WIDTH + 24, cameraX + VIRTUAL_WIDTH + 24);
+
+  ctx.save();
+  const backGrad = ctx.createLinearGradient(0, waterY, 0, bottomY);
+  backGrad.addColorStop(0, '#0a262c');
+  backGrad.addColorStop(0.35, '#061a20');
+  backGrad.addColorStop(1, '#020b0f');
+  ctx.fillStyle = backGrad;
+  ctx.fillRect(visL, waterY, visR - visL, bottomY - waterY);
+  ctx.restore();
+}
+
+// Underwater caustic rays & submerged mossy stones drawn above sunken riverbed floor (ACT2_Z2_RIVERBED_Y)
+function drawHacThuyChannelDetails(
+  ctx: CanvasRenderingContext2D,
+  cameraX: number,
+  time: number,
+) {
+  const waterY = ACT2_Z2_WATER_SURFACE_Y;
+  const visL = Math.max(-24, cameraX - 24);
+  const visR = Math.min(ACT2_Z2_WIDTH + 24, cameraX + VIRTUAL_WIDTH + 24);
+
+  ctx.save();
+  for (const pool of HAC_THUY_ZONES) {
+    if (pool.x + pool.w < visL || pool.x > visR) continue;
+    const pL = Math.max(pool.x, visL);
+    const pR = Math.min(pool.x + pool.w, visR);
+
+    ctx.fillStyle = 'rgba(72, 214, 206, 0.08)';
+    const firstRay = Math.floor((pL - pool.x) / 36) * 36 + pool.x;
+    for (let rx = firstRay; rx < pR; rx += 36) {
+      const sway = Math.sin(time * 1.4 + rx * 0.05) * 4;
+      ctx.beginPath();
+      ctx.moveTo(rx + sway, waterY + 1);
+      ctx.lineTo(rx + 10 + sway, waterY + 1);
+      ctx.lineTo(rx - 2 + sway * 0.5, ACT2_Z2_RIVERBED_Y + 6);
+      ctx.lineTo(rx - 12 + sway * 0.5, ACT2_Z2_RIVERBED_Y + 6);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Submerged mossy riverbed stones resting on ACT2_Z2_RIVERBED_Y
+    const firstStone = Math.floor((pL - pool.x) / 44) * 44 + pool.x + 12;
+    for (let sx = firstStone; sx < pR - 10; sx += 44) {
+      const rw = 8 + (Math.abs(Math.round(sx)) % 9);
+      const rh = 3.5 + (Math.abs(Math.round(sx * 3)) % 4);
+      ctx.fillStyle = '#082026';
+      ctx.beginPath();
+      ctx.ellipse(sx, ACT2_Z2_RIVERBED_Y - 1, rw, rh, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(45, 168, 156, 0.18)';
+      ctx.beginPath();
+      ctx.ellipse(sx - 1, ACT2_Z2_RIVERBED_Y - 2, rw * 0.65, rh * 0.45, 0, Math.PI, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// Pass 2 (Rendered IN FRONT OF submerged lower halves of player, enemies, dikes & pillars!):
+// Single continuous deep translucent Hắc Thủy water layer spanning the ENTIRE bottom of Zone 2
+// from the animated waterline (ACT2_Z2_WATER_SURFACE_Y) down to the bottom edge of the canvas!
+function drawHacThuyForegroundVolume(
+  ctx: CanvasRenderingContext2D,
+  _atlas: SpriteAtlas,
+  cameraX: number,
+  cameraY: number,
+  time: number,
+  waterRipples: WaterRipple[],
+) {
+  const waterY = ACT2_Z2_WATER_SURFACE_Y;
+  const bottomY = cameraY + VIRTUAL_HEIGHT + 36;
+  if (waterY > bottomY) return;
+
+  const step = 6;
+  const visL = Math.max(-24, Math.floor((cameraX - 24) / step) * step);
+  const visR = Math.min(ACT2_Z2_WIDTH + 24, cameraX + VIRTUAL_WIDTH + 30);
+  const moonWorldX = cameraX + 338 - ((cameraX * 0.012) % 110);
+
+  ctx.save();
+
+  // Clip foreground water volume out of raised dry dikes so solid dry stone embankments
+  // remain crisp while continuous Hắc Thủy fills every sunken gap down to the screen bottom.
+  ctx.beginPath();
+  ctx.rect(visL, waterY - 14, visR - visL, bottomY - waterY + 14);
+  for (const plat of getPlatformsForMap('act2_tram_thuy', false)) {
+    if (plat.kind !== 'ground' || plat.y >= waterY) continue;
+    if (plat.x + plat.w < visL || plat.x > visR) continue;
+    const insetL = plat.x <= 0 ? 0 : 4;
+    const insetR = plat.x + plat.w >= ACT2_Z2_WIDTH ? 0 : 4;
+    ctx.rect(plat.x + insetL, plat.y, Math.max(0, plat.w - insetL - insetR), bottomY - plat.y);
+  }
+  ctx.clip('evenodd');
+
+  // 1. Single Continuous Semi-Transparent Deep Water Volume (from wave waterline ALL THE WAY to bottom of screen!)
+  const waterGrad = ctx.createLinearGradient(0, waterY - 2, 0, Math.max(waterY + 48, bottomY));
+  waterGrad.addColorStop(0, 'rgba(15, 62, 70, 0.48)');
+  waterGrad.addColorStop(0.22, 'rgba(8, 38, 44, 0.58)');
+  waterGrad.addColorStop(0.55, 'rgba(5, 25, 31, 0.72)');
+  waterGrad.addColorStop(1, 'rgba(3, 14, 19, 0.88)');
+  ctx.fillStyle = waterGrad;
+  ctx.beginPath();
+  ctx.moveTo(visL, bottomY);
+  ctx.lineTo(visL, getHacThuyWaveY(waterY, visL, time));
+  for (let wx = visL + step; wx < visR; wx += step) {
+    ctx.lineTo(wx, getHacThuyWaveY(waterY, wx, time));
+  }
+  ctx.lineTo(visR, getHacThuyWaveY(waterY, visR, time));
+  ctx.lineTo(visR, bottomY);
+  ctx.closePath();
+  ctx.fill();
+
+  // 2. Vertical Shimmering Moonlight Specular Reflections dancing on the continuous water surface
+  if (moonWorldX >= visL - 60 && moonWorldX <= visR + 60) {
+    const refCenter = Math.max(visL + 16, Math.min(visR - 16, moonWorldX));
+    for (let band = 0; band < 7; band++) {
+      const bx = refCenter + Math.sin(time * 2.1 + band * 1.3) * (10 + band * 5);
+      if (bx < visL + 4 || bx > visR - 4) continue;
+      const wy = getHacThuyWaveY(waterY, bx, time) + 2 + band * 2.4;
+      const bw = Math.max(4, 24 - band * 2.6 + Math.sin(time * 3.8 + band) * 3);
+      ctx.fillStyle = `rgba(186, 248, 244, ${Math.max(0.05, 0.24 - band * 0.028)})`;
+      ctx.fillRect(Math.round(bx - bw * 0.5), Math.round(wy), Math.round(bw), 1.4);
+    }
+  }
+
+  // Secondary ambient specular streaks across the continuous waterline
+  const firstGlint = Math.floor(visL / 34) * 34 + 8;
+  for (let gx = firstGlint; gx < visR - 10; gx += 34) {
+    const shimmer = 0.5 + 0.5 * Math.sin(time * 3.1 + gx * 0.11);
+    if (shimmer < 0.35) continue;
+    const gy = getHacThuyWaveY(waterY, gx, time) + 3 + (Math.abs(Math.round(gx)) % 7);
+    ctx.fillStyle = `rgba(125, 232, 224, ${0.14 * shimmer})`;
+    ctx.fillRect(Math.round(gx), Math.round(gy), Math.round(7 + shimmer * 6), 1.2);
+  }
+
+  // 3. Subsurface Secondary Swell Line
+  ctx.strokeStyle = 'rgba(45, 212, 191, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let wx = visL; wx <= visR; wx += step) {
+    const sy = getHacThuyWaveY(waterY, wx + 18, time * 0.85) + 5.5;
+    if (wx === visL) ctx.moveTo(wx, sy);
+    else ctx.lineTo(wx, sy);
+  }
+  ctx.stroke();
+
+  // 4. Glowing Pale-Cyan / Emerald Continuous Animated Wave Crest Foam Line
+  ctx.strokeStyle = 'rgba(45, 212, 191, 0.5)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  for (let wx = visL; wx <= visR; wx += step) {
+    const wy = getHacThuyWaveY(waterY, wx, time);
+    if (wx === visL) ctx.moveTo(wx, wy);
+    else ctx.lineTo(wx, wy);
+  }
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(214, 255, 250, 0.82)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let wx = visL; wx <= visR; wx += step) {
+    const wy = getHacThuyWaveY(waterY, wx, time) - 0.5;
+    if (wx === visL) ctx.moveTo(wx, wy);
+    else ctx.lineTo(wx, wy);
+  }
+  ctx.stroke();
+
+  // 5. Floating Dark Lotus Leaves, Reed Debris & Raindrop Ripples inside open water channels
+  for (const pool of HAC_THUY_ZONES) {
+    if (pool.x + pool.w < visL || pool.x > visR) continue;
+    const pL = Math.max(pool.x, visL);
+    const pR = Math.min(pool.x + pool.w, visR);
+
+    const firstDebris = Math.floor((pL - pool.x) / 62) * 62 + pool.x + 22;
+    for (let dx = firstDebris; dx < pR - 14; dx += 62) {
+      const driftX = dx + Math.sin(time * 0.65 + dx * 0.04) * 5;
+      if (driftX < pool.x + 8 || driftX > pool.x + pool.w - 8) continue;
+      const dy = getHacThuyWaveY(waterY, driftX, time) + 0.6;
+      const kind = Math.abs(Math.round(dx / 62)) % 3;
+      if (kind === 0) {
+        ctx.fillStyle = '#0d322c';
+        ctx.beginPath();
+        ctx.ellipse(driftX, dy, 6.5, 2.1, 0, 0.2, Math.PI * 1.88);
+        ctx.lineTo(driftX, dy);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.34)';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
+      } else if (kind === 1) {
+        ctx.strokeStyle = '#2c3d35';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(driftX - 6, dy + 0.8);
+        ctx.lineTo(driftX + 6, dy - 0.5);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = '#0c2d29';
+        ctx.beginPath();
+        ctx.ellipse(driftX, dy + 0.5, 5, 1.7, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(182, 236, 230, 0.62)';
+        ctx.beginPath();
+        ctx.moveTo(driftX - 2, dy);
+        ctx.quadraticCurveTo(driftX, dy - 4.2, driftX + 2, dy);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    const firstDrop = Math.floor((pL - pool.x) / 38) * 38 + pool.x + 14;
+    for (let rx = firstDrop; rx < pR - 10; rx += 38) {
+      const phase = (time * 1.15 + rx * 0.037) % 1;
+      const ry = getHacThuyWaveY(waterY, rx, time) + 1.5;
+      if (phase < 0.78) {
+        const rp = phase / 0.78;
+        const rad = 1.5 + rp * 8.5;
+        ctx.strokeStyle = `rgba(186, 250, 245, ${(1 - rp) * 0.45})`;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.ellipse(rx, ry, rad, rad * 0.28, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      const bPhase = (time * 0.85 + rx * 0.023) % 1;
+      const by = ACT2_Z2_RIVERBED_Y - 4 - bPhase * (ACT2_Z2_RIVERBED_Y - waterY - 2);
+      ctx.fillStyle = `rgba(94, 234, 212, ${Math.sin(bPhase * Math.PI) * 0.42})`;
+      ctx.beginPath();
+      ctx.arc(rx + Math.sin(time * 3 + rx) * 2, by, 1.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  ctx.restore();
+
+  // 6. Interactive Concentric Surface Ripples (Player/Enemy wading, jumping, landing & ambush eruptions)
+  ctx.save();
+  for (let i = 0; i < waterRipples.length; i++) {
+    const wr = waterRipples[i];
+    if (!wr.active) continue;
+    if (wr.x < cameraX - 40 || wr.x > cameraX + VIRTUAL_WIDTH + 40) continue;
+    const alpha = Math.max(0, wr.life / Math.max(0.05, wr.maxLife));
+    const waveOffset = Math.sin(time * 2.55 + wr.x * 0.062) * 1.1;
+    const ry = wr.y + waveOffset;
+
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.strokeStyle = wr.color;
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    ctx.ellipse(wr.x, ry, wr.radius, Math.max(1.4, wr.radius * 0.27), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (wr.radius > 5) {
+      ctx.globalAlpha = alpha * 0.45;
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      ctx.ellipse(wr.x, ry, wr.radius * 0.58, Math.max(1, wr.radius * 0.16), 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+// =========================================================================
+// LAYER 4: FOREGROUND ATMOSPHERIC DETAILS (CỌC TIÊU BẠCH ĐẰNG, LAU SẬY,
+// ĐÈN LỒNG GIẤY TRÊN CẦN TRE CONG, SƯƠNG MÙ THẤP & MƯA BÃO CHÉO)
+// =========================================================================
+function drawAct2Zone2ForegroundAtmosphere(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  cameraX: number,
+  cameraY: number,
+  time: number,
+) {
+  const viewL = cameraX - 80;
+  const viewR = cameraX + VIRTUAL_WIDTH + 80;
+
+  ctx.save();
+
+  // 1. Angled Wooden Boundary Stakes (Cọc Tiêu Bạch Đằng) jutting out of the floodwater
+  const stakeSpots = [
+    { x: 860, tilt: -0.22, h: 30 },
+    { x: 1180, tilt: 0.19, h: 28 },
+    { x: 1410, tilt: -0.15, h: 26 },
+    { x: 1865, tilt: 0.24, h: 32 },
+    { x: 2145, tilt: -0.2, h: 29 },
+    { x: 2495, tilt: 0.17, h: 31 },
+    { x: 2645, tilt: -0.25, h: 27 },
+    { x: 2965, tilt: 0.21, h: 30 },
+    { x: 3395, tilt: -0.18, h: 33 },
+    { x: 3825, tilt: 0.23, h: 28 },
+    { x: 4325, tilt: -0.21, h: 32 },
+    { x: 4645, tilt: 0.16, h: 29 },
+    { x: 4990, tilt: -0.24, h: 31 },
+    { x: 5335, tilt: 0.2, h: 28 },
+    { x: 5845, tilt: -0.19, h: 30 },
+    { x: 6115, tilt: 0.22, h: 29 },
+    { x: 6465, tilt: -0.23, h: 31 },
+    { x: 7020, tilt: 0.2, h: 29 },
+    { x: 7710, tilt: -0.18, h: 32 },
+    { x: 7990, tilt: 0.24, h: 30 },
+  ];
+
+  for (const st of stakeSpots) {
+    if (st.x < viewL || st.x > viewR) continue;
+    const baseY = ACT2_Z2_WATER_SURFACE_Y;
+    const waveY = getHacThuyWaveY(ACT2_Z2_WATER_SURFACE_Y, st.x, time);
+    ctx.save();
+    ctx.translate(st.x, baseY + 12);
+    ctx.rotate(st.tilt);
+    // Sharpened ironwood Bạch Đằng stake
+    ctx.fillStyle = '#241a12';
+    ctx.beginPath();
+    ctx.moveTo(-3.2, 10);
+    ctx.lineTo(-2.4, -st.h + 6);
+    ctx.lineTo(0, -st.h);
+    ctx.lineTo(2.4, -st.h + 6);
+    ctx.lineTo(3.2, 10);
+    ctx.closePath();
+    ctx.fill();
+    // Wet rim highlight & bound hemp rope collar
+    ctx.fillStyle = '#473626';
+    ctx.fillRect(-1.5, -st.h + 6, 1.4, st.h + 2);
+    ctx.fillStyle = '#5c4b34';
+    ctx.fillRect(-3, -st.h + 10, 6, 2.2);
+    ctx.restore();
+
+    // Foaming waterline ring lapping against the wooden stake
+    ctx.strokeStyle = 'rgba(153, 246, 228, 0.48)';
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.ellipse(st.x, waveY + 0.5, 6.5, 1.9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 2. Swaying Foreground Reeds & Cattails (Lau Sậy) along dike margins and shallows
+  const reedClusters = [
+    120, 385, 690, 815, 1245, 1345, 1635, 1805, 2682, 2925, 4005, 4278, 6168, 6422, 6778, 6972, 7262, 7632, 8058,
+  ];
+  for (let c = 0; c < reedClusters.length; c++) {
+    const cx = reedClusters[c];
+    if (cx < viewL || cx > viewR) continue;
+    const inWaterGap = HAC_THUY_ZONES.some((z) => cx >= z.x && cx <= z.x + z.w);
+    const baseY = inWaterGap ? ACT2_Z2_WATER_SURFACE_Y + 8 : ACT2_Z2_DRY_GROUND_Y + 2;
+    for (let s = 0; s < 5; s++) {
+      const rx = cx + (s - 2) * 3.8;
+      const rh = 19 + ((c * 7 + s * 5) % 13);
+      const sway = Math.sin(time * 2.7 + c * 1.3 + s * 0.65) * (3.2 + s * 0.45) + 2.5;
+      ctx.strokeStyle = s % 2 === 0 ? '#16362c' : '#214d3d';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(rx, baseY);
+      ctx.quadraticCurveTo(rx + sway * 0.45, baseY - rh * 0.55, rx + sway, baseY - rh);
+      ctx.stroke();
+
+      if (s === 1 || s === 3) {
+        // Dark cattail cylinder (bông lau sậy)
+        ctx.strokeStyle = '#3b2b1e';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(rx + sway * 0.84, baseY - rh * 0.82);
+        ctx.lineTo(rx + sway * 0.96, baseY - rh * 0.96);
+        ctx.stroke();
+      } else if (s === 2) {
+        // Silvery wind-blown reed plume
+        ctx.strokeStyle = 'rgba(182, 224, 218, 0.55)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(rx + sway, baseY - rh);
+        ctx.lineTo(rx + sway + 4.5, baseY - rh - 2.5);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // 3. Flickering Paper Lanterns Hung on Curved Bamboo Poles (with water reflections!)
+  const lanternPoles = [
+    { x: 205, y: ACT2_Z2_DRY_GROUND_Y, tone: 'amber' as const, dir: 1, reflect: false },
+    { x: 825, y: ACT2_Z2_WATER_SURFACE_Y + 4, tone: 'jade' as const, dir: 1, reflect: true },
+    { x: 1655, y: ACT2_Z2_DRY_GROUND_Y, tone: 'amber' as const, dir: -1, reflect: false },
+    { x: 2692, y: ACT2_Z2_DRY_GROUND_Y, tone: 'jade' as const, dir: 1, reflect: false },
+    { x: 2912, y: ACT2_Z2_WATER_SURFACE_Y + 4, tone: 'jade' as const, dir: -1, reflect: true },
+    { x: 4030, y: ACT2_Z2_SHRINE2_Y, tone: 'amber' as const, dir: 1, reflect: false },
+    { x: 4270, y: ACT2_Z2_SHRINE2_Y, tone: 'jade' as const, dir: 1, reflect: true },
+    { x: 6188, y: ACT2_Z2_DRY_GROUND_Y, tone: 'amber' as const, dir: -1, reflect: false },
+    { x: 7275, y: ACT2_Z2_DRY_GROUND_Y, tone: 'amber' as const, dir: 1, reflect: false },
+    { x: 8075, y: ACT2_Z2_DRY_GROUND_Y, tone: 'jade' as const, dir: 1, reflect: false },
+  ];
+
+  for (let i = 0; i < lanternPoles.length; i++) {
+    const lp = lanternPoles[i];
+    if (lp.x < viewL || lp.x > viewR) continue;
+    const poleSway = Math.sin(time * 1.9 + i * 1.7) * 1.8;
+    const tipX = lp.x + lp.dir * 13 + poleSway;
+    const tipY = lp.y - 38;
+    const swing = Math.sin(time * 3.1 + i * 2.1) * 2.4;
+    const lx = tipX + swing;
+    const ly = tipY + 9;
+    const flicker = 0.72 + Math.sin(time * 9.5 + i * 4.3) * 0.18 + Math.cos(time * 15 + i) * 0.08;
+
+    // Graceful curved bamboo pole
+    ctx.strokeStyle = '#2d4536';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(lp.x, lp.y + 8);
+    ctx.quadraticCurveTo(lp.x + lp.dir * 2, lp.y - 34, tipX, tipY);
+    ctx.stroke();
+    // Hanging string
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(lx, ly - 4);
+    ctx.stroke();
+
+    // Soft radial lantern glow
+    drawHalo(ctx, atlas, lp.tone === 'amber' ? 'halo_gold' : 'halo_soul', lx, ly, 0.72, 0.56 * flicker);
+
+    // Oiled-paper lantern body (oval + dark top/bottom caps + silk tassel)
+    ctx.fillStyle = lp.tone === 'amber' ? '#f59e0b' : '#2dd4bf';
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, 3.6, 4.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = lp.tone === 'amber' ? '#fef3c7' : '#ccfbf1';
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, 1.8, 2.8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1f2937';
+    ctx.fillRect(lx - 2.5, ly - 5.4, 5, 1.4);
+    ctx.fillRect(lx - 2.2, ly + 4.2, 4.4, 1.2);
+
+    // Shimmering vertical reflection on the floodwater surface when pole overhangs water
+    if (lp.reflect) {
+      const refColor = lp.tone === 'amber' ? '251, 191, 36' : '94, 234, 212';
+      for (let rb = 0; rb < 4; rb++) {
+        const ry = ACT2_Z2_WATER_SURFACE_Y + 2 + rb * 3.4;
+        const rw = Math.max(2, 9 - rb * 1.8);
+        const rx = lx + Math.sin(time * 3.6 + rb * 1.4 + i) * 2.2;
+        ctx.fillStyle = `rgba(${refColor}, ${(0.32 - rb * 0.065) * flicker})`;
+        ctx.fillRect(Math.round(rx - rw * 0.5), Math.round(ry), Math.round(rw), 1.4);
+      }
+    }
+  }
+
+  // 4. Drifting Low Mist Banks skimming right above the floodwater surface
+  for (let m = 0; m < 6; m++) {
+    const mx = cameraX + ((((m * 112 - time * (11 + (m % 3) * 3)) % (VIRTUAL_WIDTH + 160)) + (VIRTUAL_WIDTH + 160)) % (VIRTUAL_WIDTH + 160)) - 80;
+    const my = ACT2_Z2_WATER_SURFACE_Y - 7 + Math.sin(time * 0.9 + m * 1.5) * 2.5;
+    const mGrad = ctx.createRadialGradient(mx, my, 4, mx, my, 52);
+    mGrad.addColorStop(0, 'rgba(156, 224, 228, 0.14)');
+    mGrad.addColorStop(0.55, 'rgba(94, 178, 186, 0.06)');
+    mGrad.addColorStop(1, 'rgba(20, 62, 70, 0)');
+    ctx.fillStyle = mGrad;
+    ctx.beginPath();
+    ctx.ellipse(mx, my, 54, 11, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 5. Crisp Diagonal Wind-Blown Foreground Rain Streaks & Surface Splash Crowns
+  ctx.strokeStyle = 'rgba(204, 251, 241, 0.24)';
+  ctx.lineWidth = 0.95;
+  ctx.beginPath();
+  for (let i = 0; i < 44; i++) {
+    const spanW = VIRTUAL_WIDTH + 70;
+    const rx = cameraX + ((((i * 39 - time * 108) % spanW) + spanW) % spanW) - 25;
+    const ry = cameraY + ((i * 57 + time * 355) % (VIRTUAL_HEIGHT + 30)) - 15;
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx - 5.5, ry + 17);
+  }
+  ctx.stroke();
+
+  // Tiny animated rain splash crowns hitting the floodwater & stone walkways
+  ctx.strokeStyle = 'rgba(214, 255, 252, 0.36)';
+  ctx.lineWidth = 0.75;
+  for (let s = 0; s < 14; s++) {
+    const phase = (time * 2.8 + s * 0.37) % 1;
+    if (phase > 0.45) continue;
+    const sx = cameraX + ((s * 67 + Math.floor(time * 2.8 + s * 0.37) * 53) % VIRTUAL_WIDTH);
+    const sy = ACT2_Z2_WATER_SURFACE_Y - 1 + ((s % 3) * 2);
+    const r = 1 + (phase / 0.45) * 4.5;
+    ctx.beginPath();
+    ctx.ellipse(sx, sy, r, r * 0.28, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
+function drawAct2Zone2Architecture(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  cameraX: number,
+  _cameraY: number,
+  time: number,
+  state: RenderContextState,
+) {
+  const viewL = cameraX - 180;
+  const viewR = cameraX + VIRTUAL_WIDTH + 180;
+  const dryY = ACT2_Z2_DRY_GROUND_Y;
+  const bedY = ACT2_Z2_RIVERBED_Y;
+
+  // --- STAGE 1: ĐÊ VỠ & CỔNG LÀNG NGẬP LŨ (X: 0 - 1800) ---
+  if (viewL < 1900 && viewR > -40) {
+    // Western sculpted Vietnamese stone archway returning to Đền Tản Viên (X: 38 on raised dry dike)
+    ctx.save();
+    ctx.fillStyle = '#25393e';
+    ctx.beginPath();
+    ctx.moveTo(16, dryY);
+    ctx.lineTo(20, dryY - 76);
+    ctx.lineTo(68, dryY - 76);
+    ctx.lineTo(72, dryY);
+    ctx.lineTo(56, dryY);
+    ctx.lineTo(56, dryY - 46);
+    ctx.arc(44, dryY - 46, 12, 0, Math.PI, true);
+    ctx.lineTo(32, dryY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#4e757d';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    drawVietnameseTempleRoof(ctx, 44, dryY - 76, 82, 16);
+    drawHalo(ctx, atlas, 'halo_jade', 44, dryY - 38, 0.9, 0.44);
+    ctx.restore();
+
+    // Stage 1 Checkpoint Shrine: Lư Hương Đầu Đê (X: 250 on raised dry dike)
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT2_Z2_SHRINE1_X,
+      dryY,
+      Boolean(state.shrineDauDeLit),
+      state.shrineDauDeWaveTimer ?? 0,
+      time,
+    );
+
+    // Collapsed Vietnamese Village Gate (Cổng Làng Ngập Lũ) around X: 982 — sculpted stone arch standing in sunken channel!
+    if (viewR > 880 && viewL < 1140) {
+      ctx.save();
+      ctx.fillStyle = '#213338';
+      ctx.beginPath();
+      ctx.moveTo(924, bedY + 4);
+      ctx.lineTo(930, bedY - 98);
+      ctx.lineTo(1036, bedY - 92);
+      ctx.lineTo(1042, bedY + 4);
+      ctx.lineTo(1014, bedY + 4);
+      ctx.lineTo(1014, bedY - 56);
+      ctx.arc(982, bedY - 56, 32, 0, Math.PI, true);
+      ctx.lineTo(950, bedY + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3f5f66';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      // Hanging moss vines from weathered lintel
+      ctx.strokeStyle = '#245243';
+      ctx.lineWidth = 1.4;
+      for (let v = 0; v < 5; v++) {
+        const vx = 944 + v * 19;
+        const vLen = 12 + (v % 3) * 7;
+        ctx.beginPath();
+        ctx.moveTo(vx, bedY - 88);
+        ctx.quadraticCurveTo(vx + Math.sin(time * 1.8 + v) * 2.5, bedY - 88 + vLen * 0.5, vx, bedY - 88 + vLen);
+        ctx.stroke();
+      }
+      drawVietnameseTempleRoof(ctx, 982, bedY - 98, 148, 24);
+      // Weathered stone calligraphy plaque
+      px(ctx, 962, bedY - 94, 40, 10, '#122024');
+      px(ctx, 966, bedY - 91, 32, 3, '#679ca3');
+      ctx.restore();
+    }
+
+    // Crumbled arched stone bridge piers flanking hidden chest at X: 1480
+    if (viewR > 1300 && viewL < 1660) {
+      ctx.save();
+      ctx.fillStyle = '#213439';
+      ctx.beginPath();
+      ctx.moveTo(1388, GROUND_Y + 6);
+      ctx.lineTo(1394, 174);
+      ctx.lineTo(1568, 174);
+      ctx.lineTo(1574, GROUND_Y + 6);
+      ctx.lineTo(1550, GROUND_Y + 6);
+      ctx.lineTo(1550, 206);
+      ctx.quadraticCurveTo(1480, 168, 1412, 206);
+      ctx.lineTo(1412, GROUND_Y + 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3d5c63';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // --- STAGE 2: XÓM CHÀI NỔI & BẾN ĐÒ SƯƠNG MÙ (X: 1800 - 4000) ---
+  if (viewL < 4100 && viewR > 1750) {
+    // Tapered timber stilt pilings with diagonal cross-braces plunging into the deep Hắc Thủy
+    const stiltXs = [1890, 1980, 2110, 2230, 2380, 2490, 2970, 3090, 3220, 3330, 3490, 3600, 3760, 3860];
+    ctx.save();
+    for (let i = 0; i < stiltXs.length; i++) {
+      const sx = stiltXs[i];
+      if (sx < viewL || sx > viewR) continue;
+      // Slightly leaning timber piling
+      ctx.fillStyle = '#2b1e14';
+      ctx.beginPath();
+      ctx.moveTo(sx, 164);
+      ctx.lineTo(sx + 5, 164);
+      ctx.lineTo(sx + 6.5, GROUND_Y + 8);
+      ctx.lineTo(sx - 1.5, GROUND_Y + 8);
+      ctx.closePath();
+      ctx.fill();
+      // Wet highlight edge & dark moss waterline band
+      ctx.fillStyle = '#4f3a28';
+      ctx.fillRect(sx + 1, 164, 1.5, GROUND_Y - 178);
+      ctx.fillStyle = '#18362e';
+      ctx.fillRect(sx - 1, GROUND_Y - 22, 7, 7);
+    }
+    ctx.restore();
+
+    // Overturned wooden sampan fishing boat hulls bobbing above Hắc Thủy (X: 2255 & X: 3040 & X: 3925)
+    const boatSpots = [
+      { x: 2255, y: 192, w: 130 },
+      { x: 3040, y: 188, w: 120 },
+      { x: 3925, y: 192, w: 115 },
+    ];
+    for (const b of boatSpots) {
+      if (b.x + b.w < viewL || b.x - b.w > viewR) continue;
+      ctx.save();
+      ctx.fillStyle = '#3b2819';
+      ctx.beginPath();
+      ctx.moveTo(b.x - b.w * 0.5, b.y + 12);
+      ctx.quadraticCurveTo(b.x, b.y - 6, b.x + b.w * 0.5, b.y + 12);
+      ctx.lineTo(b.x + b.w * 0.44, b.y + 17);
+      ctx.lineTo(b.x - b.w * 0.44, b.y + 17);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#6e4e35';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // SEALED SUB-AREA ANCHOR: Bến Đò Sương Mù Phong Ấn (X: 2800 on dry dike, boat moored in deep water beside dock)
+    if (ACT2_Z2_SEALED_DOCK_X + 160 > viewL && ACT2_Z2_SEALED_DOCK_X - 140 < viewR) {
+      const dx = ACT2_Z2_SEALED_DOCK_X;
+      // Weathered wooden jetty extending from dry dike (2800) out to water's edge (2870+)
+      px(ctx, dx - 36, dryY - 6, 108, 6, '#3d2d1e');
+      px(ctx, dx - 28, dryY, 6, 12, '#261b12');
+      px(ctx, dx + 62, dryY, 6, bedY - dryY + 12, '#261b12');
+
+      // Ghostly moored Vietnamese sampan boat bobbing in deep water beside dock at ACT2_Z2_WATER_SURFACE_Y
+      const bob = Math.sin(time * 2.1) * 1.6;
+      const boatY = ACT2_Z2_WATER_SURFACE_Y + bob;
+      ctx.save();
+      ctx.fillStyle = 'rgba(17, 52, 60, 0.9)';
+      ctx.beginPath();
+      ctx.moveTo(dx + 74, boatY - 8);
+      ctx.quadraticCurveTo(dx + 104, boatY - 2, dx + 136, boatY - 10);
+      ctx.lineTo(dx + 124, boatY + 4);
+      ctx.lineTo(dx + 84, boatY + 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#5eead4';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+      // Hanging spectral teal lantern on curved boat prow
+      drawHalo(ctx, atlas, 'halo_soul', dx + 132, boatY - 19, 0.78, 0.72 + Math.sin(time * 4) * 0.2);
+      px(ctx, dx + 131, boatY - 22, 3, 5, '#99f6e4');
+      ctx.restore();
+
+      // Sculpted Arched Ancient Rune Stele (Bia Đá Phong Ấn) resting on dry landing
+      ctx.save();
+      ctx.fillStyle = '#1e3238';
+      ctx.beginPath();
+      ctx.moveTo(dx - 13, dryY);
+      ctx.lineTo(dx - 13, dryY - 40);
+      ctx.quadraticCurveTo(dx - 1, dryY - 54, dx + 11, dryY - 40);
+      ctx.lineTo(dx + 11, dryY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#48727c';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      const sealPulse = 0.6 + Math.sin(time * 3.5) * 0.35;
+      drawHalo(ctx, atlas, 'halo_soul', dx - 1, dryY - 24, 0.95, sealPulse);
+      px(ctx, dx - 6, dryY - 34, 10, 2, '#5eead4');
+      px(ctx, dx - 4, dryY - 28, 6, 2, '#99f6e4');
+      px(ctx, dx - 7, dryY - 22, 12, 2, '#5eead4');
+      px(ctx, dx - 3, dryY - 16, 4, 6, '#ccfbf1');
+      ctx.restore();
+    }
+
+    // Flooded Open-Frame Timber Watchtower & WANDERING MERCHANT: Lão Lái Đò Mù (X: 3550, Y: 128)
+    if (ACT2_Z2_FERRYMAN_X + 140 > viewL && ACT2_Z2_FERRYMAN_X - 140 < viewR) {
+      const fx = ACT2_Z2_FERRYMAN_X;
+      const fy = ACT2_Z2_FERRYMAN_Y;
+      ctx.save();
+      // Open cross-braced stilt watchtower frame (no ugly solid box!)
+      ctx.strokeStyle = '#38271a';
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(fx - 56, fy + 10);
+      ctx.lineTo(fx - 64, GROUND_Y + 8);
+      ctx.moveTo(fx + 56, fy + 10);
+      ctx.lineTo(fx + 64, GROUND_Y + 8);
+      ctx.moveTo(fx - 18, fy + 10);
+      ctx.lineTo(fx - 20, GROUND_Y + 8);
+      ctx.moveTo(fx + 18, fy + 10);
+      ctx.lineTo(fx + 20, GROUND_Y + 8);
+      ctx.stroke();
+
+      // Diagonal timber X-braces & horizontal cross-beams
+      ctx.strokeStyle = '#2a1d13';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(fx - 58, fy + 18);
+      ctx.lineTo(fx + 58, fy + 58);
+      ctx.moveTo(fx + 58, fy + 18);
+      ctx.lineTo(fx - 58, fy + 58);
+      ctx.moveTo(fx - 60, fy + 58);
+      ctx.lineTo(fx + 60, fy + 58);
+      ctx.stroke();
+
+      // Curved timber awning sheltering the blind merchant
+      ctx.strokeStyle = '#4a3522';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(fx - 44, fy);
+      ctx.lineTo(fx - 44, fy - 42);
+      ctx.moveTo(fx + 38, fy);
+      ctx.lineTo(fx + 38, fy - 42);
+      ctx.stroke();
+      drawVietnameseTempleRoof(ctx, fx - 3, fy - 42, 108, 19);
+      ctx.restore();
+
+      // Detailed 2D Procedural Skeletal Rig for Lão Lái Đò Mù
+      renderFerrymanNpcRig(ctx, fx + 8, fy, time);
+      if (!state.ferrymanMet) {
+        const my = fy - 46 + Math.round(Math.sin(time * 2.5));
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#090608';
+        ctx.fillText('!', fx + 9, my + 1);
+        ctx.fillStyle = '#5eead4';
+        ctx.fillText('!', fx + 8, my);
+      }
+    }
+  }
+
+  // --- STAGE 3: QUẦN THỂ ĐÌNH CỔ & THÁP CHUÔNG CHÌM (X: 4000 - 6200) ---
+  if (viewL < 6300 && viewR > 3950) {
+    // Raised wooden shrine deck supports & Checkpoint Shrine 2: Lư Hương Đình Ngập Nước (X: 4150, Y: 188)
+    px(ctx, 4050, ACT2_Z2_SHRINE2_Y + 10, 8, GROUND_Y - ACT2_Z2_SHRINE2_Y + 6, '#362619');
+    px(ctx, 4262, ACT2_Z2_SHRINE2_Y + 10, 8, GROUND_Y - ACT2_Z2_SHRINE2_Y + 6, '#362619');
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT2_Z2_SHRINE2_X,
+      ACT2_Z2_SHRINE2_Y,
+      Boolean(state.shrineDinhNgapNuocLit),
+      state.shrineDinhNgapNuocWaveTimer ?? 0,
+      time,
+    );
+
+    // 3 Multi-Tiered Curved-Roof Vietnamese Communal Houses (Quần Thể Đình Cổ — sculpted open-bay timber!)
+    const dinhBuildings = [
+      { cx: 4480, roofY: 156, ridgeY: 114, w: 230 },
+      { cx: 4815, roofY: 152, ridgeY: 110, w: 238 },
+      { cx: 5515, roofY: 154, ridgeY: 112, w: 260 },
+    ];
+    for (const d of dinhBuildings) {
+      if (d.cx + d.w < viewL || d.cx - d.w > viewR) continue;
+      ctx.save();
+      // Open-bay recessed dark interior sanctuary shadow with arched doorway
+      ctx.fillStyle = 'rgba(13, 28, 32, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(d.cx - d.w * 0.34, GROUND_Y + 6);
+      ctx.lineTo(d.cx - d.w * 0.34, d.roofY + 8);
+      ctx.lineTo(d.cx + d.w * 0.34, d.roofY + 8);
+      ctx.lineTo(d.cx + d.w * 0.34, GROUND_Y + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // 4 crimson-lacquered wooden temple columns with carved roof brackets descending into Hắc Thủy
+      const colFrac = [-0.37, -0.14, 0.14, 0.37];
+      for (const f of colFrac) {
+        const colX = d.cx + d.w * f;
+        ctx.fillStyle = '#471e1d';
+        ctx.fillRect(Math.round(colX - 4), d.roofY + 4, 8, GROUND_Y - d.roofY + 6);
+        ctx.fillStyle = '#73302b';
+        ctx.fillRect(Math.round(colX - 2.5), d.roofY + 4, 2.5, GROUND_Y - d.roofY + 2);
+        // Carved corbel bracket (kẻ chuyền)
+        ctx.fillStyle = '#5c2a24';
+        ctx.beginPath();
+        ctx.moveTo(colX - 9, d.roofY + 6);
+        ctx.lineTo(colX + 9, d.roofY + 6);
+        ctx.lineTo(colX + 5, d.roofY + 13);
+        ctx.lineTo(colX - 5, d.roofY + 13);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Carved wooden lattice balustrade & lower curved eaves
+      ctx.strokeStyle = '#523426';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(d.cx - d.w * 0.34, d.roofY + 22);
+      ctx.lineTo(d.cx + d.w * 0.34, d.roofY + 22);
+      ctx.stroke();
+
+      // Lower curved mái đình roof + upper curved ridge roof
+      drawVietnameseTempleRoof(ctx, d.cx, d.roofY + 2, d.w + 26, 22);
+      drawVietnameseTempleRoof(ctx, d.cx, d.ridgeY + 2, d.w * 0.68, 20);
+      ctx.restore();
+    }
+
+    // SUNKEN BELL TOWER (THÁP CHUÔNG ĐÌNH CỔ) AT X: 5060 - 5240 — Sculpted Arched Stone & Timber Belfry
+    if (5340 > viewL && 4950 < viewR) {
+      const tx = 5148;
+      ctx.save();
+      // Tapered arched lower stone tower piers (no plain rectangular block!)
+      ctx.fillStyle = '#1b2e33';
+      ctx.beginPath();
+      ctx.moveTo(tx - 78, GROUND_Y + 8);
+      ctx.lineTo(tx - 70, 74);
+      ctx.lineTo(tx + 70, 74);
+      ctx.lineTo(tx + 78, GROUND_Y + 8);
+      ctx.lineTo(tx + 54, GROUND_Y + 8);
+      ctx.lineTo(tx + 54, 134);
+      ctx.arc(tx, 134, 54, 0, Math.PI, true);
+      ctx.lineTo(tx - 54, GROUND_Y + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3d5e66';
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+
+      // Upper crimson-timber belfry columns above summit chest (Y: 74)
+      px(ctx, tx - 62, 18, 7, 56, '#4d2320');
+      px(ctx, tx + 55, 18, 7, 56, '#4d2320');
+      drawVietnameseTempleRoof(ctx, tx, 20, 184, 28);
+
+      // Sculpted ancient bronze temple bell (Đại Hồng Chung) swaying softly
+      const bellSway = Math.sin(time * 1.4) * 2.2;
+      ctx.save();
+      ctx.translate(tx + bellSway, 26);
+      ctx.fillStyle = '#6b5632';
+      ctx.beginPath();
+      ctx.moveTo(-10, 4);
+      ctx.quadraticCurveTo(-13, 18, -19, 30);
+      ctx.lineTo(19, 30);
+      ctx.quadraticCurveTo(13, 18, 10, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#a38750';
+      ctx.beginPath();
+      ctx.moveTo(-6, 7);
+      ctx.quadraticCurveTo(-8, 18, -11, 27);
+      ctx.lineTo(-3, 27);
+      ctx.quadraticCurveTo(-2, 18, -2, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#d4b878';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(-18, 28);
+      ctx.lineTo(18, 28);
+      ctx.stroke();
+      ctx.restore();
+      ctx.restore();
+
+      // Strikeable Bronze Chain Shortcut Mechanism at ACT2_Z2_BELL_CHAIN_X, ACT2_Z2_BELL_CHAIN_Y
+      const cx = ACT2_Z2_BELL_CHAIN_X;
+      const cy = ACT2_Z2_BELL_CHAIN_Y;
+      if (!state.tramThuyDrawbridgeDropped) {
+        // Raised drawbridge slabs suspended vertically on left wall of tower!
+        px(ctx, 5042, 92, 12, 96, '#5c3f26');
+        px(ctx, 5044, 96, 8, 88, '#8a623f');
+        // Taut bronze chain & glowing strike-pin target!
+        ctx.save();
+        ctx.strokeStyle = '#d9a441';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(5048, 118);
+        ctx.lineTo(cx, cy);
+        ctx.stroke();
+        ctx.restore();
+        const glow = 0.65 + Math.sin(time * 6) * 0.35;
+        drawHalo(ctx, atlas, 'halo_gold', cx, cy, 0.85, glow);
+        px(ctx, cx - 5, cy - 6, 10, 12, '#78511a');
+        px(ctx, cx - 3, cy - 4, 6, 8, '#facc15');
+        ctx.font = 'bold 6px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('[J] CHÉM XÍCH', cx, cy - 11);
+      } else {
+        // Broken dangling chain & lowered shortcut bridge supports
+        px(ctx, cx - 4, cy - 4, 8, 8, '#3f3629');
+        const db = ACT2_Z2_DRAWBRIDGE_PLATFORM;
+        ctx.save();
+        ctx.strokeStyle = '#7a633b';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(db.x + 20, db.y);
+        ctx.lineTo(5045, 118);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  // --- STAGE 4: ĐẬP TRÀN CỔ & CỬA CỐNG BẠCH ĐẰNG (X: 6200 - 8400) ---
+  if (viewR > 6150) {
+    // Sculpted Ancient Stone Dam Arches & Foaming Spillway Cascades
+    ctx.save();
+    for (let ax = 6260; ax <= 8120; ax += 180) {
+      if (ax + 150 < viewL || ax - 60 > viewR) continue;
+      // Angled stone dam buttress pier
+      ctx.fillStyle = '#203338';
+      ctx.beginPath();
+      ctx.moveTo(ax - 4, GROUND_Y + 8);
+      ctx.lineTo(ax + 2, 124);
+      ctx.lineTo(ax + 26, 124);
+      ctx.lineTo(ax + 32, GROUND_Y + 8);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#3f6069';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Curved stone spillway arch spanning to next pier
+      ctx.fillStyle = '#1b2d33';
+      ctx.beginPath();
+      ctx.moveTo(ax + 26, 126);
+      ctx.lineTo(ax + 182, 126);
+      ctx.lineTo(ax + 182, 166);
+      ctx.quadraticCurveTo(ax + 104, 134, ax + 26, 166);
+      ctx.closePath();
+      ctx.fill();
+
+      // Roaring translucent emerald-foam spillway waterfall plunging into Hắc Thủy
+      const foamOff = (time * 95) % 16;
+      const fallBottom = ACT2_Z2_WATER_SURFACE_Y;
+      const fallGrad = ctx.createLinearGradient(0, 146, 0, fallBottom);
+      fallGrad.addColorStop(0, 'rgba(94, 234, 212, 0.24)');
+      fallGrad.addColorStop(0.6, 'rgba(20, 184, 166, 0.14)');
+      fallGrad.addColorStop(1, 'rgba(153, 246, 228, 0.34)');
+      ctx.fillStyle = fallGrad;
+      ctx.fillRect(ax + 34, 148, 138, fallBottom - 148);
+
+      ctx.fillStyle = 'rgba(204, 251, 241, 0.28)';
+      for (let fy = 150 + foamOff; fy < fallBottom - 4; fy += 16) {
+        ctx.fillRect(ax + 40, fy, 126, 1.8);
+      }
+      // Churning mist spray cloud where waterfall meets the waterline
+      ctx.fillStyle = 'rgba(186, 248, 244, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(ax + 103, fallBottom - 2, 66, 5 + Math.sin(time * 7 + ax) * 1.5, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // HYDRAULIC WINCH: Trục Tời Thủy Lực (X: 7400 on raised dry dam platform)
+    if (ACT2_Z2_WINCH_X + 80 > viewL && ACT2_Z2_WINCH_X - 80 < viewR) {
+      const wx = ACT2_Z2_WINCH_X;
+      const wy = dryY;
+      ctx.save();
+      ctx.fillStyle = '#24373c';
+      ctx.beginPath();
+      ctx.moveTo(wx - 24, wy);
+      ctx.lineTo(wx - 18, wy - 38);
+      ctx.lineTo(wx + 18, wy - 38);
+      ctx.lineTo(wx + 24, wy);
+      ctx.closePath();
+      ctx.fill();
+      // Rotating bronze toothed gear wheel
+      const gearAngle = state.tramThuySluiceOpen ? time * 4.5 : 0.4;
+      ctx.translate(wx, wy - 20);
+      ctx.rotate(gearAngle);
+      ctx.strokeStyle = state.tramThuySluiceOpen ? '#5eead4' : '#d9a441';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(0, 0, 12, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let s = 0; s < 4; s++) {
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = state.tramThuySluiceOpen ? '#99f6e4' : '#f5c563';
+        ctx.fillRect(-15, -1.5, 30, 3);
+      }
+      ctx.restore();
+      if (!state.tramThuySluiceOpen) {
+        drawHalo(ctx, atlas, 'halo_gold', wx, wy - 20, 0.9, 0.72 + Math.sin(time * 5) * 0.25);
+      } else {
+        drawHalo(ctx, atlas, 'halo_soul', wx, wy - 20, 0.9, 0.78);
+      }
+    }
+
+    // HEAVY IRON SLUICE GATE AT ACT2_Z2_SLUICE_GATE_X (8250 on raised dry causeway)
+    if (ACT2_Z2_SLUICE_GATE_X + 90 > viewL && ACT2_Z2_SLUICE_GATE_X - 90 < viewR) {
+      const gx = ACT2_Z2_SLUICE_GATE_X;
+      const lift = Math.round((state.tramThuySluiceProgress ?? 0) * 92);
+      // Heavy arched stone sluice frame
+      ctx.save();
+      ctx.fillStyle = '#263b40';
+      ctx.beginPath();
+      ctx.moveTo(gx - 20, dryY);
+      ctx.lineTo(gx - 18, dryY - 130);
+      ctx.lineTo(gx + 30, dryY - 130);
+      ctx.lineTo(gx + 32, dryY);
+      ctx.lineTo(gx + 16, dryY);
+      ctx.lineTo(gx + 16, dryY - 110);
+      ctx.lineTo(gx - 4, dryY - 110);
+      ctx.lineTo(gx - 4, dryY);
+      ctx.closePath();
+      ctx.fill();
+      drawVietnameseTempleRoof(ctx, gx + 6, dryY - 130, 74, 15);
+      ctx.restore();
+      // Sliding iron portcullis bars rising smoothly when winch is pulled
+      const barTop = dryY - 110 - lift;
+      const barH = Math.max(12, 110 - lift);
+      px(ctx, gx - 4, barTop, 20, barH, '#1b2429');
+      for (let bx = gx - 2; bx <= gx + 12; bx += 5) {
+        px(ctx, bx, barTop, 2, barH, '#64748b');
+      }
+      for (let by = barTop + 12; by < barTop + barH; by += 18) {
+        px(ctx, gx - 4, by, 20, 3, '#475569');
+      }
+    }
+
+    // ZONE 3 EXIT PORTAL: Cửa Cống Bạch Đằng (X: 8350) — Sculpted River Portal Arch
+    if (ACT2_Z2_EXIT_PORTAL_X + 90 > viewL) {
+      const px0 = ACT2_Z2_EXIT_PORTAL_X;
+      ctx.save();
+      ctx.fillStyle = '#1f3338';
+      ctx.beginPath();
+      ctx.moveTo(px0 - 30, dryY);
+      ctx.lineTo(px0 - 28, dryY - 102);
+      ctx.lineTo(px0 + 28, dryY - 102);
+      ctx.lineTo(px0 + 30, dryY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#07151a';
+      ctx.beginPath();
+      ctx.moveTo(px0 - 18, dryY);
+      ctx.lineTo(px0 - 18, dryY - 68);
+      ctx.arc(px0, dryY - 68, 18, Math.PI, 0, false);
+      ctx.lineTo(px0 + 18, dryY);
+      ctx.closePath();
+      ctx.fill();
+      drawVietnameseTempleRoof(ctx, px0, dryY - 102, 86, 18);
+      if (state.tramThuySluiceOpen) {
+        const pulse = 0.65 + Math.sin(time * 4.5) * 0.3;
+        drawHalo(ctx, atlas, 'halo_jade', px0, dryY - 46, 1.35, pulse);
+        const portalGrad = ctx.createLinearGradient(px0, dryY - 86, px0, dryY);
+        portalGrad.addColorStop(0, 'rgba(45, 212, 191, 0.15)');
+        portalGrad.addColorStop(0.5, 'rgba(20, 184, 166, 0.58)');
+        portalGrad.addColorStop(1, 'rgba(6, 78, 59, 0.85)');
+        ctx.fillStyle = portalGrad;
+        ctx.beginPath();
+        ctx.moveTo(px0 - 17, dryY);
+        ctx.lineTo(px0 - 17, dryY - 68);
+        ctx.arc(px0, dryY - 68, 17, Math.PI, 0, false);
+        ctx.lineTo(px0 + 17, dryY);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+}
+
+// =========================================================================
+// ACT 2 - ZONE 3: ĐẦM LẦY BẠCH ĐẰNG & THỦY CUNG SA ĐỌA (X: 0 - 8400)
+// Multi-Layered 16th-Century Vietnamese Pixel Art Scenery & Continuous Hắc Thủy
+// =========================================================================
+
+function drawAct2Zone3SkyAndParallax(
+  ctx: CanvasRenderingContext2D,
+  _atlas: SpriteAtlas,
+  cameraX: number,
+  cameraY: number,
+  time: number,
+) {
+  const flashCycle = (time * 0.145) % 1;
+  const flashA = flashCycle > 0.87 && flashCycle < 0.9 ? Math.sin(((flashCycle - 0.87) / 0.03) * Math.PI) : 0;
+  const flashB = flashCycle > 0.915 && flashCycle < 0.955 ? Math.sin(((flashCycle - 0.915) / 0.04) * Math.PI) * 0.7 : 0;
+  const lightning = Math.max(flashA, flashB);
+
+  // LAYER 1: Stormy jade-violet twilight gradient + veiled pale-jade haloed full moon
+  const skyGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
+  skyGrad.addColorStop(0, '#0a0b1a');
+  skyGrad.addColorStop(0.28, '#13162b');
+  skyGrad.addColorStop(0.56, '#102833');
+  skyGrad.addColorStop(0.8, '#0c272c');
+  skyGrad.addColorStop(1, '#061518');
+  ctx.fillStyle = skyGrad;
+  ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT + 16);
+
+  if (lightning > 0.03) {
+    ctx.fillStyle = `rgba(186, 246, 255, ${(lightning * 0.16).toFixed(3)})`;
+    ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT * 0.7);
+  }
+
+  // Pale-Jade Haloed Full Moon veiled by drifting storm clouds
+  const moonX = 328 - ((cameraX * 0.01) % 90);
+  const moonY = 48 - Math.max(-36, Math.min(24, cameraY * 0.12));
+  ctx.save();
+  const moonHalo = ctx.createRadialGradient(moonX, moonY, 8, moonX, moonY, 88);
+  moonHalo.addColorStop(0, 'rgba(209, 250, 240, 0.65)');
+  moonHalo.addColorStop(0.3, 'rgba(74, 212, 198, 0.24)');
+  moonHalo.addColorStop(0.65, 'rgba(32, 92, 118, 0.1)');
+  moonHalo.addColorStop(1, 'rgba(10, 18, 32, 0)');
+  ctx.fillStyle = moonHalo;
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 88, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(220, 252, 244, 0.9)';
+  ctx.beginPath();
+  ctx.arc(moonX, moonY, 17, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(116, 178, 176, 0.25)';
+  ctx.beginPath();
+  ctx.arc(moonX - 5, moonY - 3, 5, 0, Math.PI * 2);
+  ctx.arc(moonX + 6, moonY + 4, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Subtle distant forked storm lightning flash behind clouds
+  if (lightning > 0.35) {
+    const bx = 92 + (Math.floor(time * 0.145) * 113) % 290;
+    ctx.strokeStyle = `rgba(210, 250, 255, ${(lightning * 0.6).toFixed(2)})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(bx, 12);
+    ctx.lineTo(bx - 7, 42);
+    ctx.lineTo(bx + 5, 68);
+    ctx.lineTo(bx - 9, 102);
+    ctx.stroke();
+  }
+
+  // Drifting organic violet-jade storm clouds veiling moon
+  for (let i = 0; i < 6; i++) {
+    const span = VIRTUAL_WIDTH + 190;
+    const cx = ((((i * 114 - cameraX * 0.028 - time * (3.0 + (i % 3))) % span) + span) % span) - 95;
+    const cy = 24 + (i % 3) * 20;
+    drawOrganicCloudCluster(
+      ctx,
+      cx,
+      cy,
+      1.1 + (i % 2) * 0.3,
+      0.85,
+      'rgba(17, 26, 40, 0.66)',
+      `rgba(148, 224, 226, ${(0.16 + lightning * 0.28).toFixed(2)})`,
+    );
+  }
+  ctx.restore();
+
+  // LAYER 2: Rugged Northern Vietnamese Limestone Karsts (Núi Đá Vôi Vùng Cửa Biển) rising from silver-teal river mist
+  ctx.save();
+  const karstShift = -(cameraX * 0.09) % 420;
+  const horizonY = 178 - Math.max(-28, Math.min(28, cameraY * 0.18));
+  for (let rep = -1; rep <= 2; rep++) {
+    const bx = karstShift + rep * 420;
+    const peaks = [
+      { ox: 30, w: 92, h: 74 },
+      { ox: 112, w: 68, h: 98 },
+      { ox: 175, w: 86, h: 66 },
+      { ox: 256, w: 74, h: 108 },
+      { ox: 334, w: 96, h: 80 },
+    ];
+    for (const pk of peaks) {
+      const px0 = bx + pk.ox;
+      ctx.fillStyle = '#0d222c';
+      ctx.beginPath();
+      ctx.moveTo(px0 - pk.w * 0.55, horizonY + 14);
+      ctx.lineTo(px0 - pk.w * 0.36, horizonY - pk.h * 0.62);
+      ctx.quadraticCurveTo(px0 - pk.w * 0.18, horizonY - pk.h * 0.96, px0, horizonY - pk.h);
+      ctx.quadraticCurveTo(px0 + pk.w * 0.24, horizonY - pk.h * 0.88, px0 + pk.w * 0.38, horizonY - pk.h * 0.52);
+      ctx.lineTo(px0 + pk.w * 0.55, horizonY + 14);
+      ctx.closePath();
+      ctx.fill();
+      // Pale moonlight rim along eastern karst crest
+      ctx.strokeStyle = 'rgba(153, 246, 228, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(px0 - pk.w * 0.18, horizonY - pk.h * 0.92);
+      ctx.quadraticCurveTo(px0, horizonY - pk.h, px0 + pk.w * 0.3, horizonY - pk.h * 0.65);
+      ctx.stroke();
+    }
+  }
+  // Silver-teal luminous river mist band at karst base reflecting pale moonlight
+  const mistGrad = ctx.createLinearGradient(0, horizonY - 24, 0, horizonY + 26);
+  mistGrad.addColorStop(0, 'rgba(94, 212, 206, 0)');
+  mistGrad.addColorStop(0.5, 'rgba(128, 224, 224, 0.22)');
+  mistGrad.addColorStop(1, 'rgba(8, 36, 42, 0.08)');
+  ctx.fillStyle = mistGrad;
+  ctx.fillRect(-8, horizonY - 24, VIRTUAL_WIDTH + 16, 50);
+  ctx.restore();
+
+  // LAYER 3: Dense Interlocking Gnarled Mangroves (Rừng Đước), Tilted Broken Masts with Tattered Crimson/Black War Banners & Sunken River Fortress Silhouettes
+  ctx.save();
+  const midShift = -(cameraX * 0.28) % 360;
+  const midWaterY = 204 - Math.max(-44, Math.min(44, cameraY * 0.42));
+  for (let rep = -1; rep <= 2; rep++) {
+    const ox = midShift + rep * 360;
+
+    // Distant misty sunken river fortress watch-wall silhouette
+    ctx.fillStyle = '#0a1f25';
+    ctx.beginPath();
+    ctx.moveTo(ox + 150, midWaterY + 12);
+    ctx.lineTo(ox + 155, midWaterY - 42);
+    ctx.lineTo(ox + 178, midWaterY - 42);
+    ctx.lineTo(ox + 182, midWaterY - 56);
+    ctx.lineTo(ox + 210, midWaterY - 56);
+    ctx.lineTo(ox + 214, midWaterY - 40);
+    ctx.lineTo(ox + 240, midWaterY - 40);
+    ctx.lineTo(ox + 246, midWaterY + 12);
+    ctx.closePath();
+    ctx.fill();
+    drawCurvedDinhSilhouette(ctx, ox + 196, midWaterY - 34, 0.56, '#0b2228', '#091b20', 'rgba(94, 234, 212, 0.18)');
+
+    // Interlocking gnarled mangrove trees with arching stilt roots dipping into the swamp
+    const mangroveSpots = [ox + 42, ox + 118, ox + 286, ox + 340];
+    for (let m = 0; m < mangroveSpots.length; m++) {
+      const mx = mangroveSpots[m];
+      const sc = 0.72 + (m % 2) * 0.22;
+      drawGnarledBanyanSilhouette(ctx, mx, midWaterY - 8, sc, time, m * 17 + rep, '#081b1e', '#0c2627', 'rgba(94, 234, 212, 0.14)');
+      // Arching mangrove stilt roots plunging into water
+      ctx.strokeStyle = '#081b1e';
+      ctx.lineWidth = 2.1;
+      for (let r = -2; r <= 2; r++) {
+        ctx.beginPath();
+        ctx.moveTo(mx + r * 3, midWaterY - 18 * sc);
+        ctx.quadraticCurveTo(mx + r * 11, midWaterY - 6 * sc, mx + r * 14, midWaterY + 10);
+        ctx.stroke();
+      }
+    }
+
+    // Tilted broken 16th-century warship mast with tattered crimson/black war banner fluttering
+    const mastX = ox + 244;
+    const bannerWhip = Math.sin(time * 4.8 + rep) * 5;
+    ctx.strokeStyle = '#15272b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(mastX - 10, midWaterY + 10);
+    ctx.lineTo(mastX + 12, midWaterY - 76);
+    ctx.moveTo(mastX - 8, midWaterY - 52);
+    ctx.lineTo(mastX + 26, midWaterY - 44);
+    ctx.stroke();
+    // Tattered crimson/black Đại Việt war banner
+    ctx.fillStyle = '#4c1118';
+    ctx.beginPath();
+    ctx.moveTo(mastX + 10, midWaterY - 70);
+    ctx.quadraticCurveTo(mastX + 26, midWaterY - 64 + bannerWhip * 0.4, mastX + 38, midWaterY - 68 + bannerWhip);
+    ctx.lineTo(mastX + 31, midWaterY - 58 + bannerWhip * 0.8);
+    ctx.lineTo(mastX + 36, midWaterY - 50 + bannerWhip);
+    ctx.lineTo(mastX + 6, midWaterY - 56);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAct2Zone3BackWater(
+  ctx: CanvasRenderingContext2D,
+  cameraX: number,
+  cameraY: number,
+  time: number,
+) {
+  // Single continuous deep Hắc Thủy water volume spanning from waterSurfaceY (206) down to bottom of screen!
+  const waterY = ACT2_Z3_WATER_SURFACE_Y;
+  const viewL = Math.floor(cameraX) - 24;
+  const viewW = VIRTUAL_WIDTH + 48;
+  const bottomY = Math.max(ACT2_Z3_SWAMP_FLOOR_Y + 95, cameraY + VIRTUAL_HEIGHT + 36);
+
+  ctx.save();
+  const deepGrad = ctx.createLinearGradient(0, waterY, 0, bottomY);
+  deepGrad.addColorStop(0, '#0a2f34');
+  deepGrad.addColorStop(0.28, '#062024');
+  deepGrad.addColorStop(0.75, '#031317');
+  deepGrad.addColorStop(1, '#020b0e');
+  ctx.fillStyle = deepGrad;
+  ctx.fillRect(viewL, waterY, viewW, bottomY - waterY);
+
+  // Subtle submerged moonlight caustic columns beneath the waterline
+  const firstCol = Math.floor(viewL / 56) * 56;
+  for (let cx = firstCol; cx < viewL + viewW; cx += 56) {
+    const shimmer = 0.06 + Math.sin(time * 2.2 + cx * 0.03) * 0.035;
+    ctx.fillStyle = `rgba(45, 212, 191, ${shimmer.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(cx, waterY);
+    ctx.lineTo(cx + 16, waterY);
+    ctx.lineTo(cx + 4, bottomY);
+    ctx.lineTo(cx - 12, bottomY);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAct2Zone3ForegroundWater(
+  ctx: CanvasRenderingContext2D,
+  _atlas: SpriteAtlas,
+  cameraX: number,
+  cameraY: number,
+  time: number,
+  waterRipples: WaterRipple[],
+  arenaWaterElectrifiedTimer: number,
+) {
+  const waterY = ACT2_Z3_WATER_SURFACE_Y;
+  const viewL = Math.floor(cameraX) - 16;
+  const viewR = Math.ceil(cameraX + VIRTUAL_WIDTH) + 16;
+  const bottomY = Math.max(ACT2_Z3_SWAMP_FLOOR_Y + 95, cameraY + VIRTUAL_HEIGHT + 36);
+
+  ctx.save();
+  // Translucent foreground water volume (rgba(6, 36, 40, 0.65)) overlapping submerged legs, stakes & pilings
+  ctx.beginPath();
+  ctx.moveTo(viewL, bottomY);
+  for (let wx = viewL; wx <= viewR; wx += 8) {
+    ctx.lineTo(wx, getHacThuyWaveY(waterY, wx, time));
+  }
+  ctx.lineTo(viewR, bottomY);
+  ctx.closePath();
+  const volGrad = ctx.createLinearGradient(0, waterY, 0, bottomY);
+  volGrad.addColorStop(0, 'rgba(10, 56, 60, 0.56)');
+  volGrad.addColorStop(0.25, 'rgba(6, 36, 40, 0.65)');
+  volGrad.addColorStop(0.75, 'rgba(4, 24, 28, 0.78)');
+  volGrad.addColorStop(1, 'rgba(2, 12, 16, 0.9)');
+  ctx.fillStyle = volGrad;
+  ctx.fill();
+
+  // Animated emerald-cyan sine-wave crests along the waterline
+  ctx.strokeStyle = 'rgba(94, 234, 212, 0.64)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  for (let wx = viewL; wx <= viewR; wx += 6) {
+    const wy = getHacThuyWaveY(waterY, wx, time);
+    if (wx === viewL) ctx.moveTo(wx, wy);
+    else ctx.lineTo(wx, wy);
+  }
+  ctx.stroke();
+
+  // Secondary pale moonlight highlight crest
+  ctx.strokeStyle = 'rgba(204, 251, 241, 0.34)';
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (let wx = viewL; wx <= viewR; wx += 10) {
+    const wy = getHacThuyWaveY(waterY + 3, wx + 12, time * 1.15);
+    if (wx === viewL) ctx.moveTo(wx, wy);
+    else ctx.lineTo(wx, wy);
+  }
+  ctx.stroke();
+
+  // Floating lotus pads, dark duckweed patches & swamp mist wisps
+  const firstPad = Math.floor(viewL / 52) * 52;
+  for (let px0 = firstPad; px0 < viewR; px0 += 52) {
+    if (px0 >= ACT2_Z3_ARENA_LEFT_X - 20) continue; // keep Boss Arena water clean for combat readability
+    const drift = Math.sin(time * 0.9 + px0 * 0.04) * 5;
+    const lx = px0 + drift;
+    const ly = getHacThuyWaveY(waterY, lx, time) + 1;
+    ctx.fillStyle = '#0e3c32';
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, 7.5, 2.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1b5e4c';
+    ctx.beginPath();
+    ctx.ellipse(lx + 8, ly + 1.5, 4.5, 1.4, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (Math.abs(px0) % 104 === 0) {
+      // Glowing miniature Thủy Liên lotus bud
+      ctx.fillStyle = '#5eead4';
+      ctx.beginPath();
+      ctx.moveTo(lx - 2.2, ly - 0.5);
+      ctx.quadraticCurveTo(lx, ly - 5, lx + 2.2, ly - 0.5);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Interactive concentric ripples (including Thủy Tinh landing & wading ripples!)
+  for (let i = 0; i < waterRipples.length; i++) {
+    const wr = waterRipples[i];
+    if (!wr.active) continue;
+    if (wr.x < cameraX - 50 || wr.x > cameraX + VIRTUAL_WIDTH + 50) continue;
+    const alpha = Math.max(0, wr.life / Math.max(0.05, wr.maxLife));
+    ctx.globalAlpha = alpha * 0.88;
+    ctx.strokeStyle = wr.color;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.ellipse(wr.x, wr.y, wr.radius, Math.max(1.5, wr.radius * 0.28), 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
+  // Phase 2 Boss Hazard: Electrified Boss Arena Water Surface ("Lôi Thủy Giao Hòa")!
+  if (arenaWaterElectrifiedTimer > 0 && viewR > ACT2_Z3_ARENA_LEFT_X && viewL < ACT2_Z3_ARENA_RIGHT_X) {
+    const aL = Math.max(viewL, ACT2_Z3_ARENA_LEFT_X);
+    const aR = Math.min(viewR, ACT2_Z3_ARENA_RIGHT_X);
+    const pulse = 0.55 + Math.sin(time * 32) * 0.35;
+    ctx.fillStyle = `rgba(56, 189, 248, ${(0.24 * pulse).toFixed(2)})`;
+    ctx.fillRect(aL, ACT2_Z3_ARENA_FLOOR_Y - 8, aR - aL, 14);
+    ctx.strokeStyle = `rgba(224, 242, 254, ${(0.88 * pulse).toFixed(2)})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    for (let lx = aL; lx <= aR; lx += 14) {
+      const jitter = Math.sin(time * 48 + lx * 0.25) * 4.5;
+      const ly = ACT2_Z3_ARENA_FLOOR_Y - 4 + jitter;
+      if (lx === aL) ctx.moveTo(lx, ly);
+      else ctx.lineTo(lx, ly);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = `rgba(250, 204, 21, ${(0.72 * pulse).toFixed(2)})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let lx = aL + 7; lx <= aR; lx += 18) {
+      const jitter = Math.cos(time * 54 + lx * 0.31) * 4;
+      const ly = ACT2_Z3_ARENA_FLOOR_Y - 2 + jitter;
+      if (lx === aL + 7) ctx.moveTo(lx, ly);
+      else ctx.lineTo(lx, ly);
+    }
+    ctx.stroke();
+  }
+
+  // Atmospheric fine swamp drizzle streaks
+  ctx.strokeStyle = 'rgba(186, 245, 240, 0.16)';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  for (let i = 0; i < 32; i++) {
+    const spanW = VIRTUAL_WIDTH + 60;
+    const rx = cameraX + ((((i * 43 - time * 88) % spanW) + spanW) % spanW) - 20;
+    const ry = cameraY + ((i * 61 + time * 290) % (VIRTUAL_HEIGHT + 24)) - 12;
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx - 4, ry + 14);
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawAct2Zone3Architecture(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  cameraX: number,
+  _cameraY: number,
+  time: number,
+  state: RenderContextState,
+) {
+  const viewL = cameraX - 200;
+  const viewR = cameraX + VIRTUAL_WIDTH + 200;
+  const dryY = ACT2_Z3_DRY_DECK_Y;
+  const floorY = ACT2_Z3_SWAMP_FLOOR_Y;
+
+  // 1. ICONIC BẠCH ĐẰNG IRON-TIPPED RIVER STAKES (55°–75° diagonal stakes wrapped in moss & river weeds)
+  ctx.save();
+  for (const st of ACT2_Z3_STAKES) {
+    if (st.x < viewL || st.x > viewR) continue;
+    const rad = (st.angleDeg * Math.PI) / 180;
+    const len = floorY + 26 - st.topY;
+    const dx = Math.cos(rad) * len;
+    const baseX = st.x - dx * 0.45;
+    const tipX = st.x + dx * 0.2;
+
+    // Thick ironwood stake trunk extending deep below waterline
+    ctx.strokeStyle = '#241a12';
+    ctx.lineWidth = st.thickness + 2;
+    ctx.lineCap = 'butt';
+    ctx.beginPath();
+    ctx.moveTo(baseX, floorY + 24);
+    ctx.lineTo(tipX, st.topY + 8);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#473423';
+    ctx.lineWidth = st.thickness - 2;
+    ctx.beginPath();
+    ctx.moveTo(baseX + 1, floorY + 22);
+    ctx.lineTo(tipX + 1, st.topY + 9);
+    ctx.stroke();
+
+    // Forged sharpened iron cap (Mũi Sắt Bạch Đằng)
+    ctx.fillStyle = '#52606d';
+    ctx.beginPath();
+    ctx.moveTo(tipX - st.thickness * 0.52, st.topY + 10);
+    ctx.lineTo(tipX + 2, st.topY - 6);
+    ctx.lineTo(tipX + st.thickness * 0.52, st.topY + 10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#94a3b8';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Hanging emerald swamp moss & weeds wrapped around stake shaft
+    const sway = Math.sin(time * 2.2 + st.x * 0.05) * 2;
+    ctx.strokeStyle = '#1b5e4a';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(tipX - 2, st.topY + 16);
+    ctx.quadraticCurveTo(tipX - 6 + sway, st.topY + 28, tipX - 3 + sway, st.topY + 38);
+    ctx.moveTo(tipX + 3, st.topY + 24);
+    ctx.quadraticCurveTo(tipX + 7 - sway, st.topY + 36, tipX + 4 - sway, st.topY + 46);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 2. STAGE 1: BẾN CỌC BẠCH ĐẰNG — Entry Sluice Archway & Lư Hương Bến Cọc (X: 250)
+  if (viewL < 450 && viewR > -40) {
+    // Return stone sluice archway back to Cánh Đồng Trầm Thủy (X: 46)
+    ctx.save();
+    ctx.fillStyle = '#1c3035';
+    ctx.beginPath();
+    ctx.moveTo(18, dryY);
+    ctx.lineTo(22, dryY - 82);
+    ctx.lineTo(72, dryY - 82);
+    ctx.lineTo(76, dryY);
+    ctx.lineTo(58, dryY);
+    ctx.lineTo(58, dryY - 50);
+    ctx.arc(47, dryY - 50, 11, 0, Math.PI, true);
+    ctx.lineTo(36, dryY);
+    ctx.closePath();
+    ctx.fill();
+    drawVietnameseTempleRoof(ctx, 47, dryY - 82, 84, 16);
+    ctx.restore();
+
+    // Wooden pier pilings descending cleanly into deep Hắc Thủy
+    for (let px0 = 24; px0 <= 350; px0 += 48) {
+      px(ctx, px0, dryY, 7, floorY - dryY + 26, '#2b1e14');
+      px(ctx, px0 + 1, dryY, 2, floorY - dryY + 20, '#4e3826');
+    }
+
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT2_Z3_SHRINE1_X,
+      dryY,
+      Boolean(state.shrineBenCocLit),
+      state.shrineBenCocWaveTimer ?? 0,
+      time,
+    );
+  }
+
+  // 3. STAGE 2: NGHĨA ĐỊA CHIẾN THUYỀN — Massive Tilted 16th-Century Warship Hulls & Sealed Đàn Đá Anchor (X: 3300)
+  if (viewL < 4450 && viewR > 2050) {
+    const ships = [
+      { cx: 2450, deckY: 174, w: 560, tilt: -0.055 },
+      { cx: 3740, deckY: 168, w: 620, tilt: 0.048 },
+    ];
+    for (const sh of ships) {
+      if (sh.cx + sh.w * 0.6 < viewL || sh.cx - sh.w * 0.6 > viewR) continue;
+      ctx.save();
+      ctx.translate(sh.cx, sh.deckY);
+      ctx.rotate(sh.tilt);
+      // Curved 16th-century Vietnamese war-galley hull plunging cleanly into deep water
+      ctx.fillStyle = '#251a12';
+      ctx.beginPath();
+      ctx.moveTo(-sh.w * 0.48, -14);
+      ctx.quadraticCurveTo(-sh.w * 0.2, 6, sh.w * 0.22, 6);
+      ctx.lineTo(sh.w * 0.48, -22);
+      ctx.lineTo(sh.w * 0.42, 84);
+      ctx.lineTo(-sh.w * 0.42, 84);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#523b28';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Plank seams & weathered crimson war-gunwale trim
+      for (let py = 12; py < 66; py += 12) {
+        ctx.strokeStyle = '#17100b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(-sh.w * 0.42, py);
+        ctx.lineTo(sh.w * 0.42, py);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#5e1a1e';
+      ctx.fillRect(-sh.w * 0.44, -2, sh.w * 0.88, 6);
+
+      // Broken timber mast & tattered crimson/black Đại Việt war banner
+      ctx.fillStyle = '#2e2016';
+      ctx.fillRect(-10, -118, 9, 122);
+      ctx.fillRect(-52, -74, 96, 5);
+      const whip = Math.sin(time * 4.4 + sh.cx * 0.02) * 6;
+      ctx.fillStyle = '#6b121c';
+      ctx.beginPath();
+      ctx.moveTo(-2, -112);
+      ctx.quadraticCurveTo(22, -104 + whip * 0.5, 44, -108 + whip);
+      ctx.lineTo(35, -94 + whip * 0.7);
+      ctx.lineTo(42, -84 + whip);
+      ctx.lineTo(-2, -90);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // SEALED SUB-AREA ANCHOR: "Đàn Đá Dưới Đáy Đầm" (X: 3300) — Glowing blue musical water ripples!
+    if (ACT2_Z3_DAN_DA_X + 120 > viewL && ACT2_Z3_DAN_DA_X - 120 < viewR) {
+      const dx = ACT2_Z3_DAN_DA_X;
+      ctx.save();
+      // Sunken ancient lithophone stone slab pillars beneath the water
+      for (let i = -2; i <= 2; i++) {
+        const sx = dx + i * 11;
+        const sh = 24 - Math.abs(i) * 3;
+        px(ctx, sx - 3, ACT2_Z3_WATER_SURFACE_Y - sh + 12, 6, sh + 42, '#1a3340');
+        px(ctx, sx - 2, ACT2_Z3_WATER_SURFACE_Y - sh + 13, 4, 2, '#38bdf8');
+      }
+      // Expanding glowing blue musical wave ripples rising out of the swamp
+      for (let r = 0; r < 3; r++) {
+        const p = (time * 0.9 + r * 0.33) % 1;
+        const rad = 10 + p * 44;
+        ctx.strokeStyle = `rgba(56, 189, 248, ${((1 - p) * 0.75).toFixed(2)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(dx, ACT2_Z3_WATER_SURFACE_Y + 1, rad, rad * 0.25, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Floating musical light motes ascending from the sealed lithophone
+      for (let m = 0; m < 4; m++) {
+        const mp = (time * 0.55 + m * 0.25) % 1;
+        const mx = dx + Math.sin(time * 2.5 + m * 2) * 18;
+        const my = ACT2_Z3_WATER_SURFACE_Y - mp * 44;
+        ctx.fillStyle = `rgba(125, 211, 252, ${(Math.sin(mp * Math.PI) * 0.85).toFixed(2)})`;
+        ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
+      }
+      drawHalo(ctx, atlas, 'halo_soul', dx, ACT2_Z3_WATER_SURFACE_Y - 10, 1.25, 0.7);
+      ctx.restore();
+    }
+  }
+
+  // 4. STAGE 3: RỪNG ĐƯỚC CHẰNG CHỊT — Treehouse Shrine (X: 4550), Rope Winch Shortcut (X: 5700), & Root Cavern (X: 6100)
+  if (viewL < 6680 && viewR > 4320) {
+    // Giant foreground mangrove arch trunks & stilt roots supporting the canopy platforms
+    const giantRoots = [4555, 4880, 5210, 5695, 6085, 6430];
+    ctx.save();
+    for (const rx of giantRoots) {
+      if (rx + 140 < viewL || rx - 140 > viewR) continue;
+      ctx.strokeStyle = '#1b2b22';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(rx, 45);
+      ctx.quadraticCurveTo(rx - 14, 140, rx - 34, floorY + 26);
+      ctx.moveTo(rx, 60);
+      ctx.quadraticCurveTo(rx + 16, 150, rx + 36, floorY + 26);
+      ctx.stroke();
+      ctx.strokeStyle = '#2d4738';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(rx - 2, 48);
+      ctx.quadraticCurveTo(rx - 14, 140, rx - 32, floorY + 24);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Lư Hương Rừng Đước on High Mangrove Treehouse Platform (X: 4550, Y: 94)
+    if (ACT2_Z3_SHRINE2_X + 140 > viewL && ACT2_Z3_SHRINE2_X - 140 < viewR) {
+      drawVietnameseTempleRoof(ctx, ACT2_Z3_SHRINE2_X, ACT2_Z3_SHRINE2_Y - 46, 128, 18);
+      px(ctx, ACT2_Z3_SHRINE2_X - 46, ACT2_Z3_SHRINE2_Y - 44, 5, 44, '#3d2a1b');
+      px(ctx, ACT2_Z3_SHRINE2_X + 41, ACT2_Z3_SHRINE2_Y - 44, 5, 44, '#3d2a1b');
+      drawShrineAt(
+        ctx,
+        atlas,
+        ACT2_Z3_SHRINE2_X,
+        ACT2_Z3_SHRINE2_Y,
+        Boolean(state.shrineRungDuocLit),
+        state.shrineRungDuocWaveTimer ?? 0,
+        time,
+      );
+    }
+
+    // Strikeable Rope Winch Shortcut Mechanism (X: 5700, Y: 108)
+    if (ACT2_Z3_SHORTCUT_WINCH_X + 120 > viewL && ACT2_Z3_SHORTCUT_WINCH_X - 120 < viewR) {
+      const wx = ACT2_Z3_SHORTCUT_WINCH_X;
+      const wy = ACT2_Z3_SHORTCUT_WINCH_Y;
+      // Timber winch frame
+      px(ctx, wx - 12, wy - 24, 4, 24, '#47301c');
+      px(ctx, wx + 8, wy - 24, 4, 24, '#47301c');
+      px(ctx, wx - 14, wy - 20, 28, 6, '#704d2c');
+      if (!state.bachDangShortcutDropped) {
+        const glow = 0.65 + Math.sin(time * 6) * 0.35;
+        drawHalo(ctx, atlas, 'halo_gold', wx, wy - 17, 0.88, glow);
+        px(ctx, wx - 4, wy - 22, 8, 10, '#facc15');
+        ctx.font = 'bold 6px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fef08a';
+        ctx.fillText('[J] CHẶT DÂY TỜI', wx, wy - 29);
+      } else {
+        // Slack severed rope hanging down
+        ctx.strokeStyle = '#78613f';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(wx, wy - 16);
+        ctx.lineTo(wx - 4, wy + 18);
+        ctx.stroke();
+      }
+    }
+
+    // Hidden Lower Root Cavern Vault framing the Secret Iron Chest (X: 6100, Lower Tier)
+    if (6260 > viewL && 5900 < viewR) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(5, 18, 22, 0.72)';
+      ctx.beginPath();
+      ctx.moveTo(5942, floorY + 8);
+      ctx.lineTo(5942, 200);
+      ctx.lineTo(6226, 200);
+      ctx.lineTo(6226, floorY + 8);
+      ctx.closePath();
+      ctx.fill();
+      // Hanging bioluminescent root tendrils illuminating the hidden vault
+      for (let i = 0; i < 6; i++) {
+        const tx = 5975 + i * 44;
+        ctx.strokeStyle = '#1b4d3e';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(tx, 200);
+        ctx.quadraticCurveTo(tx + Math.sin(time * 2 + i) * 3, 214, tx, 226);
+        ctx.stroke();
+        px(ctx, tx - 1, 224, 2, 2, '#5eead4');
+      }
+      ctx.restore();
+    }
+  }
+
+  // 5. STAGE 4: CỬA THỦY CUNG & ĐẤU TRƯỜNG THỦY TINH (X: 6600 - 8400)
+  if (viewR > 6550) {
+    // Sunken Carved-Stone Dragon Archway (Cổng Rồng Chìm, X: 7180)
+    if (ACT2_Z3_DRAGON_ARCH_X + 120 > viewL && ACT2_Z3_DRAGON_ARCH_X - 120 < viewR) {
+      const ax = ACT2_Z3_DRAGON_ARCH_X;
+      ctx.save();
+      ctx.fillStyle = '#182f38';
+      ctx.beginPath();
+      ctx.moveTo(ax - 44, dryY);
+      ctx.lineTo(ax - 38, dryY - 126);
+      ctx.lineTo(ax + 38, dryY - 126);
+      ctx.lineTo(ax + 44, dryY);
+      ctx.lineTo(ax + 24, dryY);
+      ctx.lineTo(ax + 24, dryY - 76);
+      ctx.arc(ax, dryY - 76, 24, 0, Math.PI, true);
+      ctx.lineTo(ax - 24, dryY);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#387482';
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      // Carved stone dragon-crest finials & glowing teal pearls
+      drawVietnameseTempleRoof(ctx, ax, dryY - 126, 124, 22);
+      drawHalo(ctx, atlas, 'halo_soul', ax, dryY - 102, 1.0, 0.75);
+      px(ctx, ax - 3, dryY - 105, 6, 6, '#5eead4');
+      ctx.restore();
+    }
+
+    // Flooded Dragon Courtyard Palace Colonnade Backdrop (X: 7300 - 8320)
+    if (viewR > ACT2_Z3_ARENA_LEFT_X - 80) {
+      ctx.save();
+      for (let colX = 7360; colX <= 8260; colX += 150) {
+        if (colX + 40 < viewL || colX - 40 > viewR) continue;
+        ctx.fillStyle = 'rgba(16, 42, 52, 0.65)';
+        ctx.fillRect(colX - 9, 44, 18, ACT2_Z3_ARENA_FLOOR_Y - 40);
+        ctx.fillStyle = 'rgba(45, 130, 145, 0.35)';
+        ctx.fillRect(colX - 6, 44, 3, ACT2_Z3_ARENA_FLOOR_Y - 40);
+        // Carved dragon relief bands
+        px(ctx, colX - 11, 88, 22, 5, '#224c59');
+        px(ctx, colX - 11, 148, 22, 5, '#224c59');
+      }
+
+      // Sunken Coral & Jade Dragon Throne Pillar where Thủy Tinh awaits (X: 7940)
+      const thX = ACT2_Z3_BOSS_THRONE_X;
+      if (thX + 60 > viewL && thX - 60 < viewR) {
+        ctx.fillStyle = '#153440';
+        ctx.beginPath();
+        ctx.moveTo(thX - 30, ACT2_Z3_ARENA_FLOOR_Y + 6);
+        ctx.lineTo(thX - 22, ACT2_Z3_ARENA_FLOOR_Y - 56);
+        ctx.lineTo(thX + 22, ACT2_Z3_ARENA_FLOOR_Y - 56);
+        ctx.lineTo(thX + 30, ACT2_Z3_ARENA_FLOOR_Y + 6);
+        ctx.closePath();
+        ctx.fill();
+        // Ornate coral-jade throne back spikes
+        ctx.strokeStyle = '#2dd4bf';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(thX - 18, ACT2_Z3_ARENA_FLOOR_Y - 56);
+        ctx.lineTo(thX - 26, ACT2_Z3_ARENA_FLOOR_Y - 82);
+        ctx.moveTo(thX, ACT2_Z3_ARENA_FLOOR_Y - 56);
+        ctx.lineTo(thX, ACT2_Z3_ARENA_FLOOR_Y - 92);
+        ctx.moveTo(thX + 18, ACT2_Z3_ARENA_FLOOR_Y - 56);
+        ctx.lineTo(thX + 26, ACT2_Z3_ARENA_FLOOR_Y - 82);
+        ctx.stroke();
+      }
+
+      // Solid sculpted stone pillar columns supporting the 2 elevated Boss Arena dragon pillars
+      const pillars = [ACT2_Z3_ARENA_LEFT_PILLAR, ACT2_Z3_ARENA_RIGHT_PILLAR];
+      for (const pl of pillars) {
+        const pcx = pl.x + pl.w / 2;
+        ctx.fillStyle = '#1a3540';
+        ctx.fillRect(pcx - 18, pl.y + pl.h, 36, ACT2_Z3_ARENA_FLOOR_Y - (pl.y + pl.h) + 12);
+        ctx.fillStyle = '#2e5d6b';
+        ctx.fillRect(pcx - 14, pl.y + pl.h, 5, ACT2_Z3_ARENA_FLOOR_Y - (pl.y + pl.h) + 8);
+      }
+
+      // Boss Fog Gate sealing West Arena Entrance during Thủy Tinh battle
+      if (state.thuyTinhFogGatesActive) {
+        const fgX = ACT2_Z3_ARENA_LEFT_X;
+        const pulse = 0.65 + Math.sin(time * 5.2) * 0.25;
+        const fogGrad = ctx.createLinearGradient(fgX - 12, 0, fgX + 12, 0);
+        fogGrad.addColorStop(0, 'rgba(6, 182, 212, 0)');
+        fogGrad.addColorStop(0.5, `rgba(103, 232, 249, ${(0.72 * pulse).toFixed(2)})`);
+        fogGrad.addColorStop(1, 'rgba(6, 182, 212, 0)');
+        ctx.fillStyle = fogGrad;
+        ctx.fillRect(fgX - 12, 20, 24, ACT2_Z3_ARENA_FLOOR_Y - 16);
+      }
+
+      // Lư Hương Thủy Cung ignites in the center of the flooded courtyard after Thủy Tinh is defeated!
+      if (state.thuyTinhDefeated) {
+        drawShrineAt(
+          ctx,
+          atlas,
+          ACT2_Z3_SHRINE3_X,
+          ACT2_Z3_ARENA_FLOOR_Y,
+          Boolean(state.shrineThuyCungLit),
+          state.shrineThuyCungWaveTimer ?? 0,
+          time,
+        );
+      }
+
+      // Zone 4 Exit Gate: Rừng Thiêng Cháy Rụi (X: 8350)
+      const ex = ACT2_Z3_EXIT_GATE_X;
+      ctx.fillStyle = '#2b1e1c';
+      ctx.beginPath();
+      ctx.moveTo(ex - 26, dryY);
+      ctx.lineTo(ex - 24, dryY - 98);
+      ctx.lineTo(ex + 24, dryY - 98);
+      ctx.lineTo(ex + 26, dryY);
+      ctx.closePath();
+      ctx.fill();
+      drawVietnameseTempleRoof(ctx, ex, dryY - 98, 78, 18);
+      if (state.thuyTinhDefeated) {
+        const emberPulse = 0.65 + Math.sin(time * 4.2) * 0.28;
+        drawHalo(ctx, atlas, 'halo_amber', ex, dryY - 46, 1.3, emberPulse);
+        const gateGrad = ctx.createLinearGradient(ex, dryY - 82, ex, dryY);
+        gateGrad.addColorStop(0, 'rgba(251, 146, 60, 0.18)');
+        gateGrad.addColorStop(0.55, 'rgba(234, 88, 12, 0.56)');
+        gateGrad.addColorStop(1, 'rgba(124, 45, 18, 0.85)');
+        ctx.fillStyle = gateGrad;
+        ctx.fillRect(ex - 14, dryY - 76, 28, 76);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+
 

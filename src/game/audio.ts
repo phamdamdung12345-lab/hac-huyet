@@ -1,6 +1,130 @@
-// Procedural Web Audio API synthesizer for Soulslike combat & underworld ambience
+// Procedural Web Audio API synthesizer for Soulslike combat & 16th-century Đại Việt BGM
 
-export type BgmMode = 'none' | 'ambient' | 'boss' | 'boss_phase2';
+export type BgmTrackId =
+  | 'none'
+  | 'hub_menu'
+  | 'act1_nam_thien'
+  | 'act2_tan_vien'
+  | 'act2_tram_thuy'
+  | 'act2_bach_dang'
+  | 'boss_act1'
+  | 'boss_act1_p2'
+  | 'boss_tran_hac_thuy'
+  | 'boss_thuy_tinh'
+  | 'boss_thuy_tinh_p2';
+
+export type BgmMode = BgmTrackId | 'ambient' | 'boss' | 'boss_phase2';
+
+interface TrackConfig {
+  bpm: number;
+  stepsPerBar: number;
+  droneFreqs: number[];
+  windGain: number;
+  windFreq: number;
+  targetGain: number;
+  fadeSec: number;
+}
+
+const TRACK_CONFIGS: Record<Exclude<BgmTrackId, 'none'>, TrackConfig> = {
+  // 1. Menu & Đền Tản Viên (Hub): serene, melancholic solo Đàn Tranh & echoing Sáo Trúc over temple bell chimes
+  hub_menu: {
+    bpm: 72,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 146.83, 220.0], // D2, A2, D3, A3
+    windGain: 0.032,
+    windFreq: 260,
+    targetGain: 0.82,
+    fadeSec: 1.5,
+  },
+  // 2. Hồi 1 — Chân Cổng Nam Thiên Môn: solemn, determined Đàn Bầu melody backed by marching Trống Trận
+  act1_nam_thien: {
+    bpm: 92,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 146.83, 174.61], // D minor solemn
+    windGain: 0.048,
+    windFreq: 205,
+    targetGain: 0.84,
+    fadeSec: 1.4,
+  },
+  // 3. Hồi 2 Khu Vực 1 — Bìa Rừng Tản Viên: mystical highland pentatonic flute & plucked zither with wind ambience
+  act2_tan_vien: {
+    bpm: 82,
+    stepsPerBar: 16,
+    droneFreqs: [82.41, 123.47, 164.81, 246.94], // E2, B2, E3, B3 misty highland
+    windGain: 0.068,
+    windFreq: 340,
+    targetGain: 0.84,
+    fadeSec: 1.5,
+  },
+  // 4. Hồi 2 Khu Vực 2 — Cánh Đồng Trầm Thủy: sorrowful submerged elegy in C minor pentatonic with resonant bronze gong
+  act2_tram_thuy: {
+    bpm: 68,
+    stepsPerBar: 16,
+    droneFreqs: [65.41, 98.0, 130.81, 155.56], // C2, G2, C3, Eb3 submerged elegy
+    windGain: 0.056,
+    windFreq: 175,
+    targetGain: 0.85,
+    fadeSec: 1.6,
+  },
+  // 5. Hồi 2 Khu Vực 3 — Đầm Lầy Bạch Đằng: tense river-battlefield Trống Bạch Đằng + haunting low Đàn Nguyệt riffs
+  act2_bach_dang: {
+    bpm: 106,
+    stepsPerBar: 16,
+    droneFreqs: [55.0, 82.41, 110.0, 130.81], // A1, E2, A2, C3 brooding battlefield
+    windGain: 0.05,
+    windFreq: 190,
+    targetGain: 0.86,
+    fadeSec: 1.35,
+  },
+  // 6. Nhạc Trùm Hồi 1: monumental bronze-gong & war-drum rhythm with dramatic brass swells
+  boss_act1: {
+    bpm: 126,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 146.83, 174.61],
+    windGain: 0.035,
+    windFreq: 170,
+    targetGain: 0.9,
+    fadeSec: 0.95,
+  },
+  boss_act1_p2: {
+    bpm: 140,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 155.56, 174.61],
+    windGain: 0.042,
+    windFreq: 210,
+    targetGain: 0.98,
+    fadeSec: 0.75,
+  },
+  // 7. Nhạc Tiểu Trùm — Đô Đốc Sa Ngã Trần Hắc Thủy: fast tragic duelist duel theme
+  boss_tran_hac_thuy: {
+    bpm: 148,
+    stepsPerBar: 16,
+    droneFreqs: [82.41, 123.47, 164.81, 196.0], // E minor tragic duel
+    windGain: 0.036,
+    windFreq: 250,
+    targetGain: 0.92,
+    fadeSec: 0.85,
+  },
+  // 8. Nhạc Trùm Hồi 2 — Thủy Tinh – Long Vương Sa Đọa: epic tempestuous two-phase storm boss theme
+  boss_thuy_tinh: {
+    bpm: 138,
+    stepsPerBar: 16,
+    droneFreqs: [65.41, 98.0, 130.81, 174.61], // C/G tempestuous
+    windGain: 0.064,
+    windFreq: 310,
+    targetGain: 0.94,
+    fadeSec: 0.9,
+  },
+  boss_thuy_tinh_p2: {
+    bpm: 154,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 146.83, 220.0], // Rising stormy D minor Phase 2
+    windGain: 0.082,
+    windFreq: 390,
+    targetGain: 1.0,
+    fadeSec: 0.75,
+  },
+};
 
 export class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -9,16 +133,20 @@ export class SoundEngine {
   public bgmMuted = false;
   public bgmVolume = 0.7;
 
-  // Procedural BGM graph nodes & timers
+  // Multi-track crossfading procedural Đại Việt BGM state
   private bgmInitialized = false;
-  private bgmMode: BgmMode = 'none';
+  private bgmTrack: BgmTrackId = 'none';
   private bgmMasterGain: GainNode | null = null;
-  private ambientGain: GainNode | null = null;
-  private bossGain: GainNode | null = null;
-  private bgmOscillators: AudioScheduledSourceNode[] = [];
-  private ambientPluckTimer: number | null = null;
-  private bossStepTimer: number | null = null;
-  private bossStepIndex = 0;
+  private busA: GainNode | null = null;
+  private busB: GainNode | null = null;
+  private activeSlot: 0 | 1 = 0;
+  private droneGain: GainNode | null = null;
+  private droneOscs: OscillatorNode[] = [];
+  private windGainNode: GainNode | null = null;
+  private windFilterNode: BiquadFilterNode | null = null;
+  private bgmNodes: AudioScheduledSourceNode[] = [];
+  private stepTimer: number | null = null;
+  private stepIndex = 0;
 
   private ensureContext(allowWhenMuted = false): AudioContext | null {
     if (this.muted && !allowWhenMuted) return null;
@@ -52,8 +180,8 @@ export class SoundEngine {
     const ctx = this.ensureContext(true);
     if (ctx && !this.bgmInitialized) {
       this.initBgmGraph(ctx);
-      if (this.bgmMode !== 'none') {
-        this.applyBgmTargetGains(0.8);
+      if (this.bgmTrack !== 'none') {
+        this.applyTrackTransition(this.bgmTrack, 0.9);
       }
     }
   }
@@ -93,6 +221,13 @@ export class SoundEngine {
     this.bgmMasterGain.gain.linearRampToValueAtTime(effective, now + 0.12);
   }
 
+  private normalizeTrack(mode: BgmMode): BgmTrackId {
+    if (mode === 'ambient') return 'act1_nam_thien';
+    if (mode === 'boss') return 'boss_act1';
+    if (mode === 'boss_phase2') return 'boss_act1_p2';
+    return mode;
+  }
+
   private initBgmGraph(ctx: AudioContext) {
     if (this.bgmInitialized) return;
     this.bgmInitialized = true;
@@ -102,38 +237,47 @@ export class SoundEngine {
     master.connect(ctx.destination);
     this.bgmMasterGain = master;
 
-    // 1. UNDERWORLD AMBIENT BUS (Haunting D-minor drone pads + cavern wind + sparse đàn tranh/guqin plucks)
-    const ambGain = ctx.createGain();
-    ambGain.gain.value = 0.0001;
-    ambGain.connect(master);
-    this.ambientGain = ambGain;
+    // Dual crossfade buses for seamless zone & boss transitions
+    const busA = ctx.createGain();
+    busA.gain.value = 0.0001;
+    busA.connect(master);
+    this.busA = busA;
+
+    const busB = ctx.createGain();
+    busB.gain.value = 0.0001;
+    busB.connect(master);
+    this.busB = busB;
+
+    // Retunable harmonic drone & wind bed
+    const droneBus = ctx.createGain();
+    droneBus.gain.value = 0.0001;
+    droneBus.connect(master);
+    this.droneGain = droneBus;
 
     const droneFilter = ctx.createBiquadFilter();
     droneFilter.type = 'lowpass';
-    droneFilter.frequency.value = 340;
-    droneFilter.Q.value = 1.8;
-    droneFilter.connect(ambGain);
+    droneFilter.frequency.value = 310;
+    droneFilter.Q.value = 1.4;
+    droneFilter.connect(droneBus);
 
-    // Slow LFO modulating drone warmth
     const lfo = ctx.createOscillator();
     lfo.type = 'sine';
-    lfo.frequency.value = 0.09;
+    lfo.frequency.value = 0.085;
     const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 140;
+    lfoGain.gain.value = 115;
     lfo.connect(lfoGain);
     lfoGain.connect(droneFilter.frequency);
     lfo.start();
-    this.bgmOscillators.push(lfo);
+    this.bgmNodes.push(lfo);
 
-    // D-minor underworld chordal drone: D2 (73.42), A2 (110.0), D3 (146.83), F3 (174.61)
-    const droneSpec: Array<{ freq: number; type: OscillatorType; gain: number; detune: number }> = [
-      { freq: 73.42, type: 'sine', gain: 0.16, detune: -4 },
-      { freq: 73.42, type: 'triangle', gain: 0.06, detune: 5 },
-      { freq: 110.0, type: 'sine', gain: 0.085, detune: 3 },
-      { freq: 146.83, type: 'triangle', gain: 0.045, detune: -6 },
-      { freq: 174.61, type: 'sine', gain: 0.032, detune: 4 },
+    const baseDroneSpec: Array<{ freq: number; type: OscillatorType; gain: number; detune: number }> = [
+      { freq: 73.42, type: 'sine', gain: 0.145, detune: -3 },
+      { freq: 110.0, type: 'triangle', gain: 0.055, detune: 4 },
+      { freq: 146.83, type: 'sine', gain: 0.048, detune: -5 },
+      { freq: 174.61, type: 'triangle', gain: 0.024, detune: 5 },
     ];
-    for (const d of droneSpec) {
+    this.droneOscs = [];
+    for (const d of baseDroneSpec) {
       const osc = ctx.createOscillator();
       osc.type = d.type;
       osc.frequency.value = d.freq;
@@ -143,47 +287,45 @@ export class SoundEngine {
       osc.connect(g);
       g.connect(droneFilter);
       osc.start();
-      this.bgmOscillators.push(osc);
+      this.droneOscs.push(osc);
+      this.bgmNodes.push(osc);
     }
 
-    // Subtle Underworld Wind / Abyssal Rumble texture
     if (this.noiseBuffer) {
       const windSrc = ctx.createBufferSource();
       windSrc.buffer = this.noiseBuffer;
       windSrc.loop = true;
       const windBp = ctx.createBiquadFilter();
       windBp.type = 'bandpass';
-      windBp.frequency.value = 210;
-      windBp.Q.value = 2.6;
+      windBp.frequency.value = 230;
+      windBp.Q.value = 2.4;
+      this.windFilterNode = windBp;
+
       const windLfo = ctx.createOscillator();
       windLfo.type = 'sine';
       windLfo.frequency.value = 0.065;
       const windLfoGain = ctx.createGain();
-      windLfoGain.gain.value = 95;
+      windLfoGain.gain.value = 85;
       windLfo.connect(windLfoGain);
       windLfoGain.connect(windBp.frequency);
       windLfo.start();
-      const windGain = ctx.createGain();
-      windGain.gain.value = 0.055;
+
+      const wGain = ctx.createGain();
+      wGain.gain.value = 0.0001;
+      this.windGainNode = wGain;
+
       windSrc.connect(windBp);
-      windBp.connect(windGain);
-      windGain.connect(ambGain);
+      windBp.connect(wGain);
+      wGain.connect(master);
       windSrc.start();
-      this.bgmOscillators.push(windSrc, windLfo);
+      this.bgmNodes.push(windSrc, windLfo);
     }
-
-    // 2. MẠNH BÀ BOSS THEME BUS (135 BPM war-drums + driving bass + dissonant string/flute stabs)
-    const bossBus = ctx.createGain();
-    bossBus.gain.value = 0.0001;
-    bossBus.connect(master);
-    this.bossGain = bossBus;
-
-    this.startBgmSchedulers();
   }
 
   public setBgmMode(mode: BgmMode) {
-    if (this.bgmMode === mode) return;
-    this.bgmMode = mode;
+    const nextTrack = this.normalizeTrack(mode);
+    if (this.bgmTrack === nextTrack) return;
+    this.bgmTrack = nextTrack;
     if (!this.bgmInitialized) {
       if (this.ctx) {
         this.initBgmGraph(this.ctx);
@@ -191,224 +333,679 @@ export class SoundEngine {
         return;
       }
     }
-    const fadeSec = mode === 'boss' || mode === 'boss_phase2' ? 1.1 : 1.6;
-    this.applyBgmTargetGains(fadeSec);
+    const cfg = nextTrack === 'none' ? null : TRACK_CONFIGS[nextTrack];
+    this.applyTrackTransition(nextTrack, cfg ? cfg.fadeSec : 1.1);
   }
 
-  private applyBgmTargetGains(fadeSec: number) {
-    if (!this.ctx || !this.ambientGain || !this.bossGain) return;
+  private getActiveBus(): GainNode | null {
+    return this.activeSlot === 0 ? this.busA : this.busB;
+  }
+
+  private applyTrackTransition(track: BgmTrackId, fadeSec: number) {
+    if (!this.ctx || !this.busA || !this.busB || !this.droneGain) return;
     const now = this.ctx.currentTime;
-    const ambTarget = this.bgmMode === 'ambient' ? 0.85 : 0.0001;
-    const bossTarget =
-      this.bgmMode === 'boss' ? 0.88 : this.bgmMode === 'boss_phase2' ? 1.0 : 0.0001;
 
-    this.ambientGain.gain.cancelScheduledValues(now);
-    this.ambientGain.gain.setValueAtTime(Math.max(0.0001, this.ambientGain.gain.value), now);
-    this.ambientGain.gain.linearRampToValueAtTime(ambTarget, now + fadeSec);
+    if (this.stepTimer !== null) {
+      window.clearTimeout(this.stepTimer);
+      this.stepTimer = null;
+    }
 
-    this.bossGain.gain.cancelScheduledValues(now);
-    this.bossGain.gain.setValueAtTime(Math.max(0.0001, this.bossGain.gain.value), now);
-    this.bossGain.gain.linearRampToValueAtTime(bossTarget, now + fadeSec);
+    const oldBus = this.getActiveBus();
+    if (track === 'none') {
+      for (const bus of [this.busA, this.busB, this.droneGain]) {
+        bus.gain.cancelScheduledValues(now);
+        bus.gain.setValueAtTime(Math.max(0.0001, bus.gain.value), now);
+        bus.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      }
+      if (this.windGainNode) {
+        this.windGainNode.gain.cancelScheduledValues(now);
+        this.windGainNode.gain.setValueAtTime(Math.max(0.0001, this.windGainNode.gain.value), now);
+        this.windGainNode.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      }
+      return;
+    }
+
+    const cfg = TRACK_CONFIGS[track];
+    // Crossfade: fade out old bus, flip slot, fade in new bus
+    this.activeSlot = this.activeSlot === 0 ? 1 : 0;
+    const newBus = this.getActiveBus()!;
+
+    if (oldBus) {
+      oldBus.gain.cancelScheduledValues(now);
+      oldBus.gain.setValueAtTime(Math.max(0.0001, oldBus.gain.value), now);
+      oldBus.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+    }
+
+    newBus.gain.cancelScheduledValues(now);
+    newBus.gain.setValueAtTime(0.0001, now);
+    newBus.gain.linearRampToValueAtTime(cfg.targetGain, now + fadeSec);
+
+    // Smoothly glide drone bed to match track tonality & mood
+    this.droneGain.gain.cancelScheduledValues(now);
+    this.droneGain.gain.setValueAtTime(Math.max(0.0001, this.droneGain.gain.value), now);
+    const droneLevel = track.startsWith('boss_') ? 0.52 : 0.78;
+    this.droneGain.gain.linearRampToValueAtTime(droneLevel, now + fadeSec);
+    for (let i = 0; i < this.droneOscs.length; i++) {
+      const targetFreq = cfg.droneFreqs[i] ?? cfg.droneFreqs[0];
+      this.droneOscs[i].frequency.cancelScheduledValues(now);
+      this.droneOscs[i].frequency.setValueAtTime(Math.max(30, this.droneOscs[i].frequency.value), now);
+      this.droneOscs[i].frequency.exponentialRampToValueAtTime(targetFreq, now + Math.min(1.2, fadeSec));
+    }
+
+    if (this.windGainNode && this.windFilterNode) {
+      this.windGainNode.gain.cancelScheduledValues(now);
+      this.windGainNode.gain.setValueAtTime(Math.max(0.0001, this.windGainNode.gain.value), now);
+      this.windGainNode.gain.linearRampToValueAtTime(cfg.windGain, now + fadeSec);
+      this.windFilterNode.frequency.cancelScheduledValues(now);
+      this.windFilterNode.frequency.setValueAtTime(this.windFilterNode.frequency.value, now);
+      this.windFilterNode.frequency.linearRampToValueAtTime(cfg.windFreq, now + fadeSec);
+    }
+
+    this.stepIndex = 0;
+    this.scheduleNextStep();
   }
 
-  private startBgmSchedulers() {
-    if (typeof window === 'undefined') return;
-
-    // Sparse eerie D-minor pentatonic Đàn Tranh / Guqin plucks (~every 1.65s)
-    const pentatonicNotes = [293.66, 349.23, 392.0, 440.0, 466.16, 523.25, 587.33, 698.46];
-    let pluckCounter = 0;
-    if (this.ambientPluckTimer !== null) window.clearInterval(this.ambientPluckTimer);
-    this.ambientPluckTimer = window.setInterval(() => {
-      if (!this.ctx || !this.ambientGain || this.bgmMode !== 'ambient') return;
-      if (this.muted || this.bgmMuted || this.ctx.state !== 'running') return;
-      // Sparse haunting phrasing (~62% trigger chance)
-      if (Math.random() > 0.62) return;
-      const now = this.ctx.currentTime;
-      const idx = (pluckCounter * 3 + Math.floor(Math.random() * 3)) % pentatonicNotes.length;
-      pluckCounter++;
-      const freq = pentatonicNotes[idx];
-      this.triggerGuqinPluck(freq, now, 0.095);
-      // Soft ghostly fifth/octave echo
-      if (Math.random() < 0.48) {
-        this.triggerGuqinPluck(freq * (Math.random() > 0.5 ? 0.5 : 1.0), now + 0.42, 0.042);
-      }
-    }, 1650);
-
-    // 135 BPM Mạnh Bà Boss Sequencer (16th-note = 60 / 135 / 4 = 111.11ms)
-    const bassLine = [
-      73.42, 73.42, 0, 73.42, 87.31, 0, 82.41, 73.42,
-      73.42, 0, 65.41, 73.42, 58.27, 0, 55.0, 65.41,
-    ];
-    const stringStabsP1 = [440.0, 0, 0, 466.16, 0, 0, 587.33, 0, 523.25, 0, 466.16, 0, 440.0, 0, 329.63, 0];
-    const stringStabsP2 = [587.33, 622.25, 0, 587.33, 698.46, 0, 622.25, 587.33, 880.0, 0, 830.61, 698.46, 622.25, 587.33, 466.16, 440.0];
-
-    if (this.bossStepTimer !== null) window.clearInterval(this.bossStepTimer);
-    this.bossStepTimer = window.setInterval(() => {
-      if (!this.ctx || !this.bossGain) return;
-      if (this.bgmMode !== 'boss' && this.bgmMode !== 'boss_phase2') return;
-      if (this.muted || this.bgmMuted || this.ctx.state !== 'running') return;
-
-      const phase2 = this.bgmMode === 'boss_phase2';
-      const step = this.bossStepIndex % 16;
-      this.bossStepIndex++;
-      const now = this.ctx.currentTime;
-
-      // 1. War-drum percussion (Taiko kick on strong beats + urgent tom syncopation; frantic rolls in Phase 2)
-      if (step === 0 || step === 4 || step === 8 || step === 10 || step === 12 || (phase2 && step % 2 === 0)) {
-        this.triggerWarDrum(now, step === 0 || step === 8 ? 1.0 : 0.68, step === 0 ? 58 : 74);
-      }
-      if (step === 2 || step === 6 || step === 14 || (phase2 && (step === 3 || step === 11 || step === 15))) {
-        this.triggerWarRim(now, phase2 ? 0.14 : 0.09);
-      }
-
-      // 2. Driving Boss Bassline (135 BPM ostinato)
-      const bassFreq = bassLine[step];
-      if (bassFreq > 0) {
-        this.triggerBossBass(bassFreq * (phase2 && step >= 12 ? 1.059 : 1), now, phase2 ? 0.16 : 0.125);
-      }
-
-      // 3. Sharp Dissonant Traditional String / Flute Stabs (Đàn Nhị / Sáo Trúc)
-      const stabFreq = (phase2 ? stringStabsP2 : stringStabsP1)[step];
-      if (stabFreq > 0) {
-        this.triggerDissonantStab(stabFreq, now, phase2 ? 0.11 : 0.08, phase2);
-      }
-    }, 111);
+  private scheduleNextStep() {
+    if (typeof window === 'undefined' || this.bgmTrack === 'none') return;
+    const cfg = TRACK_CONFIGS[this.bgmTrack];
+    // 16th-note step duration in ms
+    const stepMs = Math.max(70, Math.round((60 / cfg.bpm / 4) * 1000));
+    this.tickTrackStep(this.bgmTrack, this.stepIndex);
+    this.stepIndex++;
+    this.stepTimer = window.setTimeout(() => {
+      this.scheduleNextStep();
+    }, stepMs);
   }
 
-  private triggerGuqinPluck(freq: number, startTime: number, peakGain: number) {
-    if (!this.ctx || !this.ambientGain) return;
+  private tickTrackStep(track: Exclude<BgmTrackId, 'none'>, globalStep: number) {
+    if (!this.ctx || this.muted || this.bgmMuted || this.ctx.state !== 'running') return;
+    const bus = this.getActiveBus();
+    if (!bus) return;
+    const now = this.ctx.currentTime + 0.015;
+    const step = globalStep % 32; // 2-bar phrasing (32 sixteenth notes)
+    const bar = Math.floor(globalStep / 16) % 4;
+
+    if (track === 'hub_menu') {
+      // 1. Menu & Đền Tản Viên: serene, melancholic solo Đàn Tranh & echoing Sáo Trúc over temple bell chimes
+      // D minor pentatonic: D4=293.66, F4=349.23, G4=392.00, A4=440.00, C5=523.25, D5=587.33, F5=698.46
+      const zitherPhrase = [
+        293.66, 0, 0, 440.0, 0, 0, 392.0, 0, 349.23, 0, 0, 0, 293.66, 0, 220.0, 0,
+        349.23, 0, 0, 523.25, 0, 0, 440.0, 0, 392.0, 0, 349.23, 0, 293.66, 0, 0, 0,
+      ];
+      const flutePhrase = [
+        0, 0, 0, 0, 587.33, 0, 0, 0, 0, 0, 523.25, 0, 440.0, 0, 0, 0,
+        0, 0, 0, 0, 698.46, 0, 0, 0, 587.33, 0, 0, 0, 440.0, 0, 0, 0,
+      ];
+      const zNote = zitherPhrase[step];
+      if (zNote > 0) {
+        this.triggerDanTranh(bus, zNote, now, 0.09, 1.9);
+        if (step % 8 === 0) {
+          this.triggerDanTranh(bus, zNote * 0.5, now + 0.05, 0.055, 2.2);
+        }
+      }
+      if (bar % 2 === 1 && flutePhrase[step] > 0) {
+        this.triggerSaoTruc(bus, flutePhrase[step], now, 0.068, 1.35);
+      }
+      if (step === 0 && bar % 2 === 0) {
+        this.triggerChiengDong(bus, 146.83, now, 0.085, 3.8);
+      }
+      return;
+    }
+
+    if (track === 'act1_nam_thien') {
+      // 2. Hồi 1 — Chân Cổng Nam Thiên Môn: solemn, determined Đàn Bầu melody + marching Trống Trận
+      const danBauMelody = [
+        293.66, 0, 0, 0, 349.23, 0, 392.0, 0, 440.0, 0, 0, 0, 392.0, 0, 349.23, 0,
+        293.66, 0, 261.63, 0, 293.66, 0, 0, 0, 220.0, 0, 0, 0, 0, 0, 261.63, 0,
+      ];
+      const zitherHarmony = [
+        146.83, 0, 220.0, 0, 174.61, 0, 220.0, 0, 146.83, 0, 220.0, 0, 130.81, 0, 196.0, 0,
+      ];
+      // Steady marching Trống Trận
+      if (step % 16 === 0 || step % 16 === 8) {
+        this.triggerTrongTran(bus, now, step % 16 === 0 ? 0.72 : 0.55, 62);
+      } else if (step % 16 === 12 || step % 16 === 14) {
+        this.triggerTrongTran(bus, now, 0.36, 78);
+      }
+      if (step % 16 === 4 || step % 16 === 12) {
+        this.triggerSongLoan(bus, now, 0.055);
+      }
+      const bau = danBauMelody[step];
+      if (bau > 0) {
+        this.triggerDanBau(bus, bau, now, 0.11, 0.95, step % 8 === 0 ? 0.93 : 1.03);
+      }
+      const zh = zitherHarmony[step % 16];
+      if (zh > 0 && bar >= 1) {
+        this.triggerDanTranh(bus, zh, now, 0.055, 1.1);
+      }
+      if (step === 0 && bar === 0) {
+        this.triggerChiengDong(bus, 110.0, now, 0.08, 3.2);
+      }
+      return;
+    }
+
+    if (track === 'act2_tan_vien') {
+      // 3. Hồi 2 Khu Vực 1 — Bìa Rừng Tản Viên: mystical highland E-pentatonic flute & plucked zither
+      // E4=329.63, G4=392.00, A4=440.00, B4=493.88, D5=587.33, E5=659.25
+      const highlandZither = [
+        329.63, 0, 392.0, 0, 493.88, 0, 440.0, 0, 392.0, 0, 329.63, 0, 293.66, 0, 329.63, 0,
+        329.63, 0, 440.0, 0, 493.88, 0, 587.33, 0, 493.88, 0, 440.0, 0, 392.0, 0, 0, 0,
+      ];
+      const highlandFlute = [
+        0, 0, 659.25, 0, 0, 0, 587.33, 0, 493.88, 0, 0, 0, 440.0, 0, 0, 0,
+        0, 0, 587.33, 0, 0, 0, 659.25, 0, 783.99, 0, 0, 0, 659.25, 0, 0, 0,
+      ];
+      if (highlandZither[step] > 0) {
+        this.triggerDanTranh(bus, highlandZither[step], now, 0.085, 1.55);
+      }
+      if (highlandFlute[step] > 0 && (bar === 1 || bar === 3)) {
+        this.triggerSaoTruc(bus, highlandFlute[step], now, 0.075, 1.45);
+      }
+      if (step % 16 === 0) {
+        this.triggerTrongTran(bus, now, 0.34, 72);
+      }
+      if (step === 0 && bar === 2) {
+        this.triggerChiengDong(bus, 164.81, now, 0.065, 3.0);
+      }
+      return;
+    }
+
+    if (track === 'act2_tram_thuy') {
+      // 4. Hồi 2 Khu Vực 2 — Cánh Đồng Trầm Thủy: sorrowful submerged elegy in C-minor pentatonic + slow bronze gong
+      // C4=261.63, Eb4=311.13, F4=349.23, G4=392.00, Bb4=466.16, C5=523.25
+      const elegyDanBau = [
+        311.13, 0, 0, 0, 261.63, 0, 0, 0, 233.08, 0, 0, 0, 196.0, 0, 0, 0,
+        261.63, 0, 0, 0, 349.23, 0, 311.13, 0, 261.63, 0, 0, 0, 0, 0, 0, 0,
+      ];
+      const waterDrops = [
+        523.25, 0, 0, 466.16, 0, 0, 392.0, 0, 0, 311.13, 0, 0, 392.0, 0, 0, 0,
+      ];
+      if (step === 0 || step === 16) {
+        this.triggerChiengDong(bus, step === 0 ? 130.81 : 98.0, now, 0.125, 4.4);
+      }
+      if (elegyDanBau[step] > 0) {
+        this.triggerDanBau(bus, elegyDanBau[step], now, 0.115, 1.55, 0.91);
+      }
+      if (waterDrops[step % 16] > 0 && bar % 2 === 1) {
+        this.triggerDanTranh(bus, waterDrops[step % 16], now, 0.065, 1.8);
+      }
+      if (step === 8 && bar === 3) {
+        this.triggerSaoTruc(bus, 392.0, now, 0.062, 1.7);
+      }
+      return;
+    }
+
+    if (track === 'act2_bach_dang') {
+      // 5. Hồi 2 Khu Vực 3 — Đầm Lầy Bạch Đằng: tense Trống Bạch Đằng war drums + haunting low Đàn Nguyệt riffs
+      // A minor pentatonic: A2=110, C3=130.81, D3=146.83, E3=164.81, G3=196, A3=220
+      const nguyetRiff = [
+        110.0, 0, 110.0, 130.81, 146.83, 0, 130.81, 0, 110.0, 0, 98.0, 0, 82.41, 0, 98.0, 110.0,
+        110.0, 0, 164.81, 0, 146.83, 130.81, 110.0, 0, 130.81, 0, 98.0, 0, 82.41, 0, 0, 0,
+      ];
+      const hauntingFlute = [
+        0, 0, 0, 0, 440.0, 0, 0, 0, 392.0, 0, 329.63, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 523.25, 0, 493.88, 0, 440.0, 0, 0, 0, 329.63, 0, 0, 0,
+      ];
+      // Iconic Trống Bạch Đằng river war cadence
+      const s16 = step % 16;
+      if (s16 === 0 || s16 === 3 || s16 === 6 || s16 === 10 || s16 === 12) {
+        this.triggerTrongTran(bus, now, s16 === 0 ? 0.85 : s16 === 6 || s16 === 12 ? 0.65 : 0.48, s16 === 0 ? 54 : 68);
+      }
+      if (s16 === 4 || s16 === 14) {
+        this.triggerSongLoan(bus, now, 0.085);
+      }
+      if (nguyetRiff[step] > 0) {
+        this.triggerDanNguyet(bus, nguyetRiff[step], now, 0.135, 0.42);
+      }
+      if (hauntingFlute[step] > 0 && bar >= 2) {
+        this.triggerSaoTruc(bus, hauntingFlute[step], now, 0.068, 1.05);
+      }
+      if (step === 0 && bar % 2 === 0) {
+        this.triggerChiengDong(bus, 110.0, now, 0.1, 2.8);
+      }
+      return;
+    }
+
+    if (track === 'boss_act1' || track === 'boss_act1_p2') {
+      // 6. Nhạc Trùm Hồi 1: monumental bronze-gong & war-drum rhythm + dramatic brass swells
+      const p2 = track === 'boss_act1_p2';
+      const s16 = step % 16;
+      const bassOstinato = [
+        73.42, 73.42, 0, 73.42, 87.31, 0, 82.41, 73.42,
+        73.42, 0, 65.41, 73.42, 58.27, 0, 55.0, 65.41,
+      ];
+      const leadP1 = [
+        440.0, 0, 0, 466.16, 0, 0, 587.33, 0, 523.25, 0, 466.16, 0, 440.0, 0, 329.63, 0,
+      ];
+      const leadP2 = [
+        587.33, 622.25, 0, 587.33, 698.46, 0, 622.25, 587.33, 880.0, 0, 830.61, 698.46, 622.25, 587.33, 466.16, 440.0,
+      ];
+      if (s16 === 0 || s16 === 4 || s16 === 8 || s16 === 10 || s16 === 12 || (p2 && s16 % 2 === 0)) {
+        this.triggerTrongTran(bus, now, s16 === 0 || s16 === 8 ? 1.0 : 0.72, s16 === 0 ? 52 : 70);
+      }
+      if (s16 === 2 || s16 === 6 || s16 === 14 || (p2 && (s16 === 3 || s16 === 11 || s16 === 15))) {
+        this.triggerSongLoan(bus, now, p2 ? 0.12 : 0.085);
+      }
+      if (step === 0 || (p2 && step === 16)) {
+        this.triggerChiengDong(bus, 110.0, now, p2 ? 0.16 : 0.13, 2.6);
+      }
+      if (step === 0 || step === 16) {
+        this.triggerBrassSwell(bus, step === 0 ? 146.83 : 174.61, now, p2 ? 0.135 : 0.1, 1.35);
+      }
+      const bFreq = bassOstinato[s16];
+      if (bFreq > 0) {
+        this.triggerDanNguyet(bus, bFreq * (p2 && s16 >= 12 ? 1.059 : 1), now, p2 ? 0.16 : 0.13, 0.24);
+      }
+      const stab = (p2 ? leadP2 : leadP1)[s16];
+      if (stab > 0) {
+        this.triggerDanTranh(bus, stab, now, p2 ? 0.11 : 0.085, 0.45);
+      }
+      return;
+    }
+
+    if (track === 'boss_tran_hac_thuy') {
+      // 7. Nhạc Tiểu Trùm — Đô Đốc Sa Ngã Trần Hắc Thủy: fast tragic duelist theme with urgent Đàn Tranh arps & crisp woodblock/snare
+      const s16 = step % 16;
+      const duelArp = [
+        329.63, 392.0, 493.88, 659.25, 493.88, 392.0, 329.63, 493.88,
+        293.66, 392.0, 440.0, 587.33, 440.0, 392.0, 329.63, 493.88,
+        261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0,
+        246.94, 329.63, 392.0, 493.88, 440.0, 392.0, 329.63, 246.94,
+      ];
+      const duelFlute = [
+        659.25, 0, 0, 0, 587.33, 0, 493.88, 0, 587.33, 0, 0, 0, 493.88, 0, 392.0, 0,
+        523.25, 0, 0, 0, 493.88, 0, 440.0, 0, 392.0, 0, 329.63, 0, 493.88, 0, 0, 0,
+      ];
+      // Urgent crisp woodblock & duelist snare
+      if (s16 === 0 || s16 === 6 || s16 === 10 || s16 === 12) {
+        this.triggerTrongTran(bus, now, s16 === 0 ? 0.82 : 0.56, 68);
+      }
+      if (s16 === 2 || s16 === 4 || s16 === 8 || s16 === 14 || s16 === 15) {
+        this.triggerSongLoan(bus, now, s16 === 4 || s16 === 14 ? 0.135 : 0.085);
+      }
+      // Rapid plucked Đàn Tranh duel arpeggios
+      this.triggerDanTranh(bus, duelArp[step], now, 0.092, 0.34);
+      if (s16 === 0 || s16 === 8) {
+        this.triggerDanNguyet(bus, step < 16 ? 82.41 : 65.41, now, 0.13, 0.4);
+      }
+      if (duelFlute[step] > 0 && bar >= 1) {
+        this.triggerSaoTruc(bus, duelFlute[step], now, 0.085, 0.72);
+      }
+      return;
+    }
+
+    if (track === 'boss_thuy_tinh' || track === 'boss_thuy_tinh_p2') {
+      // 8. Nhạc Trùm Hồi 2 — Thủy Tinh – Long Vương Sa Đọa: epic tempestuous two-phase boss theme
+      const p2 = track === 'boss_thuy_tinh_p2';
+      const s16 = step % 16;
+      const octave = p2 ? 2.0 : 1.0;
+      // Surging storm-wave arpeggios
+      const stormArp = [
+        130.81, 155.56, 196.0, 261.63, 311.13, 261.63, 196.0, 155.56,
+        146.83, 174.61, 220.0, 293.66, 349.23, 293.66, 220.0, 174.61,
+        116.54, 146.83, 174.61, 233.08, 293.66, 233.08, 174.61, 146.83,
+        130.81, 196.0, 261.63, 311.13, 392.0, 311.13, 261.63, 196.0,
+      ];
+      // Soaring heroic-tragic pentatonic lead
+      const epicLead = [
+        392.0, 0, 0, 466.16, 523.25, 0, 466.16, 0, 392.0, 0, 349.23, 0, 311.13, 0, 261.63, 0,
+        349.23, 0, 392.0, 0, 523.25, 0, 587.33, 0, 523.25, 0, 466.16, 0, 392.0, 0, 0, 0,
+      ];
+      // Thundering war drums
+      if (s16 === 0 || s16 === 3 || s16 === 6 || s16 === 8 || s16 === 11 || s16 === 14 || (p2 && s16 % 2 === 0)) {
+        this.triggerTrongTran(bus, now, s16 === 0 || s16 === 8 ? 1.05 : 0.72, s16 === 0 ? 48 : 66);
+      }
+      if (s16 === 4 || s16 === 12 || (p2 && (s16 === 2 || s16 === 10))) {
+        this.triggerSongLoan(bus, now, p2 ? 0.13 : 0.095);
+      }
+      // Surging storm wave arpeggio every 16th note
+      this.triggerStormArp(bus, stormArp[step] * (p2 ? 1.122 : 1.0), now, p2 ? 0.095 : 0.075);
+      // Monumental bronze gong & brass swells on bar downbeats
+      if (step === 0 || step === 16) {
+        this.triggerChiengDong(bus, p2 ? 146.83 : 130.81, now, p2 ? 0.165 : 0.135, 3.0);
+        this.triggerBrassSwell(bus, step === 0 ? (p2 ? 146.83 : 130.81) : (p2 ? 174.61 : 155.56), now, p2 ? 0.145 : 0.115, 1.5);
+      }
+      // Soaring heroic-tragic pentatonic Đàn Bầu + Sáo Trúc lead
+      const lead = epicLead[step];
+      if (lead > 0) {
+        this.triggerDanBau(bus, lead * (p2 ? 1.122 : 1.0), now, p2 ? 0.12 : 0.1, 0.78, 0.96);
+        if (p2 || bar % 2 === 1) {
+          this.triggerSaoTruc(bus, lead * octave * (p2 ? 0.561 : 1.0), now, p2 ? 0.085 : 0.068, 0.85);
+        }
+      }
+    }
+  }
+
+  // --- TRADITIONAL 16TH-CENTURY ĐẠI VIỆT INSTRUMENT VOICES ---
+
+  private triggerDanTranh(bus: GainNode, freq: number, startTime: number, peakGain: number, dur: number) {
+    if (!this.ctx) return;
     const osc = this.ctx.createOscillator();
     osc.type = 'triangle';
-    // Expressive traditional pitch slide up into the note
-    osc.frequency.setValueAtTime(freq * 0.975, startTime);
-    osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.06);
+    // Characteristic upward nhấn dây micro-glide
+    osc.frequency.setValueAtTime(freq * 0.982, startTime);
+    osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.045);
 
     const overtone = this.ctx.createOscillator();
     overtone.type = 'sine';
-    overtone.frequency.setValueAtTime(freq * 2, startTime);
+    overtone.frequency.setValueAtTime(freq * 2.0, startTime);
+
+    const shimmer = this.ctx.createOscillator();
+    shimmer.type = 'sine';
+    shimmer.frequency.setValueAtTime(freq * 3.0, startTime);
 
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(1950, startTime);
-    lp.frequency.exponentialRampToValueAtTime(420, startTime + 1.45);
+    lp.frequency.setValueAtTime(Math.min(4200, freq * 6.5), startTime);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(360, freq * 1.4), startTime + dur * 0.85);
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.0008, startTime);
-    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.014);
-    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + 1.75);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.009);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
 
     const otGain = this.ctx.createGain();
-    otGain.gain.value = 0.22;
+    otGain.gain.value = 0.28;
+    const shGain = this.ctx.createGain();
+    shGain.gain.value = 0.09;
 
     osc.connect(lp);
     overtone.connect(otGain);
     otGain.connect(lp);
+    shimmer.connect(shGain);
+    shGain.connect(lp);
     lp.connect(gain);
-    gain.connect(this.ambientGain);
+    gain.connect(bus);
 
     osc.start(startTime);
     overtone.start(startTime);
-    osc.stop(startTime + 1.8);
-    overtone.stop(startTime + 1.8);
+    shimmer.start(startTime);
+    osc.stop(startTime + dur + 0.04);
+    overtone.stop(startTime + dur + 0.04);
+    shimmer.stop(startTime + dur + 0.04);
   }
 
-  private triggerWarDrum(startTime: number, accent: number, baseFreq: number) {
-    if (!this.ctx || !this.bossGain) return;
+  private triggerDanBau(
+    bus: GainNode,
+    freq: number,
+    startTime: number,
+    peakGain: number,
+    dur: number,
+    bendRatio = 0.94,
+  ) {
+    if (!this.ctx) return;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseFreq * 2.1, startTime);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.65, startTime + 0.14);
+    osc.frequency.setValueAtTime(freq * bendRatio, startTime);
+    osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.14);
+    osc.frequency.exponentialRampToValueAtTime(freq * 0.992, startTime + dur);
+
+    const harm = this.ctx.createOscillator();
+    harm.type = 'triangle';
+    harm.frequency.setValueAtTime(freq * 2 * bendRatio, startTime);
+    harm.frequency.exponentialRampToValueAtTime(freq * 2, startTime + 0.14);
+
+    // Expressive monochord vibrato
+    const vib = this.ctx.createOscillator();
+    vib.type = 'sine';
+    vib.frequency.value = 5.4;
+    const vibGain = this.ctx.createGain();
+    vibGain.gain.value = freq * 0.011;
+    vib.connect(vibGain);
+    vibGain.connect(osc.frequency);
+
+    const harmGain = this.ctx.createGain();
+    harmGain.gain.value = 0.16;
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.28 * accent, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.19);
+    gain.gain.setValueAtTime(0.0008, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.035);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
 
     osc.connect(gain);
-    gain.connect(this.bossGain);
+    harm.connect(harmGain);
+    harmGain.connect(gain);
+    gain.connect(bus);
+
     osc.start(startTime);
-    osc.stop(startTime + 0.21);
+    harm.start(startTime);
+    vib.start(startTime);
+    osc.stop(startTime + dur + 0.05);
+    harm.stop(startTime + dur + 0.05);
+    vib.stop(startTime + dur + 0.05);
   }
 
-  private triggerWarRim(startTime: number, peak: number) {
-    if (!this.ctx || !this.bossGain || !this.noiseBuffer) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuffer;
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = 1350;
-    bp.Q.value = 2.8;
+  private triggerSaoTruc(bus: GainNode, freq: number, startTime: number, peakGain: number, dur: number) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * 0.985, startTime);
+    osc.frequency.linearRampToValueAtTime(freq, startTime + 0.08);
+
+    const vib = this.ctx.createOscillator();
+    vib.type = 'sine';
+    vib.frequency.value = 5.0;
+    const vibGain = this.ctx.createGain();
+    vibGain.gain.value = freq * 0.008;
+    vib.connect(vibGain);
+    vibGain.connect(osc.frequency);
+
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(peak, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.065);
-    src.connect(bp);
-    bp.connect(gain);
-    gain.connect(this.bossGain);
-    src.start(startTime);
-    src.stop(startTime + 0.08);
+    gain.gain.setValueAtTime(0.0008, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.11);
+    gain.gain.setValueAtTime(peakGain * 0.85, startTime + Math.max(0.14, dur * 0.65));
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
+
+    osc.connect(gain);
+    gain.connect(bus);
+
+    // Subtle bamboo breath chiff
+    if (this.noiseBuffer) {
+      const breath = this.ctx.createBufferSource();
+      breath.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq * 2.1;
+      bp.Q.value = 5.5;
+      const bGain = this.ctx.createGain();
+      bGain.gain.setValueAtTime(0.0005, startTime);
+      bGain.gain.linearRampToValueAtTime(peakGain * 0.24, startTime + 0.06);
+      bGain.gain.exponentialRampToValueAtTime(0.0005, startTime + Math.min(0.45, dur * 0.7));
+      breath.connect(bp);
+      bp.connect(bGain);
+      bGain.connect(bus);
+      breath.start(startTime);
+      breath.stop(startTime + Math.min(0.5, dur));
+    }
+
+    osc.start(startTime);
+    vib.start(startTime);
+    osc.stop(startTime + dur + 0.05);
+    vib.stop(startTime + dur + 0.05);
   }
 
-  private triggerBossBass(freq: number, startTime: number, peak: number) {
-    if (!this.ctx || !this.bossGain) return;
+  private triggerDanNguyet(bus: GainNode, freq: number, startTime: number, peakGain: number, dur: number) {
+    if (!this.ctx) return;
     const osc = this.ctx.createOscillator();
     osc.type = 'sawtooth';
     osc.frequency.setValueAtTime(freq, startTime);
+
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(420, startTime);
-    lp.frequency.exponentialRampToValueAtTime(160, startTime + 0.1);
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(peak, startTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.105);
-    osc.connect(lp);
-    lp.connect(gain);
-    gain.connect(this.bossGain);
-    osc.start(startTime);
-    osc.stop(startTime + 0.115);
-  }
-
-  private triggerDissonantStab(freq: number, startTime: number, peak: number, harsh: boolean) {
-    if (!this.ctx || !this.bossGain) return;
-    const osc = this.ctx.createOscillator();
-    osc.type = harsh ? 'sawtooth' : 'triangle';
-    osc.frequency.setValueAtTime(freq * 0.99, startTime);
-    osc.frequency.linearRampToValueAtTime(freq, startTime + 0.03);
-
-    // Slight dissonant semitone/detuned companion for eerie tension
-    const osc2 = this.ctx.createOscillator();
-    osc2.type = 'sine';
-    osc2.frequency.setValueAtTime(freq * (harsh ? 1.05946 : 1.008), startTime);
-
-    const bp = this.ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = freq * 1.3;
-    bp.Q.value = harsh ? 2.4 : 3.2;
+    lp.frequency.setValueAtTime(Math.max(420, freq * 4.5), startTime);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(150, freq * 1.3), startTime + dur);
 
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0.001, startTime);
-    gain.gain.linearRampToValueAtTime(peak, startTime + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + (harsh ? 0.19 : 0.24));
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + dur);
 
-    osc.connect(bp);
-    osc2.connect(bp);
-    bp.connect(gain);
-    gain.connect(this.bossGain);
+    osc.connect(lp);
+    lp.connect(gain);
+    gain.connect(bus);
 
     osc.start(startTime);
-    osc2.start(startTime);
+    osc.stop(startTime + dur + 0.03);
+  }
+
+  private triggerTrongTran(bus: GainNode, startTime: number, accent: number, baseFreq: number) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(baseFreq * 2.15, startTime);
+    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.62, startTime + 0.16);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.25 * accent, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.24);
+
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(startTime);
     osc.stop(startTime + 0.26);
-    osc2.stop(startTime + 0.26);
+
+    // Subtle leather drumhead attack
+    if (this.noiseBuffer) {
+      const slap = this.ctx.createBufferSource();
+      slap.buffer = this.noiseBuffer;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 640;
+      const sGain = this.ctx.createGain();
+      sGain.gain.setValueAtTime(0.075 * accent, startTime);
+      sGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.045);
+      slap.connect(lp);
+      lp.connect(sGain);
+      sGain.connect(bus);
+      slap.start(startTime);
+      slap.stop(startTime + 0.055);
+    }
+  }
+
+  private triggerChiengDong(bus: GainNode, baseFreq: number, startTime: number, peakGain: number, dur: number) {
+    if (!this.ctx) return;
+    // Inharmonic bronze gong partials (Chiêng Đồng / Chuông Chùa)
+    const ratios = [1.0, 1.414, 2.03, 2.78];
+    const weights = [0.55, 0.26, 0.14, 0.08];
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, startTime);
+    lp.frequency.exponentialRampToValueAtTime(380, startTime + dur);
+
+    const gMaster = this.ctx.createGain();
+    gMaster.gain.setValueAtTime(0.001, startTime);
+    gMaster.gain.linearRampToValueAtTime(peakGain, startTime + 0.04);
+    gMaster.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
+
+    lp.connect(gMaster);
+    gMaster.connect(bus);
+
+    for (let i = 0; i < ratios.length; i++) {
+      const osc = this.ctx.createOscillator();
+      osc.type = i === 0 ? 'sine' : 'triangle';
+      osc.frequency.setValueAtTime(baseFreq * ratios[i], startTime);
+      const pg = this.ctx.createGain();
+      pg.gain.value = weights[i];
+      osc.connect(pg);
+      pg.connect(lp);
+      osc.start(startTime);
+      osc.stop(startTime + dur + 0.05);
+    }
+  }
+
+  private triggerSongLoan(bus: GainNode, startTime: number, peakGain: number) {
+    if (!this.ctx) return;
+    // Crisp woodblock / clapper / snare transient
+    const osc = this.ctx.createOscillator();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(920, startTime);
+    osc.frequency.exponentialRampToValueAtTime(520, startTime + 0.032);
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(peakGain, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.05);
+    osc.connect(gain);
+    gain.connect(bus);
+    osc.start(startTime);
+    osc.stop(startTime + 0.06);
+
+    if (this.noiseBuffer) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1650;
+      bp.Q.value = 3.0;
+      const nGain = this.ctx.createGain();
+      nGain.gain.setValueAtTime(peakGain * 0.72, startTime);
+      nGain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.055);
+      src.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(bus);
+      src.start(startTime);
+      src.stop(startTime + 0.065);
+    }
+  }
+
+  private triggerBrassSwell(bus: GainNode, freq: number, startTime: number, peakGain: number, dur: number) {
+    if (!this.ctx) return;
+    const osc1 = this.ctx.createOscillator();
+    osc1.type = 'sawtooth';
+    osc1.frequency.setValueAtTime(freq, startTime);
+    const osc2 = this.ctx.createOscillator();
+    osc2.type = 'sawtooth';
+    osc2.frequency.setValueAtTime(freq * 1.004, startTime);
+
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(220, startTime);
+    lp.frequency.linearRampToValueAtTime(920, startTime + dur * 0.45);
+    lp.frequency.exponentialRampToValueAtTime(260, startTime + dur);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + dur * 0.35);
+    gain.gain.exponentialRampToValueAtTime(0.0008, startTime + dur);
+
+    osc1.connect(lp);
+    osc2.connect(lp);
+    lp.connect(gain);
+    gain.connect(bus);
+
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(startTime + dur + 0.04);
+    osc2.stop(startTime + dur + 0.04);
+  }
+
+  private triggerStormArp(bus: GainNode, freq: number, startTime: number, peakGain: number) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, startTime);
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'lowpass';
+    bp.frequency.setValueAtTime(Math.min(2800, freq * 4.5), startTime);
+    bp.frequency.exponentialRampToValueAtTime(Math.max(240, freq * 1.2), startTime + 0.16);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, startTime);
+    gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.18);
+
+    osc.connect(bp);
+    bp.connect(gain);
+    gain.connect(bus);
+    osc.start(startTime);
+    osc.stop(startTime + 0.2);
   }
 
   public destroy() {
-    if (this.ambientPluckTimer !== null) {
-      window.clearInterval(this.ambientPluckTimer);
-      this.ambientPluckTimer = null;
+    if (this.stepTimer !== null) {
+      window.clearTimeout(this.stepTimer);
+      this.stepTimer = null;
     }
-    if (this.bossStepTimer !== null) {
-      window.clearInterval(this.bossStepTimer);
-      this.bossStepTimer = null;
-    }
-    for (const node of this.bgmOscillators) {
+    for (const node of this.bgmNodes) {
       try {
         node.stop();
         node.disconnect();
@@ -416,7 +1013,8 @@ export class SoundEngine {
         // ignore already stopped nodes
       }
     }
-    this.bgmOscillators = [];
+    this.bgmNodes = [];
+    this.droneOscs = [];
     if (this.ctx) {
       this.ctx.close().catch(() => {});
       this.ctx = null;
@@ -1575,5 +2173,77 @@ export class SoundEngine {
       osc.start(now);
       osc.stop(now + 1.0);
     });
+  }
+
+  public playBossMockingLaugh() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // Cold, echoing baritone mocking laugh ("Ha... ha... ha...") with dark cavern resonance
+    const syllables = [
+      { t: 0.0, f0: 158, f1: 122, dur: 0.24, vol: 0.19 },
+      { t: 0.34, f0: 146, f1: 110, dur: 0.26, vol: 0.17 },
+      { t: 0.72, f0: 134, f1: 96, dur: 0.34, vol: 0.16 },
+      { t: 1.15, f0: 120, f1: 84, dur: 0.44, vol: 0.13 },
+    ];
+    for (const s of syllables) {
+      const t0 = now + s.t;
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(s.f0, t0);
+      osc.frequency.exponentialRampToValueAtTime(s.f1, t0 + s.dur);
+      const formant = ctx.createBiquadFilter();
+      formant.type = 'bandpass';
+      formant.frequency.setValueAtTime(620, t0);
+      formant.frequency.linearRampToValueAtTime(420, t0 + s.dur);
+      formant.Q.value = 3.2;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(s.vol, t0 + 0.045);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + s.dur + 0.18);
+      osc.connect(formant);
+      formant.connect(g);
+      g.connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + s.dur + 0.22);
+    }
+  }
+
+  public playTsunamiRoar() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const sub = ctx.createOscillator();
+    sub.type = 'sine';
+    sub.frequency.setValueAtTime(92, now);
+    sub.frequency.exponentialRampToValueAtTime(36, now + 0.85);
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.001, now);
+    sg.gain.linearRampToValueAtTime(0.28, now + 0.12);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+    sub.connect(sg);
+    sg.connect(ctx.destination);
+    sub.start(now);
+    sub.stop(now + 0.95);
+
+    if (this.noiseBuffer) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(340, now);
+      bp.frequency.exponentialRampToValueAtTime(1150, now + 0.35);
+      bp.frequency.exponentialRampToValueAtTime(240, now + 0.95);
+      bp.Q.value = 1.1;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.24, now + 0.16);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(ctx.destination);
+      src.start(now);
+      src.stop(now + 1.05);
+    }
   }
 }

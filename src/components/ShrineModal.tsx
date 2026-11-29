@@ -5,6 +5,7 @@ import {
   ARMOR_UPGRADE_TIERS,
   CONSUMABLE_DEFINITIONS,
   CONSUMABLE_ORDER,
+  GOURD_UPGRADE_ITEM_DEFINITIONS,
   HERB_DEFINITIONS,
   HERB_ORDER,
   MAX_UPGRADE_LEVEL,
@@ -19,10 +20,14 @@ import {
 } from '../game/constants';
 import {
   getCharacterStatSheet,
+  getConsumableHerbCosts,
   getItemUpgradeLevel,
   getLevelUpCost,
+  getMaxGourdCharges,
+  getSpellSlotLimit,
   isConsumableRecipeUnlocked,
   isHerbInfusionUnlocked,
+  syncEquippedSpells,
 } from '../game/rules';
 import {
   ArmorId,
@@ -35,6 +40,7 @@ import {
   UpgradeMaterialId,
   WeaponId,
 } from '../game/types';
+import { ItemPreviewCanvas } from './ItemPreviewCanvas';
 
 type ShrineSection =
   | null
@@ -45,6 +51,7 @@ type ShrineSection =
   | 'duc_giap_tru'
   | 'pha_che'
   | 'ngam_ruou'
+  | 'cuong_hoa_ho_lo'
   | 'du_lieu';
 
 interface ShrineModalProps {
@@ -54,11 +61,14 @@ interface ShrineModalProps {
   onLevelUpStat: (stat: StatKey) => boolean;
   onTravel: (locationId: ShrineLocationId) => boolean;
   onEquipSpell?: (spellId: SpellId) => boolean;
+  onUnequipSpell?: (spellId: SpellId) => boolean;
   onLockedMagic: () => void;
   onForgeWeapon: (weaponId?: WeaponId) => boolean;
   onForgeArmor: (armorId?: ArmorId) => boolean;
   onCraftConsumable: (id: ConsumableId) => boolean;
   onBrew: (selected: HerbId[]) => boolean;
+  onUpgradeGourdCharges: () => boolean;
+  onUpgradeGourdPotency: () => boolean;
   onResetAct1: () => boolean;
   onHardReset: () => boolean;
   onLeave: () => void;
@@ -71,11 +81,14 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   onLevelUpStat,
   onTravel,
   onEquipSpell,
+  onUnequipSpell,
   onLockedMagic,
   onForgeWeapon,
   onForgeArmor,
   onCraftConsumable,
   onBrew,
+  onUpgradeGourdCharges,
+  onUpgradeGourdPotency,
   onResetAct1,
   onHardReset,
   onLeave,
@@ -88,7 +101,12 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   const [hoveredStat, setHoveredStat] = useState<StatKey | null>(null);
   const [selectedForgeArmor, setSelectedForgeArmor] = useState<ArmorId>(inventory.equippedArmor);
   const [selectedTravelAct, setSelectedTravelAct] = useState<1 | 2>(
-    activeShrineId === 'den_tan_vien' ? 2 : 1,
+    activeShrineId === 'den_tan_vien' ||
+      activeShrineId === 'suoi_reu' ||
+      activeShrineId === 'dau_de' ||
+      activeShrineId === 'dinh_ngap_nuoc'
+      ? 2
+      : 1,
   );
 
   const getOwnedMat = (matId: UpgradeMaterialId | null): number => {
@@ -184,8 +202,15 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   const ownedSpellsList = SPELL_ORDER.filter((id) =>
     (inventory.ownedSpells ?? (inventory.hasBuaHoaNguc ? ['bua_hoa_nguc'] : [])).includes(id),
   );
-  const equippedSpellId: SpellId | null =
-    inventory.equippedSpell ?? (ownedSpellsList.length > 0 ? ownedSpellsList[0] : null);
+  const spellSlotLimit = getSpellSlotLimit(inventory.attributes.intelligence);
+  const syncedSpells = syncEquippedSpells({
+    ownedSpells: ownedSpellsList,
+    equippedSpells: inventory.equippedSpells,
+    equippedSpell: inventory.equippedSpell,
+    intelligence: inventory.attributes.intelligence,
+  });
+  const equippedSpellsList = syncedSpells.equippedSpells;
+  const equippedSpellId: SpellId | null = syncedSpells.equippedSpell;
   const equippedSpellDef = equippedSpellId ? SPELL_DEFINITIONS[equippedSpellId] : null;
 
   const weaponOwnedMat = nextWeaponCost ? getOwnedMat(nextWeaponCost.materialId) : 0;
@@ -209,6 +234,11 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   const availableGourdHerbs = HERB_ORDER.filter(
     (id) => (inventory.herbs[id] ?? 0) > 0 && isHerbInfusionUnlocked(id, unlockedRecipes),
   );
+  const manhBauRuouOwned = inventory.manhBauRuou ?? 0;
+  const hatGiongCoThuOwned = inventory.hatGiongCoThu ?? 0;
+  const maxGourdCharges = getMaxGourdCharges(inventory);
+  const gourdPotencyTier = inventory.gourdPotencyUpgrades ?? 0;
+  const hasGourdUpgradeRelic = manhBauRuouOwned > 0 || hatGiongCoThuOwned > 0;
 
   return (
     <div
@@ -246,13 +276,19 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   <path d="M10 7.5c1 1.5 2 2.7 2 4.2a2 2 0 11-4 0c0-1.5 1-2.7 2-4.2z" fill="#ffe6a3" />
                 </svg>
                 <h2 className="font-display font-bold text-[15px] tracking-[0.07em] text-[#f5c762] leading-tight">
-                  {activeShrineId === 'den_tan_vien'
-                    ? 'LƯ HƯƠNG ĐỀN TẢN VIÊN'
-                    : activeShrineId === 'chan_cong_troi'
-                      ? 'LƯ HƯƠNG CHÂN CỔNG TRỜI'
-                      : activeShrineId === 'cau_nai_ha'
-                        ? 'LƯ HƯƠNG ĐẦU CẦU'
-                        : 'LƯ HƯƠNG CHẤP NIỆM'}
+                  {activeShrineId === 'dinh_ngap_nuoc'
+                    ? 'LƯ HƯƠNG ĐÌNH NGẬP NƯỚC'
+                    : activeShrineId === 'dau_de'
+                      ? 'LƯ HƯƠNG ĐẦU ĐÊ'
+                      : activeShrineId === 'den_tan_vien'
+                        ? 'LƯ HƯƠNG ĐỀN TẢN VIÊN'
+                        : activeShrineId === 'suoi_reu'
+                          ? 'LƯ HƯƠNG SUỐI RÊU'
+                          : activeShrineId === 'chan_cong_troi'
+                            ? 'LƯ HƯƠNG CHÂN CỔNG TRỜI'
+                            : activeShrineId === 'cau_nai_ha'
+                              ? 'LƯ HƯƠNG ĐẦU CẦU'
+                              : 'LƯ HƯƠNG CHẤP NIỆM'}
                 </h2>
               </div>
               <div className="mt-1.5 flex items-center gap-2 text-xs text-[#cbb89d]">
@@ -327,8 +363,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
                     Thay Đổi Phép Thuật
                   </span>
-                  <span className="font-mono-num text-[11px] text-[#ffaa5c] truncate max-w-[130px]">
-                    {equippedSpellDef ? equippedSpellDef.name : 'Chọn Phép'}
+                  <span className="font-mono-num text-[11px] text-[#ffaa5c] truncate max-w-[140px]">
+                    {equippedSpellsList.length}/{spellSlotLimit} Ô · {equippedSpellDef ? equippedSpellDef.name : 'Chọn Phép'}
                   </span>
                 </button>
               ) : (
@@ -402,7 +438,12 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   Đúc Giáp Trụ
                 </span>
                 <span className="font-mono-num text-[11px] text-[#d6be96] whitespace-nowrap">
-                  {inventory.equippedArmor === 'giap_sat_tran_nam' ? 'Trấn Nam' : 'Lam Sơn'} +{equippedArmorLevel}
+                  {inventory.equippedArmor === 'giap_sat_tran_nam'
+                    ? 'Trấn Nam'
+                    : inventory.equippedArmor === 'giap_vay_giao_long'
+                      ? 'Giao Long'
+                      : 'Lam Sơn'}{' '}
+                  +{equippedArmorLevel}
                 </span>
               </button>
 
@@ -445,6 +486,30 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 </span>
                 <span className="font-mono-num text-[11px] text-[#f5c762] whitespace-nowrap">
                   Hồ Lô {inventory.steepedHerbs.length}/2
+                </span>
+              </button>
+
+              {/* 6a. Cường Hóa Hồ Lô (Mảnh Bầu Rượu & Hạt Giống Cổ Thụ) */}
+              <button
+                type="button"
+                onClick={() =>
+                  setActiveSection((s) => (s === 'cuong_hoa_ho_lo' ? null : 'cuong_hoa_ho_lo'))
+                }
+                aria-expanded={activeSection === 'cuong_hoa_ho_lo'}
+                data-testid="shrine-gourd-upgrade-tab"
+                className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
+                  activeSection === 'cuong_hoa_ho_lo'
+                    ? 'bg-[#362212] border-[#f5c762] text-[#fff4d6]'
+                    : hasGourdUpgradeRelic
+                      ? 'bg-[#261a10]/95 border-[#c9973e] text-[#ffe8ad] hover:border-[#f5c762] hover:bg-[#332214]'
+                      : 'bg-[#17110e]/90 border-[#473526] text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#241914]'
+                }`}
+              >
+                <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
+                  Cường Hóa Hồ Lô
+                </span>
+                <span className="font-mono-num text-[11px] text-[#9ce0ad] whitespace-nowrap">
+                  {maxGourdCharges} Ngụm{gourdPotencyTier > 0 ? ` · +${gourdPotencyTier}` : ''}
                 </span>
               </button>
 
@@ -668,6 +733,14 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                                 previewStatSheet.spellAttack !== currentStatSheet.spellAttack,
                             },
                             {
+                              label: 'Ô Phép Thuật (INT)',
+                              curr: `${currentStatSheet.spellSlots} Ô`,
+                              next: previewStatSheet ? `${previewStatSheet.spellSlots} Ô` : null,
+                              changed:
+                                previewStatSheet !== null &&
+                                previewStatSheet.spellSlots !== currentStatSheet.spellSlots,
+                            },
+                            {
                               label: 'Ngưỡng Giáp Nặng',
                               curr: `${currentStatSheet.heavyArmorProgress}/${currentStatSheet.heavyArmorThreshold}`,
                               next: previewStatSheet
@@ -806,32 +879,39 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 </div>
               )}
 
-              {/* SUB-VIEW 2: THAY ĐỔI PHÉP THUẬT */}
+              {/* SUB-VIEW 2: THAY ĐỔI PHÉP THUẬT (Ô Phép Thuật mở khóa theo Trí Tuệ INT) */}
               {activeSection === 'phep_thuat' && ownedSpellsList.length > 0 && (
                 <div className="flex flex-col gap-3.5 pt-[4px] pr-[8px]">
-                  <div className="border-b border-[#59432d] pb-2.5 flex items-baseline justify-between gap-2">
-                    <div>
+                  <div className="border-b border-[#59432d] pb-2.5 flex flex-col gap-1">
+                    <div className="flex items-baseline justify-between gap-2">
                       <h3 className="font-display font-bold text-base tracking-[0.1em] text-[#ff9c54]">
-                        PHÉP THUẬT — KHAI ẤN BÙA CHÚ
+                        PHÉP THUẬT — Ô KÝ ỨC BÙA CHÚ
                       </h3>
-                      <p className="text-xs text-[#bfa98c] mt-0.5">
-                        Chọn phép thuật trang bị cho phím{' '}
-                        <span className="font-mono-num text-[#ffe08a]">[C]</span>.
-                      </p>
+                      <span className="font-mono-num text-xs font-bold text-[#ffd27d]">
+                        {equippedSpellsList.length}/{spellSlotLimit} Ô
+                      </span>
                     </div>
+                    <p className="text-xs text-[#bfa98c]">
+                      <span className="font-mono-num text-[#ffe08a]">[3]</span> Thi Triển Phép ·{' '}
+                      <span className="font-mono-num text-[#ffe08a]">[4]</span> Đổi Phép · Mốc Trí Tuệ INT: 14→2 · 18→3 · 22→4 Ô.
+                    </p>
                   </div>
 
                   <div className="flex flex-col gap-2.5">
                     {ownedSpellsList.map((sid) => {
                       const sdef = SPELL_DEFINITIONS[sid];
-                      const isEquipped = equippedSpellId === sid;
+                      const isActive = equippedSpellId === sid;
+                      const inSlot = equippedSpellsList.includes(sid);
+                      const slotNum = equippedSpellsList.indexOf(sid) + 1;
                       return (
                         <div
                           key={sid}
                           className={`p-3.5 border flex flex-col gap-2 ${
-                            isEquipped
+                            isActive
                               ? 'bg-[#21130e] border-2 border-[#d96932]'
-                              : 'bg-[#17110e] border-[#59402e]'
+                              : inSlot
+                                ? 'bg-[#1c120e] border-[#a3592f]'
+                                : 'bg-[#17110e] border-[#59402e]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -846,19 +926,38 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                                 {sdef.school} · {sdef.description}
                               </div>
                             </div>
-                            {isEquipped ? (
-                              <span className="font-mono-num text-[11px] font-bold text-[#9ce0ad] shrink-0">
-                                Đang Trang Bị
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => onEquipSpell?.(sid)}
-                                className="px-2.5 py-1 bg-[#6e4a20] hover:bg-[#8a5d29] border border-[#e0b865] text-[11px] font-display font-bold text-[#fff6e3] cursor-pointer shrink-0"
-                              >
-                                Trang Bị
-                              </button>
-                            )}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {isActive ? (
+                                <span className="font-mono-num text-[11px] font-bold text-[#9ce0ad]">
+                                  Đang Chọn (Ô {slotNum})
+                                </span>
+                              ) : inSlot ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onEquipSpell?.(sid)}
+                                  className="px-2.5 py-1 bg-[#4f2f18] hover:bg-[#6e4120] border border-[#d4a248] text-[11px] font-display font-bold text-[#ffe9b5] cursor-pointer"
+                                >
+                                  Chọn Dùng (Ô {slotNum})
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onEquipSpell?.(sid)}
+                                  className="px-2.5 py-1 bg-[#6e4a20] hover:bg-[#8a5d29] border border-[#e0b865] text-[11px] font-display font-bold text-[#fff6e3] cursor-pointer"
+                                >
+                                  {equippedSpellsList.length < spellSlotLimit ? 'Gắn Ô' : 'Thay Phép'}
+                                </button>
+                              )}
+                              {inSlot && equippedSpellsList.length > 1 && onUnequipSpell && (
+                                <button
+                                  type="button"
+                                  onClick={() => onUnequipSpell(sid)}
+                                  className="px-2 py-1 bg-[#291514] hover:bg-[#42201e] border border-[#804840] text-[10px] font-semibold text-[#e6b3ad] cursor-pointer"
+                                >
+                                  Tháo
+                                </button>
+                              )}
+                            </div>
                           </div>
 
                           <p className="text-xs text-[#d6c2ab] italic leading-relaxed border-t border-[#4a2b1d] pt-2">
@@ -1145,15 +1244,15 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 </div>
               )}
 
-              {/* SUB-VIEW 5: PHA CHẾ (Recipe-Locked — Hide undiscovered formulas completely) */}
+              {/* SUB-VIEW 5: LUYỆN ĐAN / PHA CHẾ (Multi-Herb Recipes) */}
               {activeSection === 'pha_che' && (
                 <div className="flex flex-col gap-3 pt-[4px] pr-[8px]">
                   <div className="border-b border-[#59432d] pb-2.5">
                     <h3 className="font-display font-bold text-base tracking-[0.1em] text-[#9ce0ad]">
-                      PHA CHẾ — VẬT PHẨM BỎ TÚI
+                      LUYỆN ĐAN / PHA CHẾ — VẬT PHẨM BỎ TÚI
                     </h3>
                     <p className="text-xs text-[#bfa98c] mt-1">
-                      Luyện dược liệu theo các công thức đã lĩnh hội. Dùng phím{' '}
+                      Luyện thảo dược theo các đan phương đã lĩnh hội. Dùng phím{' '}
                       <span className="font-mono-num text-[#f5c762]">[2]</span> đổi vật phẩm và{' '}
                       <span className="font-mono-num text-[#f5c762]">[1]</span> sử dụng nhanh.
                     </p>
@@ -1162,11 +1261,12 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   <div className="flex flex-col gap-2.5">
                     {unlockedConsumables.map((id) => {
                       const def = CONSUMABLE_DEFINITIONS[id];
-                      const herbDef = HERB_DEFINITIONS[def.herbCost.herbId];
-                      const ownedHerb = inventory.herbs[def.herbCost.herbId] ?? 0;
+                      const herbCosts = getConsumableHerbCosts(def);
                       const ownedCount = inventory.consumables[id] ?? 0;
-                      const canCraft =
-                        ownedHerb >= def.herbCost.qty && inventory.honPhach >= def.soulCost;
+                      const hasAllHerbs = herbCosts.every(
+                        (c) => (inventory.herbs[c.herbId] ?? 0) >= c.qty,
+                      );
+                      const canCraft = hasAllHerbs && inventory.honPhach >= def.soulCost;
 
                       return (
                         <div
@@ -1195,9 +1295,25 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                           </div>
 
                           <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-[#36291e] text-[11px]">
-                            <span className="text-[#b5a289]">
-                              Cần: {def.herbCost.qty}x {herbDef.name} (Có {ownedHerb}) ·{' '}
-                              <span className="font-mono-num">{def.soulCost}</span> Hồn Phách
+                            <span className="text-[#b5a289] flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                              <span>Cần:</span>
+                              {herbCosts.map((cost, idx) => {
+                                const hDef = HERB_DEFINITIONS[cost.herbId];
+                                const ownedH = inventory.herbs[cost.herbId] ?? 0;
+                                const enough = ownedH >= cost.qty;
+                                return (
+                                  <span
+                                    key={cost.herbId}
+                                    className={enough ? 'text-[#9ce0ad]' : 'text-[#ff9c9c]'}
+                                  >
+                                    {idx > 0 ? '+ ' : ''}
+                                    {cost.qty}x {hDef.name} (Có {ownedH})
+                                  </span>
+                                );
+                              })}
+                              <span>
+                                · <span className="font-mono-num">{def.soulCost}</span> Hồn Phách
+                              </span>
                             </span>
                             <button
                               type="button"
@@ -1209,7 +1325,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                                   : 'bg-[#14110f] border-[#3b3027] text-[#75675a] cursor-not-allowed'
                               }`}
                             >
-                              Pha Chế
+                              Luyện Đan
                             </button>
                           </div>
                         </div>
@@ -1322,6 +1438,119 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   >
                     Xác Nhận Ngâm Vào Bình Hồ Lô
                   </button>
+                </div>
+              )}
+
+              {/* SUB-VIEW 7: CƯỜNG HÓA HỒ LÔ (Mảnh Bầu Rượu & Hạt Giống Cổ Thụ) */}
+              {activeSection === 'cuong_hoa_ho_lo' && (
+                <div
+                  className="flex flex-col gap-3.5 pt-[4px] pr-[8px]"
+                  data-testid="shrine-gourd-upgrade-panel"
+                >
+                  <div className="border-b border-[#59432d] pb-2.5">
+                    <h3 className="font-display font-bold text-base tracking-[0.1em] text-[#f5c762]">
+                      CƯỜNG HÓA BÌNH HỒ LÔ
+                    </h3>
+                    <p className="text-xs text-[#bfa98c] mt-1 leading-relaxed">
+                      Hiến tế pháp bảo tìm thấy trong các Rương Sắt Cổ tại ngọn lửa Lư Hương để vĩnh viễn mở rộng dung lượng hoặc tăng đậm linh dược của Bình Hồ Lô.
+                    </p>
+                  </div>
+
+                  {/* Current Gourd Status Summary */}
+                  <div className="grid grid-cols-2 gap-2 p-2.5 bg-[#18120e] border border-[#5e462d] text-xs">
+                    <div className="flex flex-col">
+                      <span className="text-[10px] uppercase tracking-wider text-[#b5a085]">
+                        Số Ngụm Tối Đa
+                      </span>
+                      <span className="font-mono-num font-bold text-sm text-[#f5c762] mt-0.5">
+                        {maxGourdCharges} Ngụm
+                      </span>
+                    </div>
+                    <div className="flex flex-col border-l border-[#3d2e21] pl-2.5">
+                      <span className="text-[10px] uppercase tracking-wider text-[#b5a085]">
+                        Dược Tính Linh Tửu
+                      </span>
+                      <span className="font-mono-num font-bold text-sm text-[#6ee7b7] mt-0.5">
+                        Bậc +{gourdPotencyTier}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Card 1: Mảnh Bầu Rượu — Tăng Số Lần Uống */}
+                  <div className="p-3.5 bg-[#1a1410] border border-[#785a36] flex flex-col gap-2.5">
+                    <div className="flex items-start gap-3">
+                      <div className="p-0.5 bg-[#120d0b] border border-[#c9973e] shrink-0">
+                        <ItemPreviewCanvas itemId="manh_bau_ruou" size={50} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display font-bold text-sm text-[#f5c762]">
+                            {GOURD_UPGRADE_ITEM_DEFINITIONS.manh_bau_ruou.name}
+                          </span>
+                          <span
+                            className={`font-mono-num text-xs font-bold shrink-0 ${
+                              manhBauRuouOwned > 0 ? 'text-[#ffe39c]' : 'text-[#8c7a69]'
+                            }`}
+                          >
+                            Sở hữu: x{manhBauRuouOwned}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#d6c2a8] mt-1 leading-snug">
+                          {GOURD_UPGRADE_ITEM_DEFINITIONS.manh_bau_ruou.description}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={manhBauRuouOwned <= 0}
+                      onClick={() => onUpgradeGourdCharges()}
+                      className={`w-full py-2 px-3 border text-xs font-display font-bold tracking-wider transition-colors ${
+                        manhBauRuouOwned > 0
+                          ? 'bg-[#7a161e] hover:bg-[#991c26] border-[#e0b865] text-[#fff4db] cursor-pointer'
+                          : 'bg-[#14100e] border-[#3d3026] text-[#706154] cursor-not-allowed'
+                      }`}
+                    >
+                      Hiến Tế Mảnh Bầu Rượu · Tăng Dung Lượng Hồ Lô
+                    </button>
+                  </div>
+
+                  {/* Card 2: Hạt Giống Cổ Thụ — Tăng Lượng Máu Hồi */}
+                  <div className="p-3.5 bg-[#161c18] border border-[#4f7a66] flex flex-col gap-2.5">
+                    <div className="flex items-start gap-3">
+                      <div className="p-0.5 bg-[#0f1713] border border-[#6ee7b7] shrink-0">
+                        <ItemPreviewCanvas itemId="hat_giong_co_thu" size={50} />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-display font-bold text-sm text-[#6ee7b7]">
+                            {GOURD_UPGRADE_ITEM_DEFINITIONS.hat_giong_co_thu.name}
+                          </span>
+                          <span
+                            className={`font-mono-num text-xs font-bold shrink-0 ${
+                              hatGiongCoThuOwned > 0 ? 'text-[#bbf7d0]' : 'text-[#8c7a69]'
+                            }`}
+                          >
+                            Sở hữu: x{hatGiongCoThuOwned}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#c7ddd2] mt-1 leading-snug">
+                          {GOURD_UPGRADE_ITEM_DEFINITIONS.hat_giong_co_thu.description}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={hatGiongCoThuOwned <= 0}
+                      onClick={() => onUpgradeGourdPotency()}
+                      className={`w-full py-2 px-3 border text-xs font-display font-bold tracking-wider transition-colors ${
+                        hatGiongCoThuOwned > 0
+                          ? 'bg-[#1f5940] hover:bg-[#2a7555] border-[#6ee7b7] text-[#ecfdf5] cursor-pointer'
+                          : 'bg-[#121614] border-[#33423b] text-[#6d7a73] cursor-not-allowed'
+                      }`}
+                    >
+                      Hiến Tế Hạt Giống Cổ Thụ · Tăng Dược Tính Hồ Lô
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

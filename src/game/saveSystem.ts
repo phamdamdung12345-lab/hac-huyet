@@ -1,19 +1,33 @@
-import { createInitialAttributes, MAX_UPGRADE_LEVEL } from './constants';
+import {
+  ARMOR_ORDER,
+  createInitialAttributes,
+  HAT_GIONG_CO_THU_CHEST_IDS,
+  INFUSION_EMBER_ORDER,
+  MANH_BAU_RUOU_CHEST_IDS,
+  MAX_UPGRADE_LEVEL,
+  RANGED_WEAPON_ORDER,
+  RING_ORDER,
+  WEAPON_INFUSION_ORDER,
+  WEAPON_ORDER,
+} from './constants';
 import {
   ArmorId,
   BossAshId,
   ConsumableId,
   HerbId,
+  InfusionEmberId,
   InventoryState,
   KnightQuestState,
   PlayerAttributes,
   RangedWeaponId,
   RecipeId,
+  RingId,
   ShrineLocationId,
   SpellId,
   TutorialId,
   UpgradeMaterialId,
   WeaponId,
+  WeaponInfusionId,
 } from './types';
 
 export const SAVE_STORAGE_KEY = 'huyet_le_nam_thien_save_v1';
@@ -41,16 +55,28 @@ export interface SaveDataV1 {
   armorLevel: number;
   ownedArmors: ArmorId[];
   equippedArmor: ArmorId;
+  ringSlotsUnlocked?: boolean;
+  ownedRings?: RingId[];
+  equippedRings?: Array<RingId | null>;
   itemUpgrades?: Record<string, number>;
+  weaponInfusions?: Record<string, WeaponInfusionId>;
+  ownedEmbers?: InfusionEmberId[];
+  unlockedEmbers?: InfusionEmberId[];
   hasSungHoaMai: boolean;
+  ownedRangedWeapons?: RangedWeaponId[];
   equippedRanged: RangedWeaponId | null;
   hasBuaHoaNguc: boolean;
   ownedSpells?: SpellId[];
+  equippedSpells?: SpellId[];
   equippedSpell: SpellId | null;
   bossAshes?: Record<BossAshId, number>;
   herbs: Record<HerbId, number>;
   steepedHerbs: HerbId[];
   consumables: Record<ConsumableId, number>;
+  manhBauRuou?: number;
+  hatGiongCoThu?: number;
+  gourdChargeUpgrades?: number;
+  gourdPotencyUpgrades?: number;
   // Act 1 World & Quest Progress (RESET during Act 1 Reset)
   hasLenhBai: boolean;
   hasChiaKhoaCauNaiHa: boolean;
@@ -78,8 +104,23 @@ export interface SaveDataV1 {
   firstQuySaiShardDropped?: boolean;
   // Act 2 Progress
   act2Unlocked?: boolean;
+  shrineSuoiReuLit?: boolean;
   shrineTanVienLit?: boolean;
+  shrineDauDeLit?: boolean;
+  shrineDinhNgapNuocLit?: boolean;
+  shrineBenCocLit?: boolean;
+  shrineRungDuocLit?: boolean;
+  shrineThuyCungLit?: boolean;
+  tramThuyDrawbridgeDropped?: boolean;
+  tramThuySluiceOpen?: boolean;
+  bachDangShortcutDropped?: boolean;
+  ferrymanMet?: boolean;
+  hasThuyHanhPhu?: boolean;
   daoSiMet?: boolean;
+  blacksmithTalked?: boolean;
+  tranHacThuyDefeated?: boolean;
+  thuyTinhDefeated?: boolean;
+  thuyTinhIntroSeen?: boolean;
   visitedAreaBanners?: string[];
 }
 
@@ -125,12 +166,11 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       intelligence: sanitizeNumber(parsed.attributes.intelligence, baseAttr.intelligence, 1),
     };
 
+    const validArmors: ArmorId[] = [...ARMOR_ORDER];
     const ownedArmors: ArmorId[] = Array.isArray(parsed.ownedArmors)
       ? Array.from(
           new Set(
-            parsed.ownedArmors.filter(
-              (a): a is ArmorId => a === 'chien_bao_lam_son' || a === 'giap_sat_tran_nam',
-            ),
+            parsed.ownedArmors.filter((a): a is ArmorId => validArmors.includes(a as ArmorId)),
           ),
         )
       : ['chien_bao_lam_son'];
@@ -139,9 +179,32 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
     }
 
     const equippedArmor: ArmorId =
-      parsed.equippedArmor === 'giap_sat_tran_nam' && ownedArmors.includes('giap_sat_tran_nam')
-        ? 'giap_sat_tran_nam'
+      parsed.equippedArmor && ownedArmors.includes(parsed.equippedArmor)
+        ? parsed.equippedArmor
         : 'chien_bao_lam_son';
+
+    const validRings: RingId[] = [...RING_ORDER];
+    const ownedRings: RingId[] = Array.isArray(parsed.ownedRings)
+      ? Array.from(
+          new Set(
+            parsed.ownedRings.filter((r): r is RingId => validRings.includes(r as RingId)),
+          ),
+        )
+      : [];
+    if (Boolean(parsed.hasThuyHanhPhu) && !ownedRings.includes('thuy_hanh_phu')) {
+      ownedRings.push('thuy_hanh_phu');
+    }
+    const rawEquippedRings = Array.isArray(parsed.equippedRings) ? parsed.equippedRings : [null, null];
+    const slot0: RingId | null =
+      rawEquippedRings[0] && ownedRings.includes(rawEquippedRings[0] as RingId)
+        ? (rawEquippedRings[0] as RingId)
+        : null;
+    const rawSlot1: RingId | null =
+      rawEquippedRings[1] && ownedRings.includes(rawEquippedRings[1] as RingId)
+        ? (rawEquippedRings[1] as RingId)
+        : null;
+    const equippedRings: Array<RingId | null> = [slot0, rawSlot1 && rawSlot1 !== slot0 ? rawSlot1 : null];
+    const ringSlotsUnlocked = Boolean(parsed.ringSlotsUnlocked) || Boolean(parsed.blacksmithTalked);
 
     const herbs: Record<HerbId, number> = {
       bi_ngan: sanitizeNumber(parsed.herbs?.bi_ngan, 0),
@@ -149,6 +212,10 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       tro_tan: sanitizeNumber(parsed.herbs?.tro_tan, 1),
       mat_dang: sanitizeNumber(parsed.herbs?.mat_dang, 0),
       hoa_u_lan: sanitizeNumber(parsed.herbs?.hoa_u_lan, 0),
+      thuy_lien_den: sanitizeNumber(parsed.herbs?.thuy_lien_den, 0),
+      re_da_ngan_nam: sanitizeNumber(parsed.herbs?.re_da_ngan_nam, 0),
+      suong_mu_thao: sanitizeNumber(parsed.herbs?.suong_mu_thao, 0),
+      huyet_duong_xi: sanitizeNumber(parsed.herbs?.huyet_duong_xi, 0),
     };
 
     const steepedHerbs: HerbId[] = Array.isArray(parsed.steepedHerbs)
@@ -160,7 +227,11 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
                 h === 'bun_lanh' ||
                 h === 'tro_tan' ||
                 h === 'mat_dang' ||
-                h === 'hoa_u_lan',
+                h === 'hoa_u_lan' ||
+                h === 'thuy_lien_den' ||
+                h === 're_da_ngan_nam' ||
+                h === 'suong_mu_thao' ||
+                h === 'huyet_duong_xi',
             ),
           ),
         ).slice(0, 2)
@@ -171,6 +242,10 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       bot_tro_ho_than: sanitizeNumber(parsed.consumables?.bot_tro_ho_than, 0),
       huyet_dan_cap_toc: sanitizeNumber(parsed.consumables?.huyet_dan_cap_toc, 0),
       linh_tuc_dan: sanitizeNumber(parsed.consumables?.linh_tuc_dan, 0),
+      dan_giai_doc_hac_thuy: sanitizeNumber(parsed.consumables?.dan_giai_doc_hac_thuy, 0),
+      linh_dan_cuong_can: sanitizeNumber(parsed.consumables?.linh_dan_cuong_can, 0),
+      tu_linh_dan: sanitizeNumber(parsed.consumables?.tu_linh_dan, 0),
+      huyet_khi_tan: sanitizeNumber(parsed.consumables?.huyet_khi_tan, 0),
     };
 
     const parsedThanThiet = sanitizeNumber(parsed.thanThiet, 0);
@@ -179,14 +254,10 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       khoi_than_thiet_lon: sanitizeNumber(parsed.upgradeMaterials?.khoi_than_thiet_lon, 0),
       manh_than_thiet_co: sanitizeNumber(parsed.upgradeMaterials?.manh_than_thiet_co, 0),
       than_thiet_nguyen_khoi: sanitizeNumber(parsed.upgradeMaterials?.than_thiet_nguyen_khoi, 0),
+      than_hong_ngan_nam: sanitizeNumber(parsed.upgradeMaterials?.than_hong_ngan_nam, 0),
     };
 
-    const validWeapons: WeaponId[] = [
-      'huyet_linh_dao',
-      'muoi_dong_vong_tinh',
-      'huyet_nha_dao',
-      'song_phu_loi_nguc',
-    ];
+    const validWeapons: WeaponId[] = [...WEAPON_ORDER];
     const ownedWeapons: WeaponId[] = Array.isArray(parsed.ownedWeapons)
       ? Array.from(
           new Set(
@@ -209,17 +280,23 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       'bua_vong_tinh',
       'hoa_nguc_xung_kich',
       'thien_loi_giang_the',
+      'thuy_long_cuong_no',
+      'loi_quang_chu',
+      'han_suong_tran',
+      'huyet_tien_thuat',
     ];
     const bossAshes: Record<BossAshId, number> = {
       tan_tro_manh_ba: sanitizeNumber(parsed.bossAshes?.tan_tro_manh_ba, 0),
       tan_tro_huyet_ma: sanitizeNumber(parsed.bossAshes?.tan_tro_huyet_ma, 0),
       tan_tro_nguu_ma: sanitizeNumber(parsed.bossAshes?.tan_tro_nguu_ma, 0),
+      tan_tro_thuy_tinh: sanitizeNumber(parsed.bossAshes?.tan_tro_thuy_tinh, 0),
     };
 
     const validRecipes: RecipeId[] = [
       'bi_kip_ho_than',
       'bi_kip_huyet_dan',
       'bi_kip_ngam_ruou_am_ty',
+      'bi_kip_giai_doc_hac_thuy',
     ];
     const unlockedRecipes: RecipeId[] = Array.isArray(parsed.unlockedRecipes)
       ? Array.from(
@@ -236,7 +313,13 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       'bo_song_vong_xuyen',
       'cau_nai_ha',
       'chan_cong_troi',
+      'suoi_reu',
       'den_tan_vien',
+      'dau_de',
+      'dinh_ngap_nuoc',
+      'ben_coc_bach_dang',
+      'rung_duoc',
+      'thuy_cung',
       'vong_huong_dai',
     ];
     const unlockedShrines: ShrineLocationId[] = Array.isArray(parsed.unlockedShrines)
@@ -264,6 +347,23 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
         : 'not_started';
 
     const hasSungHoaMai = Boolean(parsed.hasSungHoaMai);
+    const validRanged: RangedWeaponId[] = [...RANGED_WEAPON_ORDER];
+    const ownedRangedWeapons: RangedWeaponId[] = Array.isArray(parsed.ownedRangedWeapons)
+      ? Array.from(
+          new Set(
+            parsed.ownedRangedWeapons.filter((r): r is RangedWeaponId =>
+              validRanged.includes(r as RangedWeaponId),
+            ),
+          ),
+        )
+      : [];
+    if (hasSungHoaMai && !ownedRangedWeapons.includes('sung_hoa_mai')) {
+      ownedRangedWeapons.unshift('sung_hoa_mai');
+    }
+    const equippedRanged: RangedWeaponId | null =
+      parsed.equippedRanged && ownedRangedWeapons.includes(parsed.equippedRanged)
+        ? parsed.equippedRanged
+        : ownedRangedWeapons[0] ?? null;
     const hasBuaHoaNguc = Boolean(parsed.hasBuaHoaNguc);
     const ownedSpells: SpellId[] = Array.isArray(parsed.ownedSpells)
       ? Array.from(
@@ -281,6 +381,17 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       parsed.equippedSpell && ownedSpells.includes(parsed.equippedSpell)
         ? parsed.equippedSpell
         : ownedSpells[0] ?? null;
+    const rawEquippedSpells: SpellId[] = Array.isArray(parsed.equippedSpells)
+      ? Array.from(
+          new Set(
+            parsed.equippedSpells.filter((s): s is SpellId => ownedSpells.includes(s as SpellId)),
+          ),
+        )
+      : [];
+    if (equippedSpell && !rawEquippedSpells.includes(equippedSpell)) {
+      rawEquippedSpells.unshift(equippedSpell);
+    }
+    const equippedSpells = rawEquippedSpells.slice(0, 4);
 
     const legacyWeaponLevel = Math.min(MAX_UPGRADE_LEVEL, sanitizeNumber(parsed.weaponLevel, 0));
     const legacyArmorLevel = Math.min(MAX_UPGRADE_LEVEL, sanitizeNumber(parsed.armorLevel, 0));
@@ -297,6 +408,71 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
     }
     const weaponLevel = itemUpgrades[equippedWeapon] ?? 0;
     const armorLevel = itemUpgrades[equippedArmor] ?? 0;
+    const collectedItemIds = Array.isArray(parsed.collectedItemIds)
+      ? parsed.collectedItemIds.filter((id): id is string => typeof id === 'string')
+      : [];
+    const gourdChargeUpgrades = sanitizeNumber(parsed.gourdChargeUpgrades, 0);
+    const gourdPotencyUpgrades = sanitizeNumber(parsed.gourdPotencyUpgrades, 0);
+    const reconciledGourdRelics = reconcileGourdRelicsFromChests(
+      collectedItemIds,
+      sanitizeNumber(parsed.manhBauRuou, 0),
+      sanitizeNumber(parsed.hatGiongCoThu, 0),
+      gourdChargeUpgrades,
+      gourdPotencyUpgrades,
+    );
+
+    const validEmbers: InfusionEmberId[] = [...INFUSION_EMBER_ORDER];
+    const unlockedEmbers: InfusionEmberId[] = Array.isArray(parsed.unlockedEmbers)
+      ? Array.from(
+          new Set(
+            parsed.unlockedEmbers.filter((e): e is InfusionEmberId =>
+              validEmbers.includes(e as InfusionEmberId),
+            ),
+          ),
+        )
+      : [];
+    const ownedEmbers: InfusionEmberId[] = Array.isArray(parsed.ownedEmbers)
+      ? Array.from(
+          new Set(
+            parsed.ownedEmbers.filter(
+              (e): e is InfusionEmberId =>
+                validEmbers.includes(e as InfusionEmberId) && !unlockedEmbers.includes(e as InfusionEmberId),
+            ),
+          ),
+        )
+      : [];
+    // Retroactive ember recovery for existing saves who already earned milestone bosses/chests
+    const ensureEmber = (emberId: InfusionEmberId) => {
+      if (!unlockedEmbers.includes(emberId) && !ownedEmbers.includes(emberId)) {
+        ownedEmbers.push(emberId);
+      }
+    };
+    if (Boolean(parsed.act2Unlocked) || Boolean(parsed.duoBossDefeated)) {
+      ensureEmber('than_hoa_nguc');
+    }
+    if (Boolean(parsed.blacksmithTalked) || ringSlotsUnlocked) {
+      ensureEmber('than_tran_ma');
+    }
+    if (Boolean(parsed.manhBaDefeated) || Boolean(parsed.huyetMaDefeated)) {
+      ensureEmber('than_huyet_sat');
+    }
+    if (Boolean(parsed.tranHacThuyDefeated)) {
+      ensureEmber('than_han_suong');
+    }
+    if (collectedItemIds.includes('iron_chest_act2_hat_giong_co_thu')) {
+      ensureEmber('than_loi_dinh');
+    }
+    const weaponInfusions: Record<string, WeaponInfusionId> = {};
+    if (parsed.weaponInfusions && typeof parsed.weaponInfusions === 'object') {
+      for (const [k, v] of Object.entries(parsed.weaponInfusions)) {
+        if (
+          v === 'none' ||
+          WEAPON_INFUSION_ORDER.includes(v as Exclude<WeaponInfusionId, 'none'>)
+        ) {
+          if (v !== 'none') weaponInfusions[k] = v;
+        }
+      }
+    }
 
     return {
       version: 1,
@@ -313,15 +489,24 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       ownedArmors,
       equippedArmor,
       itemUpgrades,
-      hasSungHoaMai,
-      equippedRanged: hasSungHoaMai ? (parsed.equippedRanged ?? 'sung_hoa_mai') : null,
+      weaponInfusions,
+      ownedEmbers,
+      unlockedEmbers,
+      hasSungHoaMai: hasSungHoaMai || ownedRangedWeapons.includes('sung_hoa_mai'),
+      ownedRangedWeapons,
+      equippedRanged,
       hasBuaHoaNguc: ownedSpells.includes('bua_hoa_nguc') || hasBuaHoaNguc,
       ownedSpells,
+      equippedSpells,
       equippedSpell,
       bossAshes,
       herbs,
       steepedHerbs,
       consumables,
+      manhBauRuou: reconciledGourdRelics.manhBauRuou,
+      hatGiongCoThu: reconciledGourdRelics.hatGiongCoThu,
+      gourdChargeUpgrades,
+      gourdPotencyUpgrades,
       hasLenhBai: Boolean(parsed.hasLenhBai),
       hasChiaKhoaCauNaiHa: Boolean(parsed.hasChiaKhoaCauNaiHa),
       hasChiaKhoaNamThienMon: Boolean(parsed.hasChiaKhoaNamThienMon),
@@ -339,18 +524,42 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       namThienGateUnlocked: Boolean(parsed.namThienGateUnlocked),
       pit2LeverPulled: Boolean(parsed.pit2LeverPulled),
       chestOpened: Boolean(parsed.chestOpened),
-      collectedItemIds: Array.isArray(parsed.collectedItemIds)
-        ? parsed.collectedItemIds.filter((id): id is string => typeof id === 'string')
-        : [],
+      collectedItemIds,
       manhBaDefeated: Boolean(parsed.manhBaDefeated),
       huyetMaDefeated: Boolean(parsed.huyetMaDefeated),
       duoBossDefeated: Boolean(parsed.duoBossDefeated),
       knightQuestState,
       oldManMet: Boolean(parsed.oldManMet),
       firstQuySaiShardDropped: Boolean(parsed.firstQuySaiShardDropped),
-      act2Unlocked: Boolean(parsed.act2Unlocked) || unlockedShrines.includes('den_tan_vien'),
+      act2Unlocked:
+        Boolean(parsed.act2Unlocked) ||
+        unlockedShrines.includes('den_tan_vien') ||
+        unlockedShrines.includes('suoi_reu') ||
+        unlockedShrines.includes('dau_de') ||
+        unlockedShrines.includes('dinh_ngap_nuoc') ||
+        unlockedShrines.includes('ben_coc_bach_dang') ||
+        unlockedShrines.includes('rung_duoc') ||
+        unlockedShrines.includes('thuy_cung'),
+      shrineSuoiReuLit: Boolean(parsed.shrineSuoiReuLit),
       shrineTanVienLit: Boolean(parsed.shrineTanVienLit),
+      shrineDauDeLit: Boolean(parsed.shrineDauDeLit),
+      shrineDinhNgapNuocLit: Boolean(parsed.shrineDinhNgapNuocLit),
+      shrineBenCocLit: Boolean(parsed.shrineBenCocLit),
+      shrineRungDuocLit: Boolean(parsed.shrineRungDuocLit),
+      shrineThuyCungLit: Boolean(parsed.shrineThuyCungLit),
+      tramThuyDrawbridgeDropped: Boolean(parsed.tramThuyDrawbridgeDropped),
+      tramThuySluiceOpen: Boolean(parsed.tramThuySluiceOpen),
+      bachDangShortcutDropped: Boolean(parsed.bachDangShortcutDropped),
+      ferrymanMet: Boolean(parsed.ferrymanMet),
+      hasThuyHanhPhu: Boolean(parsed.hasThuyHanhPhu) || ownedRings.includes('thuy_hanh_phu'),
       daoSiMet: Boolean(parsed.daoSiMet),
+      blacksmithTalked: Boolean(parsed.blacksmithTalked) || ringSlotsUnlocked,
+      tranHacThuyDefeated: Boolean(parsed.tranHacThuyDefeated),
+      thuyTinhDefeated: Boolean(parsed.thuyTinhDefeated),
+      thuyTinhIntroSeen: Boolean(parsed.thuyTinhIntroSeen || parsed.thuyTinhDefeated),
+      ringSlotsUnlocked,
+      ownedRings,
+      equippedRings,
       visitedAreaBanners: Array.isArray(parsed.visitedAreaBanners)
         ? parsed.visitedAreaBanners.filter((b): b is string => typeof b === 'string')
         : [],
@@ -358,6 +567,31 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
   } catch {
     return null;
   }
+}
+
+export function reconcileGourdRelicsFromChests(
+  collectedItemIds: readonly string[],
+  savedManhBauRuou: number,
+  savedHatGiongCoThu: number,
+  gourdChargeUpgrades: number,
+  gourdPotencyUpgrades: number,
+): { manhBauRuou: number; hatGiongCoThu: number; recovered: boolean } {
+  const uniqueCollected = new Set(collectedItemIds);
+  const openedManhChests = MANH_BAU_RUOU_CHEST_IDS.filter((id) => uniqueCollected.has(id)).length;
+  const openedHatChests = HAT_GIONG_CO_THU_CHEST_IDS.filter((id) => uniqueCollected.has(id)).length;
+  const safeChargeUpgrades = Math.max(0, Math.floor(gourdChargeUpgrades));
+  const safePotencyUpgrades = Math.max(0, Math.floor(gourdPotencyUpgrades));
+  const safeSavedManh = Math.max(0, Math.floor(savedManhBauRuou));
+  const safeSavedHat = Math.max(0, Math.floor(savedHatGiongCoThu));
+  const minManh = Math.max(0, openedManhChests - safeChargeUpgrades);
+  const minHat = Math.max(0, openedHatChests - safePotencyUpgrades);
+  const manhBauRuou = Math.max(safeSavedManh, minManh);
+  const hatGiongCoThu = Math.max(safeSavedHat, minHat);
+  return {
+    manhBauRuou,
+    hatGiongCoThu,
+    recovered: manhBauRuou > safeSavedManh || hatGiongCoThu > safeSavedHat,
+  };
 }
 
 export function loadSaveData(storage: StorageLike | null = getDefaultStorage()): SaveDataV1 | null {
@@ -459,6 +693,7 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
     khoi_than_thiet_lon: current.upgradeMaterials?.khoi_than_thiet_lon ?? 0,
     manh_than_thiet_co: current.upgradeMaterials?.manh_than_thiet_co ?? 0,
     than_thiet_nguyen_khoi: current.upgradeMaterials?.than_thiet_nguyen_khoi ?? 0,
+    than_hong_ngan_nam: current.upgradeMaterials?.than_hong_ngan_nam ?? 0,
   };
   const preservedUpgrades: Record<string, number> = {
     ...(current.itemUpgrades ?? {
@@ -483,6 +718,12 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
     current.equippedSpell && preservedOwnedSpells.includes(current.equippedSpell)
       ? current.equippedSpell
       : preservedOwnedSpells[0] ?? null;
+  const preservedEquippedSpells: SpellId[] = Array.from(
+    new Set([
+      ...(current.equippedSpells ?? []).filter((s) => preservedOwnedSpells.includes(s)),
+      ...(preservedEquippedSpell ? [preservedEquippedSpell] : []),
+    ]),
+  ).slice(0, 4);
   return {
     version: 1,
     savedAt: Date.now(),
@@ -498,20 +739,43 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
     armorLevel: preservedUpgrades[equippedArmor] ?? 0,
     ownedArmors: [...current.ownedArmors],
     equippedArmor,
+    ringSlotsUnlocked: Boolean(current.ringSlotsUnlocked),
+    ownedRings: [...(current.ownedRings ?? [])],
+    equippedRings: [
+      current.equippedRings?.[0] ?? null,
+      current.equippedRings?.[1] ?? null,
+    ],
     itemUpgrades: preservedUpgrades,
-    hasSungHoaMai: current.hasSungHoaMai,
-    equippedRanged: current.hasSungHoaMai ? (current.equippedRanged ?? 'sung_hoa_mai') : null,
+    weaponInfusions: { ...(current.weaponInfusions ?? {}) },
+    ownedEmbers: [...(current.ownedEmbers ?? [])],
+    unlockedEmbers: [...(current.unlockedEmbers ?? [])],
+    hasSungHoaMai:
+      current.hasSungHoaMai || (current.ownedRangedWeapons ?? []).includes('sung_hoa_mai'),
+    ownedRangedWeapons: Array.from(
+      new Set([
+        ...(current.ownedRangedWeapons ?? []),
+        ...(current.hasSungHoaMai ? (['sung_hoa_mai'] as RangedWeaponId[]) : []),
+      ]),
+    ),
+    equippedRanged:
+      current.equippedRanged ?? (current.hasSungHoaMai ? 'sung_hoa_mai' : null),
     hasBuaHoaNguc: current.hasBuaHoaNguc || preservedOwnedSpells.includes('bua_hoa_nguc'),
     ownedSpells: preservedOwnedSpells,
+    equippedSpells: preservedEquippedSpells,
     equippedSpell: preservedEquippedSpell,
     bossAshes: {
       tan_tro_manh_ba: current.bossAshes?.tan_tro_manh_ba ?? 0,
       tan_tro_huyet_ma: current.bossAshes?.tan_tro_huyet_ma ?? 0,
       tan_tro_nguu_ma: current.bossAshes?.tan_tro_nguu_ma ?? 0,
+      tan_tro_thuy_tinh: current.bossAshes?.tan_tro_thuy_tinh ?? 0,
     },
     herbs: { ...current.herbs },
     steepedHerbs: [...current.steepedHerbs],
     consumables: { ...current.consumables },
+    manhBauRuou: sanitizeNumber(current.manhBauRuou, 0),
+    hatGiongCoThu: sanitizeNumber(current.hatGiongCoThu, 0),
+    gourdChargeUpgrades: sanitizeNumber(current.gourdChargeUpgrades, 0),
+    gourdPotencyUpgrades: sanitizeNumber(current.gourdPotencyUpgrades, 0),
     // Reset Act 1 story, bosses, gates, chests, key items, and shrines
     hasLenhBai: false,
     hasChiaKhoaCauNaiHa: false,
@@ -538,8 +802,23 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
     oldManMet: false,
     firstQuySaiShardDropped: false,
     act2Unlocked: Boolean(current.act2Unlocked),
+    shrineSuoiReuLit: Boolean(current.shrineSuoiReuLit),
     shrineTanVienLit: Boolean(current.shrineTanVienLit),
+    shrineDauDeLit: Boolean(current.shrineDauDeLit),
+    shrineDinhNgapNuocLit: Boolean(current.shrineDinhNgapNuocLit),
+    shrineBenCocLit: Boolean(current.shrineBenCocLit),
+    shrineRungDuocLit: Boolean(current.shrineRungDuocLit),
+    shrineThuyCungLit: Boolean(current.shrineThuyCungLit),
+    tramThuyDrawbridgeDropped: Boolean(current.tramThuyDrawbridgeDropped),
+    tramThuySluiceOpen: Boolean(current.tramThuySluiceOpen),
+    bachDangShortcutDropped: Boolean(current.bachDangShortcutDropped),
+    ferrymanMet: Boolean(current.ferrymanMet),
+    hasThuyHanhPhu: Boolean(current.hasThuyHanhPhu),
     daoSiMet: Boolean(current.daoSiMet),
+    blacksmithTalked: Boolean(current.blacksmithTalked),
+    tranHacThuyDefeated: Boolean(current.tranHacThuyDefeated),
+    thuyTinhDefeated: Boolean(current.thuyTinhDefeated),
+    thuyTinhIntroSeen: Boolean(current.thuyTinhIntroSeen),
     visitedAreaBanners: [...(current.visitedAreaBanners ?? [])],
   };
 }
@@ -566,8 +845,22 @@ export function buildSaveFromState(params: {
   oldManMet: boolean;
   firstQuySaiShardDropped?: boolean;
   act2Unlocked?: boolean;
+  shrineSuoiReuLit?: boolean;
   shrineTanVienLit?: boolean;
+  shrineDauDeLit?: boolean;
+  shrineDinhNgapNuocLit?: boolean;
+  shrineBenCocLit?: boolean;
+  shrineRungDuocLit?: boolean;
+  shrineThuyCungLit?: boolean;
+  tramThuyDrawbridgeDropped?: boolean;
+  tramThuySluiceOpen?: boolean;
+  bachDangShortcutDropped?: boolean;
+  ferrymanMet?: boolean;
   daoSiMet?: boolean;
+  blacksmithTalked?: boolean;
+  tranHacThuyDefeated?: boolean;
+  thuyTinhDefeated?: boolean;
+  thuyTinhIntroSeen?: boolean;
   visitedAreaBanners?: string[];
 }): SaveDataV1 {
   const { inventory } = params;
@@ -576,6 +869,7 @@ export function buildSaveFromState(params: {
     khoi_than_thiet_lon: inventory.upgradeMaterials?.khoi_than_thiet_lon ?? 0,
     manh_than_thiet_co: inventory.upgradeMaterials?.manh_than_thiet_co ?? 0,
     than_thiet_nguyen_khoi: inventory.upgradeMaterials?.than_thiet_nguyen_khoi ?? 0,
+    than_hong_ngan_nam: inventory.upgradeMaterials?.than_hong_ngan_nam ?? 0,
   };
   const itemUpgrades: Record<string, number> = {
     ...(inventory.itemUpgrades ?? {}),
@@ -597,6 +891,12 @@ export function buildSaveFromState(params: {
     inventory.equippedSpell && ownedSpells.includes(inventory.equippedSpell)
       ? inventory.equippedSpell
       : ownedSpells[0] ?? null;
+  const equippedSpells: SpellId[] = Array.from(
+    new Set([
+      ...(inventory.equippedSpells ?? []).filter((s) => ownedSpells.includes(s)),
+      ...(equippedSpell ? [equippedSpell] : []),
+    ]),
+  ).slice(0, 4);
   return {
     version: 1,
     savedAt: Date.now(),
@@ -611,20 +911,43 @@ export function buildSaveFromState(params: {
     armorLevel: itemUpgrades[equippedArmor] ?? inventory.armorLevel,
     ownedArmors: [...inventory.ownedArmors],
     equippedArmor,
+    ringSlotsUnlocked: Boolean(inventory.ringSlotsUnlocked),
+    ownedRings: [...(inventory.ownedRings ?? [])],
+    equippedRings: [
+      inventory.equippedRings?.[0] ?? null,
+      inventory.equippedRings?.[1] ?? null,
+    ],
     itemUpgrades,
-    hasSungHoaMai: inventory.hasSungHoaMai,
+    weaponInfusions: { ...(inventory.weaponInfusions ?? {}) },
+    ownedEmbers: [...(inventory.ownedEmbers ?? [])],
+    unlockedEmbers: [...(inventory.unlockedEmbers ?? [])],
+    hasSungHoaMai:
+      inventory.hasSungHoaMai ||
+      (inventory.ownedRangedWeapons ?? []).includes('sung_hoa_mai'),
+    ownedRangedWeapons: Array.from(
+      new Set([
+        ...(inventory.ownedRangedWeapons ?? []),
+        ...(inventory.hasSungHoaMai ? (['sung_hoa_mai'] as RangedWeaponId[]) : []),
+      ]),
+    ),
     equippedRanged: inventory.equippedRanged,
     hasBuaHoaNguc: inventory.hasBuaHoaNguc || ownedSpells.includes('bua_hoa_nguc'),
     ownedSpells,
+    equippedSpells,
     equippedSpell,
     bossAshes: {
       tan_tro_manh_ba: inventory.bossAshes?.tan_tro_manh_ba ?? 0,
       tan_tro_huyet_ma: inventory.bossAshes?.tan_tro_huyet_ma ?? 0,
       tan_tro_nguu_ma: inventory.bossAshes?.tan_tro_nguu_ma ?? 0,
+      tan_tro_thuy_tinh: inventory.bossAshes?.tan_tro_thuy_tinh ?? 0,
     },
     herbs: { ...inventory.herbs },
     steepedHerbs: [...inventory.steepedHerbs],
     consumables: { ...inventory.consumables },
+    manhBauRuou: sanitizeNumber(inventory.manhBauRuou, 0),
+    hatGiongCoThu: sanitizeNumber(inventory.hatGiongCoThu, 0),
+    gourdChargeUpgrades: sanitizeNumber(inventory.gourdChargeUpgrades, 0),
+    gourdPotencyUpgrades: sanitizeNumber(inventory.gourdPotencyUpgrades, 0),
     hasLenhBai: inventory.hasLenhBai,
     hasChiaKhoaCauNaiHa: inventory.hasChiaKhoaCauNaiHa,
     hasChiaKhoaNamThienMon: inventory.hasChiaKhoaNamThienMon,
@@ -650,8 +973,24 @@ export function buildSaveFromState(params: {
     oldManMet: params.oldManMet,
     firstQuySaiShardDropped: Boolean(params.firstQuySaiShardDropped),
     act2Unlocked: Boolean(params.act2Unlocked),
+    shrineSuoiReuLit: Boolean(params.shrineSuoiReuLit),
     shrineTanVienLit: Boolean(params.shrineTanVienLit),
+    shrineDauDeLit: Boolean(params.shrineDauDeLit),
+    shrineDinhNgapNuocLit: Boolean(params.shrineDinhNgapNuocLit),
+    tramThuyDrawbridgeDropped: Boolean(params.tramThuyDrawbridgeDropped),
+    tramThuySluiceOpen: Boolean(params.tramThuySluiceOpen),
+    ferrymanMet: Boolean(params.ferrymanMet),
+    hasThuyHanhPhu:
+      Boolean(inventory.hasThuyHanhPhu) || (inventory.ownedRings ?? []).includes('thuy_hanh_phu'),
     daoSiMet: Boolean(params.daoSiMet),
+    blacksmithTalked: Boolean(params.blacksmithTalked) || Boolean(inventory.ringSlotsUnlocked),
+    tranHacThuyDefeated: Boolean(params.tranHacThuyDefeated),
+    shrineBenCocLit: Boolean(params.shrineBenCocLit),
+    shrineRungDuocLit: Boolean(params.shrineRungDuocLit),
+    shrineThuyCungLit: Boolean(params.shrineThuyCungLit),
+    bachDangShortcutDropped: Boolean(params.bachDangShortcutDropped),
+    thuyTinhDefeated: Boolean(params.thuyTinhDefeated),
+    thuyTinhIntroSeen: Boolean(params.thuyTinhIntroSeen),
     visitedAreaBanners: [...(params.visitedAreaBanners ?? [])],
   };
 }

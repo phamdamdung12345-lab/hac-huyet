@@ -1,6 +1,7 @@
 import {
   ARMOR_DEFINITIONS,
   ARMOR_UPGRADE_TIERS,
+  BASE_GOURD_CHARGES,
   BASE_MAX_HP,
   BASE_MAX_MANA,
   BASE_MAX_STAMINA,
@@ -20,16 +21,21 @@ import {
   DEFLECT_WINDOW_SEC,
   DEX_LIGHT_SPEED_PCT,
   DEX_STAGGER_CRIT_PCT,
+  FERRYMAN_PRICES,
   GOURD_BUFF_DURATION_SEC,
   GOURD_HEAL_AMOUNT,
   GOURD_MANA_RESTORE_AMOUNT,
+  GOURD_POTENCY_BONUS_PER_LEVEL,
   GRAPPLE_RANGE_PX,
   GUN_BASE_DAMAGE,
   GUN_PARRY_WINDOW_SEC,
+  HAC_THUY_DAMAGE_PER_SEC,
+  HAC_THUY_SLOW_PENALTY,
   HEAVY_HP_MULTIPLIER,
   HEAVY_POSTURE_MULTIPLIER,
   HERB_DEFINITIONS,
   HP_PER_VIGOR,
+  INFUSION_EMBER_DEFINITIONS,
   INT_SPELL_POWER_PCT,
   LAVA_BURN_HP_RATIO,
   LAVA_RESPAWN_INVULN_SEC,
@@ -38,8 +44,11 @@ import {
   MAX_UPGRADE_LEVEL,
   PERFECT_DODGE_POSTURE_RELIEF_RATIO,
   PERFECT_DODGE_STAMINA_GAIN,
+  RANGED_WEAPON_DEFINITIONS,
   REGULAR_ENEMY_HERB_DROP_CHANCE,
+  RING_DEFINITIONS,
   SPELL_DEFINITIONS,
+  SPELL_ORDER,
   STAMINA_PER_ENDURANCE,
   STR_HEAVY_POSTURE_PCT,
   SUBSEQUENT_QUY_SAI_SHARD_DROP_CHANCE,
@@ -47,6 +56,7 @@ import {
   VIRTUAL_HEIGHT,
   WATCHTOWER_HEIGHT,
   WEAPON_DEFINITIONS,
+  WEAPON_INFUSION_DEFINITIONS,
   WEAPON_UPGRADE_TIERS,
 } from './constants';
 import {
@@ -59,15 +69,20 @@ import {
   EnemyState,
   EnemyType,
   HerbId,
+  InfusionEmberId,
   InventoryState,
   MapId,
   PlayerAttributes,
+  RangedWeaponId,
   RecipeId,
+  RingId,
+  ScalingGrade,
   SpellId,
   SpiritLantern,
   StatKey,
   UpgradeMaterialId,
   WeaponId,
+  WeaponInfusionId,
 } from './types';
 
 export function clampDt(rawDt: number): number {
@@ -77,6 +92,17 @@ export function clampDt(rawDt: number): number {
 
 export function hasActiveBuff(buffs: ActiveBuff[], herbId: HerbId): boolean {
   return buffs.some((b) => b.herbId === herbId && b.remaining > 0);
+}
+
+export function getConsumableHerbCosts(
+  def: Pick<import('./types').ConsumableDefinition, 'herbCost' | 'extraHerbCosts'>,
+): Array<{ herbId: HerbId; qty: number }> {
+  const combined = [def.herbCost, ...(def.extraHerbCosts ?? [])];
+  const merged = new Map<HerbId, number>();
+  for (const item of combined) {
+    merged.set(item.herbId, (merged.get(item.herbId) ?? 0) + item.qty);
+  }
+  return Array.from(merged.entries()).map(([herbId, qty]) => ({ herbId, qty }));
 }
 
 export const BASE_LIGHT_SLASH_DAMAGE = 18;
@@ -163,6 +189,145 @@ export function cycleSelectedConsumable(
   return owned[(idx + 1) % owned.length];
 }
 
+export function getSpellSlotLimit(intelligence: number): number {
+  const safeInt = Number.isFinite(intelligence) ? Math.floor(intelligence) : BASE_STAT_VALUE;
+  if (safeInt >= 22) return 4;
+  if (safeInt >= 18) return 3;
+  if (safeInt >= 14) return 2;
+  return 1;
+}
+
+export function sortSpellsByCanonicalOrder(spells: readonly SpellId[]): SpellId[] {
+  const unique = Array.from(new Set(spells));
+  return unique.sort((a, b) => SPELL_ORDER.indexOf(a) - SPELL_ORDER.indexOf(b));
+}
+
+export function syncEquippedSpells(input: {
+  ownedSpells: readonly SpellId[];
+  equippedSpells?: readonly SpellId[] | null;
+  equippedSpell?: SpellId | null;
+  intelligence: number;
+}): {
+  equippedSpells: SpellId[];
+  equippedSpell: SpellId | null;
+  maxSlots: number;
+} {
+  const maxSlots = getSpellSlotLimit(input.intelligence);
+  const owned = sortSpellsByCanonicalOrder(input.ownedSpells);
+  if (owned.length === 0) {
+    return { equippedSpells: [], equippedSpell: null, maxSlots };
+  }
+  const rawEquipped = Array.isArray(input.equippedSpells)
+    ? input.equippedSpells.filter((s): s is SpellId => owned.includes(s))
+    : [];
+  const merged = Array.from(new Set(rawEquipped));
+  if (input.equippedSpell && owned.includes(input.equippedSpell) && !merged.includes(input.equippedSpell)) {
+    merged.unshift(input.equippedSpell);
+  }
+  if (merged.length === 0) {
+    merged.push(owned[0]);
+  }
+  const clamped = sortSpellsByCanonicalOrder(merged.slice(0, maxSlots));
+  const active: SpellId | null =
+    input.equippedSpell && clamped.includes(input.equippedSpell)
+      ? input.equippedSpell
+      : (clamped[0] ?? null);
+  return {
+    equippedSpells: clamped,
+    equippedSpell: active,
+    maxSlots,
+  };
+}
+
+export function equipSpellInMemorySlots(input: {
+  ownedSpells: readonly SpellId[];
+  equippedSpells?: readonly SpellId[] | null;
+  equippedSpell?: SpellId | null;
+  spellId: SpellId;
+  intelligence: number;
+}): {
+  ok: boolean;
+  equippedSpells: SpellId[];
+  equippedSpell: SpellId | null;
+  maxSlots: number;
+  action: 'activated' | 'added' | 'replaced' | 'denied';
+} {
+  const synced = syncEquippedSpells(input);
+  if (!input.ownedSpells.includes(input.spellId)) {
+    return { ...synced, ok: false, action: 'denied' };
+  }
+  if (synced.equippedSpells.includes(input.spellId)) {
+    return {
+      ok: true,
+      equippedSpells: synced.equippedSpells,
+      equippedSpell: input.spellId,
+      maxSlots: synced.maxSlots,
+      action: 'activated',
+    };
+  }
+  if (synced.equippedSpells.length < synced.maxSlots) {
+    const next = sortSpellsByCanonicalOrder([...synced.equippedSpells, input.spellId]);
+    return {
+      ok: true,
+      equippedSpells: next,
+      equippedSpell: input.spellId,
+      maxSlots: synced.maxSlots,
+      action: 'added',
+    };
+  }
+  // All slots full: replace currently active spell slot (or last slot)
+  const nextList = [...synced.equippedSpells];
+  const replaceIdx =
+    synced.equippedSpell !== null ? nextList.indexOf(synced.equippedSpell) : nextList.length - 1;
+  nextList[replaceIdx >= 0 ? replaceIdx : nextList.length - 1] = input.spellId;
+  return {
+    ok: true,
+    equippedSpells: sortSpellsByCanonicalOrder(nextList),
+    equippedSpell: input.spellId,
+    maxSlots: synced.maxSlots,
+    action: 'replaced',
+  };
+}
+
+export function unequipSpellFromMemorySlots(input: {
+  ownedSpells: readonly SpellId[];
+  equippedSpells?: readonly SpellId[] | null;
+  equippedSpell?: SpellId | null;
+  spellId: SpellId;
+  intelligence: number;
+}): {
+  ok: boolean;
+  equippedSpells: SpellId[];
+  equippedSpell: SpellId | null;
+  maxSlots: number;
+} {
+  const synced = syncEquippedSpells(input);
+  if (!synced.equippedSpells.includes(input.spellId) || synced.equippedSpells.length <= 1) {
+    return { ...synced, ok: false };
+  }
+  const remaining = synced.equippedSpells.filter((s) => s !== input.spellId);
+  const nextActive =
+    synced.equippedSpell === input.spellId ? (remaining[0] ?? null) : synced.equippedSpell;
+  return {
+    ok: true,
+    equippedSpells: remaining,
+    equippedSpell: nextActive,
+    maxSlots: synced.maxSlots,
+  };
+}
+
+export function cycleEquippedSpell(
+  equippedSpells: readonly SpellId[],
+  currentSpell: SpellId | null,
+): SpellId | null {
+  const ordered = sortSpellsByCanonicalOrder(equippedSpells);
+  if (ordered.length === 0) return null;
+  if (!currentSpell) return ordered[0];
+  const idx = ordered.indexOf(currentSpell);
+  if (idx === -1) return ordered[0];
+  return ordered[(idx + 1) % ordered.length];
+}
+
 export function getDerivedPlayerStats(attributes?: PlayerAttributes) {
   const vigor = attributes?.vigor ?? BASE_STAT_VALUE;
   const endurance = attributes?.endurance ?? BASE_STAT_VALUE;
@@ -185,6 +350,7 @@ export function getDerivedPlayerStats(attributes?: PlayerAttributes) {
     lightSpeedMult: 1 + extraDex * DEX_LIGHT_SPEED_PCT,
     staggerCritMult: 1.4 + extraDex * DEX_STAGGER_CRIT_PCT,
     spellPowerPct: 100 + extraInt * INT_SPELL_POWER_PCT,
+    spellSlots: getSpellSlotLimit(intelligence),
   };
 }
 
@@ -200,6 +366,7 @@ export function getCharacterStatSheet(attributes: PlayerAttributes, weaponLevel 
     attackSpeedPct: Math.round(derived.lightSpeedMult * 100),
     spellPowerPct: derived.spellPowerPct,
     spellAttack: Math.round(BUA_HOA_NGUC_BASE_DAMAGE * (derived.spellPowerPct / 100)),
+    spellSlots: derived.spellSlots,
     heavyArmorProgress: attributes.endurance,
     heavyArmorThreshold: ARMOR_DEFINITIONS.giap_sat_tran_nam.enduranceRequired,
   };
@@ -217,13 +384,155 @@ export function resolveLavaFall(maxHp: number): {
   };
 }
 
+const SCALING_GRADE_LADDER: readonly ScalingGrade[] = ['E', 'D', 'C', 'B', 'A', 'S'];
+
+export function getScalingGradeFactor(grade?: ScalingGrade): number {
+  switch (grade) {
+    case 'S':
+      return 0.044;
+    case 'A':
+      return 0.034;
+    case 'B':
+      return 0.024;
+    case 'C':
+      return 0.015;
+    case 'D':
+      return 0.008;
+    case 'E':
+      return 0.003;
+    default:
+      return 0;
+  }
+}
+
+function advanceScalingGrade(
+  baseGrade: ScalingGrade | undefined,
+  maxGrade: ScalingGrade | undefined,
+  weaponLevel: number,
+  thresholdLevel: number,
+): ScalingGrade {
+  const base = baseGrade ?? 'C';
+  if (base === '-' || !maxGrade || maxGrade === '-') return base;
+  const baseIdx = SCALING_GRADE_LADDER.indexOf(base);
+  const maxIdx = SCALING_GRADE_LADDER.indexOf(maxGrade);
+  if (baseIdx < 0 || maxIdx <= baseIdx) return base;
+  const lv = Math.max(0, Math.floor(weaponLevel));
+  if (lv < thresholdLevel) return base;
+  const span = maxIdx - baseIdx;
+  if (span === 1) return maxGrade;
+  const progress = Math.min(1, (lv - thresholdLevel + 1) / Math.max(1, MAX_UPGRADE_LEVEL - thresholdLevel + 1));
+  const step = Math.max(1, Math.round(span * progress));
+  return SCALING_GRADE_LADDER[Math.min(maxIdx, baseIdx + step)];
+}
+
+export function getEffectiveWeaponScaling(
+  weaponId: WeaponId,
+  weaponLevel = 0,
+): { scaleStr: ScalingGrade; scaleDex: ScalingGrade } {
+  const def = WEAPON_DEFINITIONS[weaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
+  const baseStr = def.scaleStr ?? 'C';
+  const baseDex = def.scaleDex ?? 'C';
+  const strThreshold = baseStr === 'E' ? 6 : 4;
+  const dexThreshold = baseDex === 'E' ? 6 : 7;
+  return {
+    scaleStr: advanceScalingGrade(baseStr, def.maxScaleStr, weaponLevel, strThreshold),
+    scaleDex: advanceScalingGrade(baseDex, def.maxScaleDex, weaponLevel, dexThreshold),
+  };
+}
+
+export const BASE_WEAPON_DISPLAY_ATTACK = 26.25;
+
+export function getWeaponBaseAttack(weaponId: WeaponId, weaponLevel = 0): number {
+  const def = WEAPON_DEFINITIONS[weaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
+  const stats = getWeaponStats(weaponLevel);
+  return Math.max(1, Math.round(BASE_WEAPON_DISPLAY_ATTACK * stats.hpMult * def.damageMult));
+}
+
+export function meetsWeaponRequirements(
+  weaponId: WeaponId,
+  attributes?: PlayerAttributes,
+): { ok: boolean; reqStr: number; reqDex: number } {
+  const def = WEAPON_DEFINITIONS[weaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
+  const reqStr = def.reqStr ?? BASE_STAT_VALUE;
+  const reqDex = def.reqDex ?? BASE_STAT_VALUE;
+  const str = attributes?.strength ?? BASE_STAT_VALUE;
+  const dex = attributes?.dexterity ?? BASE_STAT_VALUE;
+  return {
+    ok: str >= reqStr && dex >= reqDex,
+    reqStr,
+    reqDex,
+  };
+}
+
+export function meetsRangedRequirements(
+  rangedId: RangedWeaponId,
+  attributes?: PlayerAttributes,
+): { ok: boolean; reqStr: number; reqDex: number } {
+  const def = RANGED_WEAPON_DEFINITIONS[rangedId] ?? RANGED_WEAPON_DEFINITIONS.sung_hoa_mai;
+  const str = attributes?.strength ?? BASE_STAT_VALUE;
+  const dex = attributes?.dexterity ?? BASE_STAT_VALUE;
+  return {
+    ok: str >= def.reqStr && dex >= def.reqDex,
+    reqStr: def.reqStr,
+    reqDex: def.reqDex,
+  };
+}
+
+export function getWeaponStatScalingMult(
+  weaponId: WeaponId,
+  attributes?: PlayerAttributes,
+  weaponLevel = 0,
+): number {
+  if (!attributes) return 1.0;
+  const eff = getEffectiveWeaponScaling(weaponId, weaponLevel);
+  const extraStr = Math.max(0, attributes.strength - BASE_STAT_VALUE);
+  const extraDex = Math.max(0, attributes.dexterity - BASE_STAT_VALUE);
+  const bonus =
+    extraStr * getScalingGradeFactor(eff.scaleStr) +
+    extraDex * getScalingGradeFactor(eff.scaleDex);
+  const req = meetsWeaponRequirements(weaponId, attributes);
+  const mult = (1 + bonus) * (req.ok ? 1.0 : 0.65);
+  return Number(mult.toFixed(3));
+}
+
+export function getRangedShotDamage(
+  rangedId: RangedWeaponId,
+  attributes?: PlayerAttributes,
+): { damage: number; postureDamage: number; meetsReq: boolean } {
+  const def = RANGED_WEAPON_DEFINITIONS[rangedId] ?? RANGED_WEAPON_DEFINITIONS.sung_hoa_mai;
+  if (!attributes) {
+    return {
+      damage: def.baseDamage,
+      postureDamage: def.postureDamage,
+      meetsReq: true,
+    };
+  }
+  const extraStr = Math.max(0, attributes.strength - BASE_STAT_VALUE);
+  const extraDex = Math.max(0, attributes.dexterity - BASE_STAT_VALUE);
+  const bonus =
+    extraStr * getScalingGradeFactor(def.scaleStr) +
+    extraDex * getScalingGradeFactor(def.scaleDex);
+  const req = meetsRangedRequirements(rangedId, attributes);
+  const mult = (1 + bonus) * (req.ok ? 1.0 : 0.65);
+  return {
+    damage: Math.max(1, Math.round(def.baseDamage * mult)),
+    postureDamage: Math.max(1, Math.round(def.postureDamage * (req.ok ? 1 + bonus * 0.5 : 0.7))),
+    meetsReq: req.ok,
+  };
+}
+
 export function getLightComboDuration(
   comboStep: 1 | 2 | 3,
   attributes?: PlayerAttributes,
+  equippedWeapon?: WeaponId,
 ): number {
   const { lightSpeedMult } = getDerivedPlayerStats(attributes);
+  const weaponSpeed = equippedWeapon
+    ? (WEAPON_DEFINITIONS[equippedWeapon]?.speedMult ?? 1.0)
+    : 1.0;
   const base = LIGHT_COMBO_DURATIONS[comboStep];
-  return Number((base / Math.min(1.45, lightSpeedMult)).toFixed(3));
+  const combinedSpeed = Math.max(0.65, Math.min(1.65, lightSpeedMult * weaponSpeed));
+  return Number((base / combinedSpeed).toFixed(3));
 }
 
 export function canEquipArmor(
@@ -279,6 +588,40 @@ export function levelUpPlayerStat(
   };
 }
 
+export function hasEquippedRing(
+  equippedRings: Array<RingId | null> | undefined,
+  ringId: RingId,
+): boolean {
+  return Boolean(equippedRings && equippedRings.includes(ringId));
+}
+
+export function getMaxHpWithRings(
+  baseMaxHp: number,
+  equippedRings?: Array<RingId | null>,
+): number {
+  return hasEquippedRing(equippedRings, 'nhan_ho_tam_dong_co')
+    ? Math.round(baseMaxHp * 1.1)
+    : baseMaxHp;
+}
+
+export function getSoulGainMultiplier(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'nhan_hut_hon_bach_ngoc') ? 1.15 : 1.0;
+}
+
+export function getDeflectWindowSec(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'bua_tam_nhan_phan_don')
+    ? DEFLECT_WINDOW_SEC + 0.035
+    : DEFLECT_WINDOW_SEC;
+}
+
+export function getDeflectStaminaRestore(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'bua_tam_nhan_phan_don') ? 12 : 0;
+}
+
+export function getManaRegenMultiplier(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'ngoc_boi_long_vuong') ? 1.25 : 1.0;
+}
+
 export function getArmorStats(
   armorLevel: number,
   equippedArmor: ArmorId = 'chien_bao_lam_son',
@@ -286,8 +629,9 @@ export function getArmorStats(
   const idx = Math.max(0, Math.min(MAX_UPGRADE_LEVEL, Math.floor(armorLevel)));
   const tier = ARMOR_UPGRADE_TIERS[idx];
   const def = ARMOR_DEFINITIONS[equippedArmor] ?? ARMOR_DEFINITIONS.chien_bao_lam_son;
-  const damageReduction = Math.min(0.55, Number((tier.damageReduction + def.baseDamageReduction).toFixed(2)));
+  const damageReduction = Math.min(0.6, Number((tier.damageReduction + def.baseDamageReduction).toFixed(2)));
   const mudResistance = Math.min(0.75, Number((tier.mudResistance + def.baseMudResistance).toFixed(2)));
+  const corrosionResistance = Math.min(0.85, Number((def.corrosionResistance ?? 0).toFixed(2)));
   return {
     level: idx,
     armorId: def.id,
@@ -296,10 +640,89 @@ export function getArmorStats(
     enduranceRequired: def.enduranceRequired,
     damageReduction,
     mudResistance,
+    corrosionResistance,
+    staminaRegenBonus: def.staminaRegenBonus ?? 0,
+    dodgeDurationMult: def.dodgeDurationMult ?? 1,
+    postureResistance: def.postureResistance ?? 0,
+    moveSpeedMult: def.moveSpeedMult ?? 1,
     armorNote:
-      def.id === 'giap_sat_tran_nam'
-        ? 'Trọng giáp thiết trụ phương Nam, trầm nặng và kiên cố trước tà khí Vong Xuyên'
-        : tier.armorNote,
+      def.id === 'giap_vai_day_hanh_gia'
+        ? 'Giáp vải đay nhẹ nhàng, khơi thông hơi thở hồi Thể Lực và nới rộng bước lướt né'
+        : def.id === 'giap_da_tho_san_nui_tan'
+          ? 'Giáp da thợ săn Ba Vì, bền chắc trước chướng khí cùng độc nước Hắc Thủy'
+          : def.id === 'giap_sat_tuan_dinh_hau_le'
+            ? 'Giáp lân phiến Hậu Lê, phòng thủ cân bằng và giữ vững Thế Đỡ trong cận chiến'
+            : def.id === 'trong_giap_ho_ve_den_tan'
+              ? 'Trọng giáp hộ vệ Đền Tản kiên cố như bàn thạch, chống choáng vượt trội song nặng nề bước chân'
+              : def.id === 'giap_sat_tran_nam'
+                ? 'Trọng giáp thiết trụ phương Nam, trầm nặng và kiên cố trước tà khí Vong Xuyên'
+                : def.id === 'giap_vay_giao_long'
+                  ? 'Khinh giáp vảy giao long, đẩy lùi mạnh mẽ độc tính ăn mòn Hắc Thủy và nhẹ bước trên đầm sâu'
+                  : tier.armorNote,
+  };
+}
+
+export function getMaxGourdCharges(inventory: Pick<InventoryState, 'gourdChargeUpgrades'>): number {
+  return BASE_GOURD_CHARGES + Math.max(0, Math.floor(inventory.gourdChargeUpgrades ?? 0));
+}
+
+export function getGourdHealAmount(inventory: Pick<InventoryState, 'gourdPotencyUpgrades'>): number {
+  return GOURD_HEAL_AMOUNT + Math.max(0, Math.floor(inventory.gourdPotencyUpgrades ?? 0)) * GOURD_POTENCY_BONUS_PER_LEVEL;
+}
+
+export function upgradeGourdChargesInInventory(inventory: InventoryState): {
+  ok: boolean;
+  reason?: string;
+  nextInventory: InventoryState;
+  nextMaxCharges: number;
+} {
+  const shards = inventory.manhBauRuou ?? 0;
+  if (shards < 1) {
+    return {
+      ok: false,
+      reason: 'Không có Mảnh Bầu Rượu để cường hóa dung lượng Bình Hồ Lô.',
+      nextInventory: inventory,
+      nextMaxCharges: getMaxGourdCharges(inventory),
+    };
+  }
+  const nextUpgrades = (inventory.gourdChargeUpgrades ?? 0) + 1;
+  const nextInventory: InventoryState = {
+    ...inventory,
+    manhBauRuou: shards - 1,
+    gourdChargeUpgrades: nextUpgrades,
+  };
+  return {
+    ok: true,
+    nextInventory,
+    nextMaxCharges: getMaxGourdCharges(nextInventory),
+  };
+}
+
+export function upgradeGourdPotencyInInventory(inventory: InventoryState): {
+  ok: boolean;
+  reason?: string;
+  nextInventory: InventoryState;
+  nextHealAmount: number;
+} {
+  const seeds = inventory.hatGiongCoThu ?? 0;
+  if (seeds < 1) {
+    return {
+      ok: false,
+      reason: 'Không có Hạt Giống Cổ Thụ để tăng dược tính Bình Hồ Lô.',
+      nextInventory: inventory,
+      nextHealAmount: getGourdHealAmount(inventory),
+    };
+  }
+  const nextUpgrades = (inventory.gourdPotencyUpgrades ?? 0) + 1;
+  const nextInventory: InventoryState = {
+    ...inventory,
+    hatGiongCoThu: seeds - 1,
+    gourdPotencyUpgrades: nextUpgrades,
+  };
+  return {
+    ok: true,
+    nextInventory,
+    nextHealAmount: getGourdHealAmount(nextInventory),
   };
 }
 
@@ -310,35 +733,83 @@ export function getPlayerAttackDamage(
   weaponLevel = 0,
   attributes?: PlayerAttributes,
   equippedWeapon: WeaponId = 'huyet_linh_dao',
+  equippedRings?: Array<RingId | null>,
 ): number {
   const stats = getWeaponStats(weaponLevel);
   const wDef = WEAPON_DEFINITIONS[equippedWeapon] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
   const derived = getDerivedPlayerStats(attributes);
+  const statScale = getWeaponStatScalingMult(equippedWeapon, attributes, weaponLevel);
   const baseByStep: Record<1 | 2 | 3, number> = {
     1: stats.combo1,
     2: stats.combo2,
     3: stats.combo3,
   };
-  const base = (isHeavy ? stats.heavyHp * derived.heavyDamageMult : baseByStep[comboStep]) * wDef.damageMult;
-  const multiplier = hasActiveBuff(activeBuffs, 'bi_ngan') ? 1.2 : 1.0;
-  return Math.round(base * multiplier);
+  const base =
+    (isHeavy ? stats.heavyHp * derived.heavyDamageMult : baseByStep[comboStep]) *
+    wDef.damageMult *
+    statScale;
+  const biNganMult = hasActiveBuff(activeBuffs, 'bi_ngan') ? 1.2 : 1.0;
+  const huyetKhiMult = activeBuffs.some(
+    (b) => b.remaining > 0 && (b.effectId === 'huyet_khi_tan' || (b.physicalAttackMult ?? 1) > 1),
+  )
+    ? Math.max(
+        1,
+        ...activeBuffs
+          .filter((b) => b.remaining > 0 && (b.effectId === 'huyet_khi_tan' || (b.physicalAttackMult ?? 1) > 1))
+          .map((b) => b.physicalAttackMult ?? 1.25),
+      )
+    : 1.0;
+  const ringPhysicalMult = hasEquippedRing(equippedRings, 'nhan_cuong_luc_son_than') ? 1.12 : 1.0;
+  const ringHeavyMult =
+    isHeavy && hasEquippedRing(equippedRings, 'an_do_doc_tram_thuy') ? 1.12 : 1.0;
+  return Math.max(1, Math.round(base * biNganMult * huyetKhiMult * ringPhysicalMult * ringHeavyMult));
 }
 
 export function getStaminaRegenMultiplier(
   activeBuffs: ActiveBuff[],
   blackFireBurnTimer = 0,
+  equippedArmor: ArmorId = 'chien_bao_lam_son',
 ): number {
-  const buffMult = hasActiveBuff(activeBuffs, 'tro_tan') ? 1.5 : 1.0;
+  const troTanMult = activeBuffs.some(
+    (b) => b.remaining > 0 && b.herbId === 'tro_tan',
+  )
+    ? 1.5
+    : 1.0;
+  const cuongCanMult = activeBuffs.some(
+    (b) => b.remaining > 0 && (b.effectId === 'linh_dan_cuong_can' || (b.staminaRegenMult ?? 1) > 1),
+  )
+    ? Math.max(
+        1,
+        ...activeBuffs
+          .filter((b) => b.remaining > 0 && (b.staminaRegenMult ?? 1) > 1)
+          .map((b) => b.staminaRegenMult ?? 1.35),
+      )
+    : 1.0;
+  const buffMult = Math.max(troTanMult, cuongCanMult);
+  const armorBonus = ARMOR_DEFINITIONS[equippedArmor]?.staminaRegenBonus ?? 0;
   const burnMult = blackFireBurnTimer > 0 ? BLACK_FIRE_STAMINA_MULT : 1.0;
-  return Number((buffMult * burnMult).toFixed(4));
+  return Number((buffMult * (1 + armorBonus) * burnMult).toFixed(4));
 }
 
 export function getPostureRecoveryMultiplier(activeBuffs: ActiveBuff[]): number {
-  return hasActiveBuff(activeBuffs, 'mat_dang') ? 1.25 : 1.0;
+  const matDangMult = hasActiveBuff(activeBuffs, 'mat_dang') ? 1.25 : 1.0;
+  const huyetKhiMult = activeBuffs.some(
+    (b) => b.remaining > 0 && (b.effectId === 'huyet_khi_tan' || (b.postureRecoveryMult ?? 1) > 1),
+  )
+    ? Math.max(
+        1,
+        ...activeBuffs
+          .filter((b) => b.remaining > 0 && (b.postureRecoveryMult ?? 1) > 1)
+          .map((b) => b.postureRecoveryMult ?? 1.35),
+      )
+    : 1.0;
+  return Number((matDangMult * huyetKhiMult).toFixed(4));
 }
 
 export function hasPoiseProtection(activeBuffs: ActiveBuff[]): boolean {
-  return hasActiveBuff(activeBuffs, 'tro_tan');
+  return activeBuffs.some(
+    (b) => b.remaining > 0 && b.herbId === 'tro_tan' && b.effectId !== 'dan_hoan_hoi_khi',
+  );
 }
 
 export function isActionLockedByQuenLang(
@@ -401,6 +872,8 @@ export interface IncomingHitInput {
   maxPosture: number;
   armorLevel?: number;
   equippedArmor?: ArmorId;
+  equippedRings?: Array<RingId | null>;
+  damageElement?: 'physical' | 'water' | 'lightning';
   unblockable?: boolean; // True for Red Kanji Perilous attacks (cannot be deflected or guarded!)
 }
 
@@ -445,12 +918,25 @@ export function resolveIncomingEnemyHit(input: IncomingHitInput): IncomingHitOut
 
   const mudReduction = hasActiveBuff(input.activeBuffs, 'bun_lanh') ? 0.65 : 1.0;
   const armor = getArmorStats(input.armorLevel ?? 0, input.equippedArmor ?? 'chien_bao_lam_son');
-  const reducedDamage = Math.max(1, Math.round(input.damage * (1 - armor.damageReduction)));
+  const postureMitigation = mudReduction * Math.max(0.5, 1 - armor.postureResistance);
+  const defenseDelta = input.activeBuffs.reduce(
+    (sum, b) => (b.remaining > 0 && b.physicalDefenseDelta ? sum + b.physicalDefenseDelta : sum),
+    0,
+  );
+  const elementalMult =
+    (input.damageElement === 'water' || input.damageElement === 'lightning') &&
+    hasEquippedRing(input.equippedRings, 'ngoc_boi_long_vuong')
+      ? 0.65
+      : 1.0;
+  const incomingScale = Math.max(0.05, (1 - armor.damageReduction - defenseDelta) * elementalMult);
+  const reducedDamage = Math.max(1, Math.round(input.damage * incomingScale));
+  const deflectWindow = getDeflectWindowSec(input.equippedRings);
+  const deflectStaminaGain = getDeflectStaminaRestore(input.equippedRings);
 
   // Perilous Red Kanji attacks bypass both Deflect and Guard completely!
-  if (!input.unblockable && input.isGuarding && input.deflectTimer <= DEFLECT_WINDOW_SEC) {
-    // Perfect deflect within 200ms: zero HP loss, massive posture damage to enemy, tiny self posture
-    const selfPosture = Math.round(input.postureDamage * 0.25 * mudReduction);
+  if (!input.unblockable && input.isGuarding && input.deflectTimer <= deflectWindow) {
+    // Perfect deflect within 200ms (+35ms with Bùa Tâm Nhãn Phản Đòn): zero HP loss, massive posture damage to enemy
+    const selfPosture = Math.round(input.postureDamage * 0.25 * postureMitigation);
     return {
       kind: 'perfect_deflect',
       hpLoss: 0,
@@ -458,14 +944,14 @@ export function resolveIncomingEnemyHit(input: IncomingHitInput): IncomingHitOut
       playerPostureRelief: 0,
       enemyPostureDamage: Math.round(input.postureDamage * 1.65),
       staminaLoss: 6,
-      staminaGain: 0,
+      staminaGain: deflectStaminaGain,
       interruptsPlayer: false,
     };
   }
 
   if (!input.unblockable && input.isGuarding) {
     // Normal block/mistimed guard: absorbs HP, costs stamina & substantial self posture
-    const selfPosture = Math.round(input.postureDamage * 0.9 * mudReduction);
+    const selfPosture = Math.round(input.postureDamage * 0.9 * postureMitigation);
     const guardBroken = input.currentPosture + selfPosture >= input.maxPosture;
     return {
       kind: guardBroken ? 'guard_break' : 'guard',
@@ -479,12 +965,13 @@ export function resolveIncomingEnemyHit(input: IncomingHitInput): IncomingHitOut
     };
   }
 
-  // Direct hit — triggers 0.35s Hit Stun unless Tro Tàn Nhân Gian / Bột Tro Hộ Thân poise buff is active
-  const poiseProtected = hasPoiseProtection(input.activeBuffs) && !input.unblockable;
+  // Direct hit — triggers 0.35s Hit Stun unless Tro Tàn / Bột Tro poise buff or Trọng Giáp Hộ Vệ Đền Tản super-poise is active
+  const heavyArmorPoise = armor.postureResistance >= 0.35 && input.postureDamage <= 22 && !input.unblockable;
+  const poiseProtected = (hasPoiseProtection(input.activeBuffs) || heavyArmorPoise) && !input.unblockable;
   return {
     kind: 'hit',
     hpLoss: reducedDamage,
-    playerPostureGain: Math.round(input.postureDamage * 0.6 * mudReduction),
+    playerPostureGain: Math.round(input.postureDamage * 0.6 * postureMitigation),
     playerPostureRelief: 0,
     enemyPostureDamage: 0,
     staminaLoss: 0,
@@ -501,6 +988,7 @@ export interface PlayerSlashOnEnemyInput {
   isHeavy?: boolean;
   weaponLevel?: number;
   equippedWeapon?: WeaponId;
+  equippedRings?: Array<RingId | null>;
   attributes?: PlayerAttributes;
 }
 
@@ -526,13 +1014,17 @@ export function resolvePlayerSlashOnEnemy(
     wLevel,
     input.attributes,
     equippedWeapon,
+    input.equippedRings,
   );
   const basePosture = isHeavy
     ? wStats.heavyPosture
     : input.comboStep === 3
       ? Math.round(22 * wStats.postureMult)
       : wStats.lightPosture;
-  const fullPosture = Math.round(basePosture * derived.postureDamageMult * wDef.postureMult);
+  const ringPostureMult = hasEquippedRing(input.equippedRings, 'nhan_cuong_luc_son_than') ? 1.15 : 1.0;
+  const fullPosture = Math.round(
+    basePosture * derived.postureDamageMult * wDef.postureMult * ringPostureMult,
+  );
 
   if (input.enemyStaggered) {
     // Golden 2.8s Stagger window: uncontested full combo & heavy attack punish (scales with DEX!)
@@ -553,7 +1045,12 @@ export function resolvePlayerSlashOnEnemy(
     }
     return {
       hpDamage: Math.max(3, Math.round(fullDamage * 0.2)),
-      postureDamage: Math.round((input.comboStep === 3 ? 11 : 6) * derived.postureDamageMult * wDef.postureMult),
+      postureDamage: Math.round(
+        (input.comboStep === 3 ? 11 : 6) *
+          derived.postureDamageMult *
+          wDef.postureMult *
+          ringPostureMult,
+      ),
       wasBlocked: true,
     };
   }
@@ -613,13 +1110,16 @@ export function applyGourdDrink(
   }
   const nextHp = Math.min(maxHp, hp + GOURD_HEAL_AMOUNT);
   const selected = steepedHerbs.slice(0, 2);
-  const hasManaFlower = selected.includes('hoa_u_lan');
+  const hasManaFlower = selected.includes('hoa_u_lan') || selected.includes('thuy_lien_den');
   const nextMana = hasManaFlower ? Math.min(maxMana, mana + GOURD_MANA_RESTORE_AMOUNT) : mana;
   const manaRestored = Math.max(0, nextMana - mana);
   const newBuffs: ActiveBuff[] = selected.map((herbId) => ({
     herbId,
     remaining: GOURD_BUFF_DURATION_SEC,
     duration: GOURD_BUFF_DURATION_SEC,
+    ...(herbId === 're_da_ngan_nam' ? { staminaRegenMult: 1.25 } : {}),
+    ...(herbId === 'suong_mu_thao' ? { spellDamageMult: 1.12 } : {}),
+    ...(herbId === 'huyet_duong_xi' ? { physicalAttackMult: 1.12 } : {}),
   }));
   return {
     consumed: true,
@@ -669,6 +1169,7 @@ function getNormalizedUpgradeMaterials(
     khoi_than_thiet_lon: mats?.khoi_than_thiet_lon ?? 0,
     manh_than_thiet_co: mats?.manh_than_thiet_co ?? 0,
     than_thiet_nguyen_khoi: mats?.than_thiet_nguyen_khoi ?? 0,
+    than_hong_ngan_nam: mats?.than_hong_ngan_nam ?? 0,
   };
 }
 
@@ -915,15 +1416,18 @@ export function craftConsumableItem(
       nextHonPhach: inventory.honPhach,
     };
   }
-  const ownedHerb = inventory.herbs[def.herbCost.herbId] ?? 0;
-  if (ownedHerb < def.herbCost.qty) {
-    return {
-      ok: false,
-      reason: 'Không đủ dược liệu để pha chế vật phẩm này.',
-      nextHerbs: { ...inventory.herbs },
-      nextConsumables: { ...inventory.consumables },
-      nextHonPhach: inventory.honPhach,
-    };
+  const costs = getConsumableHerbCosts(def);
+  for (const cost of costs) {
+    const ownedHerb = inventory.herbs[cost.herbId] ?? 0;
+    if (ownedHerb < cost.qty) {
+      return {
+        ok: false,
+        reason: 'Không đủ dược liệu để pha chế vật phẩm này.',
+        nextHerbs: { ...inventory.herbs },
+        nextConsumables: { ...inventory.consumables },
+        nextHonPhach: inventory.honPhach,
+      };
+    }
   }
   if (inventory.honPhach < def.soulCost) {
     return {
@@ -934,12 +1438,13 @@ export function craftConsumableItem(
       nextHonPhach: inventory.honPhach,
     };
   }
+  const nextHerbs: Record<HerbId, number> = { ...inventory.herbs };
+  for (const cost of costs) {
+    nextHerbs[cost.herbId] = Math.max(0, (nextHerbs[cost.herbId] ?? 0) - cost.qty);
+  }
   return {
     ok: true,
-    nextHerbs: {
-      ...inventory.herbs,
-      [def.herbCost.herbId]: ownedHerb - def.herbCost.qty,
-    },
+    nextHerbs,
     nextConsumables: {
       ...inventory.consumables,
       [consumableId]: (inventory.consumables[consumableId] ?? 0) + 1,
@@ -975,19 +1480,39 @@ export function resolveEnemyDrop(input: {
     if (input.rngShard < 0.14) {
       materialDrop = 'khoi_than_thiet_lon';
     }
+  } else if (input.enemyType === 'linh_thuy_binh' || input.enemyType === 'tuong_dam_tau') {
+    if (input.rngShard < 0.18) {
+      materialDrop = 'khoi_than_thiet_lon';
+    }
   }
 
   let herbDrop: HerbId | null = null;
-  const herbChance = input.isElite ? 0.25 : REGULAR_ENEMY_HERB_DROP_CHANCE;
+  const isZone3SwampEnemy =
+    input.enemyType === 'tuong_dam_tau' ||
+    input.enemyType === 'xa_thu_ngon_coc' ||
+    input.enemyType === 'giao_long_con';
+  const herbChance = isZone3SwampEnemy ? 0.2 : REGULAR_ENEMY_HERB_DROP_CHANCE;
   if (input.rngHerb < herbChance) {
-    if (input.enemyType === 'vong_hon' || input.enemyType === 'moc_tinh') {
-      herbDrop = input.rngHerb < herbChance * 0.3 ? 'hoa_u_lan' : 'bi_ngan';
-    } else if (input.enemyType === 'oan_hon') {
-      herbDrop = input.rngHerb < herbChance * 0.35 ? 'hoa_u_lan' : 'bun_lanh';
-    } else if (input.enemyType === 'quy_sai_hac_am' || input.enemyType === 'cung_thu_lua_den') {
+    if (input.enemyType === 'vong_hon' || input.enemyType === 'oan_hon' || input.enemyType === 'cung_thu' || input.enemyType === 'quy_sai' || input.enemyType === 'quy_sai_hac_am') {
+      // Act 1 biome drop: Hoa U Lan (weighted primary) + classic Act 1 herbs
       herbDrop = 'hoa_u_lan';
+    } else if (
+      input.enemyType === 'moc_tinh' ||
+      input.enemyType === 'tan_binh' ||
+      input.enemyType === 'cung_thu_lua_den'
+    ) {
+      // Act 2 Zone 1 (Rừng Tản Viên): Rễ Đa Ngàn Năm & Huyết Dương Xỉ
+      herbDrop = input.rngHerb < herbChance * 0.5 ? 're_da_ngan_nam' : 'huyet_duong_xi';
+    } else if (
+      input.enemyType === 'linh_thuy_binh' ||
+      input.enemyType === 'thuy_quy_phuc_kich' ||
+      input.enemyType === 'phu_thuy_suong_mu' ||
+      isZone3SwampEnemy
+    ) {
+      // Act 2 Zones 2–3 (Cánh Đồng Trầm Thủy / Đầm Lầy Bạch Đằng): Thủy Liên Đen & Sương Mù Thảo
+      herbDrop = input.rngHerb < herbChance * 0.5 ? 'thuy_lien_den' : 'suong_mu_thao';
     } else {
-      herbDrop = 'tro_tan';
+      herbDrop = 'hoa_u_lan';
     }
   }
 
@@ -1082,6 +1607,14 @@ export function computeVerticalCameraTarget(
     // Serene forest canopy & temple framing: allow vertical sky view during portal drop, grounded cleanly at y=0
     return Math.max(-240, Math.min(0, desired));
   }
+  if (mapId === 'act2_tram_thuy') {
+    // Sunken Floodplains & Bell Tower summit framing: smooth upward view on bell tower & temple roofs, grounded at y=0
+    return Math.max(-180, Math.min(0, desired));
+  }
+  if (mapId === 'act2_bach_dang') {
+    // 3-Tier Bạch Đằng Swamp & Thủy Cung Arena: smooth vertical framing from upper mangrove canopies down to deep root caverns
+    return Math.max(-185, Math.min(18, desired));
+  }
   if (mapId === 'watchtower') {
     // Spacious 1400x1100 Watchtower (Y: 0 ceiling down to Y: 1100 foundation)
     return Math.max(0, Math.min(WATCHTOWER_HEIGHT - VIRTUAL_HEIGHT, desired));
@@ -1097,6 +1630,7 @@ export interface FlintlockShotInput {
   enemyStateTimer: number; // remaining windup seconds before attack hits
   enemyMaxPosture: number;
   baseDamage?: number;
+  canGunParry?: boolean;
 }
 
 export interface FlintlockShotOutcome {
@@ -1108,8 +1642,10 @@ export interface FlintlockShotOutcome {
 
 export function resolveFlintlockShot(input: FlintlockShotInput): FlintlockShotOutcome {
   const baseDmg = input.baseDamage ?? GUN_BASE_DAMAGE;
-  // Exact 100ms (0.10s) window right before the enemy's strike lands!
+  const parryAllowed = input.canGunParry ?? true;
+  // Exact 100ms (0.10s) window right before the enemy's strike lands — ONLY allowed for starter Súng Hỏa Mai!
   const isGunParry =
+    parryAllowed &&
     input.enemyState === 'windup' &&
     input.enemyStateTimer > 0 &&
     input.enemyStateTimer <= GUN_PARRY_WINDOW_SEC;
@@ -1180,10 +1716,24 @@ export function isLethalLightningGrounding(
   return lightningChargeTimer > 0 && playerOnGround;
 }
 
-export function getSpellDamage(spellId: SpellId, attributes?: PlayerAttributes): number {
+export function getSpellDamage(
+  spellId: SpellId,
+  attributes?: PlayerAttributes,
+  activeBuffs: ActiveBuff[] = [],
+): number {
   const def = SPELL_DEFINITIONS[spellId] ?? SPELL_DEFINITIONS.bua_hoa_nguc;
   const derived = getDerivedPlayerStats(attributes);
-  return Math.round(def.baseDamage * (derived.spellPowerPct / 100));
+  const spellBuffMult = activeBuffs.some(
+    (b) => b.remaining > 0 && (b.effectId === 'tu_linh_dan' || (b.spellDamageMult ?? 1) > 1),
+  )
+    ? Math.max(
+        1,
+        ...activeBuffs
+          .filter((b) => b.remaining > 0 && (b.spellDamageMult ?? 1) > 1)
+          .map((b) => b.spellDamageMult ?? 1.2),
+      )
+    : 1.0;
+  return Math.round(def.baseDamage * (derived.spellPowerPct / 100) * spellBuffMult);
 }
 
 // --- BOSS SOUL ASH (TÀN TRO LINH HỒN TRÙM — DUAL USAGE) ---
@@ -1195,6 +1745,7 @@ export function getNormalizedBossAshes(
     tan_tro_manh_ba: inventory.bossAshes?.tan_tro_manh_ba ?? 0,
     tan_tro_huyet_ma: inventory.bossAshes?.tan_tro_huyet_ma ?? 0,
     tan_tro_nguu_ma: inventory.bossAshes?.tan_tro_nguu_ma ?? 0,
+    tan_tro_thuy_tinh: inventory.bossAshes?.tan_tro_thuy_tinh ?? 0,
   };
 }
 
@@ -1242,12 +1793,14 @@ export function transmuteBossSoulAsh(
   craftedName: string;
   nextHonPhach: number;
   nextBossAshes: Record<BossAshId, number>;
+  nextUpgradeMaterials: Record<UpgradeMaterialId, number>;
   nextOwnedWeapons: WeaponId[];
   nextOwnedSpells: SpellId[];
   nextItemUpgrades: Record<string, number>;
 } {
   const recipe = BOSS_ASH_TRANSMUTATIONS[ashId];
   const ashes = getNormalizedBossAshes(inventory);
+  const mats = getNormalizedUpgradeMaterials(inventory);
   const ownedWeapons: WeaponId[] = Array.from(
     new Set([...(inventory.ownedWeapons ?? ['huyet_linh_dao'])]),
   );
@@ -1271,6 +1824,7 @@ export function transmuteBossSoulAsh(
       craftedName,
       nextHonPhach: inventory.honPhach,
       nextBossAshes: ashes,
+      nextUpgradeMaterials: mats,
       nextOwnedWeapons: ownedWeapons,
       nextOwnedSpells: ownedSpells,
       nextItemUpgrades: upgrades,
@@ -1284,6 +1838,7 @@ export function transmuteBossSoulAsh(
       craftedName,
       nextHonPhach: inventory.honPhach,
       nextBossAshes: ashes,
+      nextUpgradeMaterials: mats,
       nextOwnedWeapons: ownedWeapons,
       nextOwnedSpells: ownedSpells,
       nextItemUpgrades: upgrades,
@@ -1297,6 +1852,22 @@ export function transmuteBossSoulAsh(
       craftedName,
       nextHonPhach: inventory.honPhach,
       nextBossAshes: ashes,
+      nextUpgradeMaterials: mats,
+      nextOwnedWeapons: ownedWeapons,
+      nextOwnedSpells: ownedSpells,
+      nextItemUpgrades: upgrades,
+    };
+  }
+  if ((mats.than_hong_ngan_nam ?? 0) < 1) {
+    return {
+      ok: false,
+      reason:
+        'Cần 1 Than Hồng Ngàn Năm (chỉ tìm thấy tại Hồi IV – Hồi V) để Lão Tượng Thần luyện hóa Tàn Tro Linh Hồn.',
+      craftedId,
+      craftedName,
+      nextHonPhach: inventory.honPhach,
+      nextBossAshes: ashes,
+      nextUpgradeMaterials: mats,
       nextOwnedWeapons: ownedWeapons,
       nextOwnedSpells: ownedSpells,
       nextItemUpgrades: upgrades,
@@ -1310,6 +1881,7 @@ export function transmuteBossSoulAsh(
       craftedName,
       nextHonPhach: inventory.honPhach,
       nextBossAshes: ashes,
+      nextUpgradeMaterials: mats,
       nextOwnedWeapons: ownedWeapons,
       nextOwnedSpells: ownedSpells,
       nextItemUpgrades: upgrades,
@@ -1334,9 +1906,115 @@ export function transmuteBossSoulAsh(
       ...ashes,
       [ashId]: Math.max(0, (ashes[ashId] ?? 0) - 1),
     },
+    nextUpgradeMaterials: {
+      ...mats,
+      than_hong_ngan_nam: Math.max(0, (mats.than_hong_ngan_nam ?? 0) - 1),
+    },
     nextOwnedWeapons,
     nextOwnedSpells,
     nextItemUpgrades,
+  };
+}
+
+// --- LÃO TƯỢNG THẦN WEAPON SHOP (MUA BINH KHÍ) ---
+
+export function buyShopWeapon(
+  inventory: InventoryState,
+  weaponId: WeaponId,
+): {
+  ok: boolean;
+  reason?: string;
+  nextHonPhach: number;
+  nextOwnedWeapons: WeaponId[];
+  nextItemUpgrades: Record<string, number>;
+} {
+  const def = WEAPON_DEFINITIONS[weaponId];
+  const owned: WeaponId[] = Array.from(
+    new Set([...(inventory.ownedWeapons ?? ['huyet_linh_dao'])]),
+  );
+  const upgrades = normalizeItemUpgrades(inventory);
+  if (!def || typeof def.price !== 'number') {
+    return {
+      ok: false,
+      reason: 'Binh khí này không được bày bán tại lò rèn.',
+      nextHonPhach: inventory.honPhach,
+      nextOwnedWeapons: owned,
+      nextItemUpgrades: upgrades,
+    };
+  }
+  if (owned.includes(weaponId)) {
+    return {
+      ok: false,
+      reason: `Ngươi đã sở hữu ${def.name} trong hành trang.`,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedWeapons: owned,
+      nextItemUpgrades: upgrades,
+    };
+  }
+  if (inventory.honPhach < def.price) {
+    return {
+      ok: false,
+      reason: `Cần ${def.price.toLocaleString('vi-VN')} Hồn Phách để mua ${def.name}.`,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedWeapons: owned,
+      nextItemUpgrades: upgrades,
+    };
+  }
+  return {
+    ok: true,
+    nextHonPhach: inventory.honPhach - def.price,
+    nextOwnedWeapons: [...owned, weaponId],
+    nextItemUpgrades: {
+      ...upgrades,
+      [weaponId]: upgrades[weaponId] ?? 0,
+    },
+  };
+}
+
+export function buyShopRangedWeapon(
+  inventory: InventoryState,
+  rangedId: RangedWeaponId,
+): {
+  ok: boolean;
+  reason?: string;
+  nextHonPhach: number;
+  nextOwnedRanged: RangedWeaponId[];
+} {
+  const def = RANGED_WEAPON_DEFINITIONS[rangedId];
+  const owned: RangedWeaponId[] = Array.from(
+    new Set([
+      ...(inventory.ownedRangedWeapons ?? []),
+      ...(inventory.hasSungHoaMai ? (['sung_hoa_mai'] as RangedWeaponId[]) : []),
+    ]),
+  );
+  if (!def || typeof def.price !== 'number') {
+    return {
+      ok: false,
+      reason: 'Binh khí viễn chiến này không được bày bán.',
+      nextHonPhach: inventory.honPhach,
+      nextOwnedRanged: owned,
+    };
+  }
+  if (owned.includes(rangedId)) {
+    return {
+      ok: false,
+      reason: `Ngươi đã sở hữu ${def.name} trong hành trang.`,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedRanged: owned,
+    };
+  }
+  if (inventory.honPhach < def.price) {
+    return {
+      ok: false,
+      reason: `Cần ${def.price.toLocaleString('vi-VN')} Hồn Phách để mua ${def.name}.`,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedRanged: owned,
+    };
+  }
+  return {
+    ok: true,
+    nextHonPhach: inventory.honPhach - def.price,
+    nextOwnedRanged: [...owned, rangedId],
   };
 }
 
@@ -1389,6 +2067,529 @@ export function stepEnemyDamageTrail(
     }
   }
 }
+
+// --- ACT 2 ZONE 2: HẮC THỦY CORROSION MITIGATION & LÃO LÁI ĐÒ MÙ MERCHANT ---
+
+export function computeHacThuyEffects(input: {
+  inHacThuy: boolean;
+  resistTimer: number;
+  equippedArmor: ArmorId;
+  hasThuyHanhPhu: boolean;
+  equippedRings?: Array<RingId | null>;
+}): { corroded: boolean; moveSpeedMult: number; damagePerSec: number } {
+  if (!input.inHacThuy) {
+    return { corroded: false, moveSpeedMult: 1, damagePerSec: 0 };
+  }
+  const hasThuyHanhActive =
+    input.equippedRings !== undefined
+      ? hasEquippedRing(input.equippedRings, 'thuy_hanh_phu')
+      : input.hasThuyHanhPhu;
+  const slowPenalty = hasThuyHanhActive
+    ? HAC_THUY_SLOW_PENALTY * 0.5
+    : HAC_THUY_SLOW_PENALTY;
+  const moveSpeedMult = Math.max(0.4, 1 - slowPenalty);
+  const armorDef = ARMOR_DEFINITIONS[input.equippedArmor] ?? ARMOR_DEFINITIONS.chien_bao_lam_son;
+  const armorResist = armorDef.corrosionResistance ?? 0;
+  const ringResist =
+    (hasEquippedRing(input.equippedRings, 'an_do_doc_tram_thuy') ? 0.25 : 0) +
+    (hasEquippedRing(input.equippedRings, 'ngoc_boi_long_vuong') ? 0.35 : 0);
+  const baseResist = Math.min(0.95, armorResist + ringResist);
+  if (input.resistTimer > 0) {
+    // +80% Hắc Thủy / Poison resistance for 45s (stacks cleanly with armor & rings; cures Ăn Mòn status!)
+    const totalResist = Math.min(1, 0.8 + baseResist);
+    const mitigatedDmg = Number((HAC_THUY_DAMAGE_PER_SEC * (1 - totalResist)).toFixed(2));
+    return { corroded: false, moveSpeedMult, damagePerSec: mitigatedDmg };
+  }
+  const damagePerSec = Number((HAC_THUY_DAMAGE_PER_SEC * (1 - baseResist)).toFixed(2));
+  return { corroded: true, moveSpeedMult, damagePerSec };
+}
+
+export function buyShopArmor(
+  inventory: InventoryState,
+  armorId: ArmorId,
+): {
+  ok: boolean;
+  reason?: string;
+  cost: number;
+  nextHonPhach: number;
+  nextOwnedArmors: ArmorId[];
+  nextItemUpgrades: Record<string, number>;
+} {
+  const def = ARMOR_DEFINITIONS[armorId];
+  const cost = def?.price ?? 0;
+  const owned = [...inventory.ownedArmors];
+  if (!def || cost <= 0) {
+    return {
+      ok: false,
+      reason: 'Giáp trụ này không bày bán tại Lò Rèn',
+      cost: 0,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedArmors: owned,
+      nextItemUpgrades: { ...inventory.itemUpgrades },
+    };
+  }
+  if (owned.includes(armorId)) {
+    return {
+      ok: false,
+      reason: 'Bạn đã sở hữu bộ giáp trụ này rồi',
+      cost,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedArmors: owned,
+      nextItemUpgrades: { ...inventory.itemUpgrades },
+    };
+  }
+  if (inventory.honPhach < cost) {
+    return {
+      ok: false,
+      reason: `Cần ${cost} Hồn Phách để mua ${def.name}`,
+      cost,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedArmors: owned,
+      nextItemUpgrades: { ...inventory.itemUpgrades },
+    };
+  }
+  return {
+    ok: true,
+    cost,
+    nextHonPhach: inventory.honPhach - cost,
+    nextOwnedArmors: [...owned, armorId],
+    nextItemUpgrades: {
+      ...inventory.itemUpgrades,
+      [armorId]: inventory.itemUpgrades?.[armorId] ?? 0,
+    },
+  };
+}
+
+export function buyShopRing(
+  inventory: InventoryState,
+  ringId: RingId,
+): {
+  ok: boolean;
+  reason?: string;
+  cost: number;
+  nextHonPhach: number;
+  nextOwnedRings: RingId[];
+} {
+  const def = RING_DEFINITIONS[ringId];
+  const cost = def?.price ?? 0;
+  const owned = [...(inventory.ownedRings ?? [])];
+  if (!def || cost <= 0) {
+    return {
+      ok: false,
+      reason: 'Vật phẩm hộ mệnh này không bày bán tại Lò Rèn',
+      cost: 0,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedRings: owned,
+    };
+  }
+  if (owned.includes(ringId)) {
+    return {
+      ok: false,
+      reason: 'Bạn đã sở hữu Nhẫn / Bùa hộ mệnh này rồi',
+      cost,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedRings: owned,
+    };
+  }
+  if (inventory.honPhach < cost) {
+    return {
+      ok: false,
+      reason: `Cần ${cost} Hồn Phách để mua ${def.name}`,
+      cost,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedRings: owned,
+    };
+  }
+  return {
+    ok: true,
+    cost,
+    nextHonPhach: inventory.honPhach - cost,
+    nextOwnedRings: [...owned, ringId],
+  };
+}
+
+export function equipRingInSlot(
+  inventory: InventoryState,
+  ringId: RingId,
+  slotIndex: 0 | 1,
+): {
+  ok: boolean;
+  reason?: string;
+  nextEquippedRings: Array<RingId | null>;
+} {
+  const current: Array<RingId | null> = [
+    inventory.equippedRings?.[0] ?? null,
+    inventory.equippedRings?.[1] ?? null,
+  ];
+  if (!inventory.ringSlotsUnlocked) {
+    return {
+      ok: false,
+      reason: 'Chưa Mở Khóa — Hãy Trò Chuyện với Lão Tượng Thần tại Đền Tản Viên',
+      nextEquippedRings: current,
+    };
+  }
+  if (!(inventory.ownedRings ?? []).includes(ringId)) {
+    return {
+      ok: false,
+      reason: 'Chưa sở hữu Nhẫn / Bùa hộ mệnh này',
+      nextEquippedRings: current,
+    };
+  }
+  const otherSlot: 0 | 1 = slotIndex === 0 ? 1 : 0;
+  if (current[otherSlot] === ringId) {
+    return {
+      ok: false,
+      reason: 'Không thể đeo trùng cùng một món Nhẫn / Bùa ở cả hai ô!',
+      nextEquippedRings: current,
+    };
+  }
+  const next: Array<RingId | null> = [...current];
+  next[slotIndex] = ringId;
+  return {
+    ok: true,
+    nextEquippedRings: next,
+  };
+}
+
+export function unequipRingSlot(
+  inventory: InventoryState,
+  slotIndex: 0 | 1,
+): Array<RingId | null> {
+  const next: Array<RingId | null> = [
+    inventory.equippedRings?.[0] ?? null,
+    inventory.equippedRings?.[1] ?? null,
+  ];
+  next[slotIndex] = null;
+  return next;
+}
+
+export type FerrymanGoodId = 'dan_giai_doc_hac_thuy' | 'hoa_u_lan' | 'giap_vay_giao_long';
+
+export function buyFerrymanItem(
+  inventory: InventoryState,
+  goodId: FerrymanGoodId,
+): { ok: boolean; nextInventory: InventoryState; cost: number; message: string } {
+  const cost = FERRYMAN_PRICES[goodId];
+  if (goodId === 'giap_vay_giao_long' && inventory.ownedArmors.includes('giap_vay_giao_long')) {
+    return {
+      ok: false,
+      nextInventory: inventory,
+      cost,
+      message: 'Ngươi đã sở hữu Giáp Vảy Giao Long rồi.',
+    };
+  }
+  if (inventory.honPhach < cost) {
+    return {
+      ok: false,
+      nextInventory: inventory,
+      cost,
+      message: `Không đủ Hồn Phách (cần ${cost} Hồn Phách).`,
+    };
+  }
+
+  const nextInventory: InventoryState = {
+    ...inventory,
+    honPhach: inventory.honPhach - cost,
+    herbs: { ...inventory.herbs },
+    consumables: { ...inventory.consumables },
+    ownedArmors: [...inventory.ownedArmors],
+  };
+
+  if (goodId === 'dan_giai_doc_hac_thuy') {
+    nextInventory.consumables.dan_giai_doc_hac_thuy =
+      (nextInventory.consumables.dan_giai_doc_hac_thuy ?? 0) + 1;
+    return {
+      ok: true,
+      nextInventory,
+      cost,
+      message: 'Đã mua 1x Đan Giải Độc Hắc Thủy.',
+    };
+  }
+  if (goodId === 'hoa_u_lan') {
+    nextInventory.herbs.hoa_u_lan = (nextInventory.herbs.hoa_u_lan ?? 0) + 1;
+    return {
+      ok: true,
+      nextInventory,
+      cost,
+      message: 'Đã mua 1x Hoa U Lan.',
+    };
+  }
+  nextInventory.ownedArmors.push('giap_vay_giao_long');
+  return {
+    ok: true,
+    nextInventory,
+    cost,
+    message: 'Đã mua Giáp Vảy Giao Long — đẩy lùi độc tính ăn mòn của dòng Hắc Thủy!',
+  };
+}
+
+// --- ELEMENTAL INFUSION & WEAKNESS MATRIX (HỎA / LÔI / HÀN / XUẤT HUYẾT / TRẤN MA) ---
+
+export function getWeaponInfusion(
+  inventory: Pick<InventoryState, 'weaponInfusions'>,
+  weaponId: WeaponId,
+): WeaponInfusionId {
+  return inventory.weaponInfusions?.[weaponId] ?? 'none';
+}
+
+export interface ElementalMatchupResult {
+  damageMult: number;
+  postureMult: number;
+  relation: 'weak' | 'neutral' | 'resist';
+  procLabel: string | null;
+  burnSec?: number;
+  slowSec?: number;
+  bleedBuild?: number;
+  accentColor: string;
+}
+
+export function isFireVulnerableEnemy(enemyType: EnemyType): boolean {
+  // Thảo Mộc & Huyết Nhục enemies take heightened burn & stagger from Bùa Hỏa Ngục
+  return (
+    enemyType === 'moc_tinh' ||
+    enemyType === 'xa_thu_ngon_coc' ||
+    enemyType === 'tan_binh' ||
+    enemyType === 'cung_thu' ||
+    enemyType === 'tran_hac_thuy' ||
+    enemyType === 'giao_long_con' ||
+    enemyType === 'tuong_dam_tau' ||
+    enemyType === 'nguu_dau'
+  );
+}
+
+export function isFleshLivingEnemy(enemyType: EnemyType): boolean {
+  // Living flesh targets vulnerable to rapid Xuất Huyết (Bạo Huyết) buildup
+  return (
+    enemyType !== 'oan_hon' &&
+    enemyType !== 'vong_hon' &&
+    enemyType !== 'phu_thuy_suong_mu' &&
+    enemyType !== 'moc_tinh'
+  );
+}
+
+export function resolveElementalMatchup(
+  infusion: WeaponInfusionId,
+  enemyType: EnemyType,
+  isHeavy: boolean,
+  enemyInWater = false,
+): ElementalMatchupResult {
+  if (infusion === 'none') {
+    return {
+      damageMult: 1,
+      postureMult: 1,
+      relation: 'neutral',
+      procLabel: null,
+      accentColor: '#f8fafc',
+    };
+  }
+
+  switch (infusion) {
+    case 'hoa': {
+      const weak =
+        enemyType === 'moc_tinh' ||
+        enemyType === 'xa_thu_ngon_coc' ||
+        enemyType === 'tan_binh' ||
+        enemyType === 'cung_thu';
+      const resist =
+        enemyType === 'thuy_tinh' ||
+        enemyType === 'giao_long_con' ||
+        enemyType === 'huyet_ma';
+      return {
+        damageMult: weak ? 1.35 : resist ? 0.8 : 1.12,
+        postureMult: weak ? 1.2 : 1.05,
+        relation: weak ? 'weak' : resist ? 'resist' : 'neutral',
+        procLabel: weak ? 'KHẮC CHẾ HỎA!' : 'THIÊU ĐỐT',
+        burnSec: isHeavy ? 4.5 : 3.0,
+        accentColor: '#fb923c',
+      };
+    }
+    case 'loi': {
+      const weak =
+        enemyType === 'thuy_tinh' ||
+        enemyType === 'giao_long_con' ||
+        enemyType === 'tuong_dam_tau' ||
+        enemyType === 'linh_thuy_binh' ||
+        enemyType === 'thuy_quy_phuc_kich' ||
+        enemyType === 'tran_hac_thuy';
+      const resist = enemyType === 'nguu_dau' || enemyType === 'moc_tinh';
+      const waterAmp = enemyInWater ? 0.14 : 0;
+      return {
+        damageMult: (weak ? 1.38 : resist ? 0.8 : 1.12) + waterAmp,
+        postureMult: weak ? 1.35 : 1.15,
+        relation: weak || enemyInWater ? 'weak' : resist ? 'resist' : 'neutral',
+        procLabel: weak || enemyInWater ? 'KHẮC CHẾ LÔI!' : 'LÔI ĐIỆN',
+        accentColor: '#fde047',
+      };
+    }
+    case 'han': {
+      const weak =
+        enemyType === 'huyet_ma' ||
+        enemyType === 'cung_thu_lua_den' ||
+        enemyType === 'phu_thuy_suong_mu' ||
+        enemyType === 'ma_dien';
+      const resist = enemyType === 'thuy_tinh';
+      return {
+        damageMult: weak ? 1.34 : resist ? 0.85 : 1.1,
+        postureMult: weak ? 1.22 : 1.08,
+        relation: weak ? 'weak' : resist ? 'resist' : 'neutral',
+        procLabel: weak ? 'KHẮC CHẾ HÀN!' : 'HÀN BĂNG',
+        slowSec: isHeavy ? 3.8 : 2.4,
+        accentColor: '#7dd3fc',
+      };
+    }
+    case 'xuat_huyet': {
+      const spectralImmune =
+        enemyType === 'oan_hon' ||
+        enemyType === 'vong_hon' ||
+        enemyType === 'phu_thuy_suong_mu';
+      const fleshWeak =
+        enemyType === 'tran_hac_thuy' ||
+        enemyType === 'giao_long_con' ||
+        enemyType === 'tuong_dam_tau' ||
+        enemyType === 'thuy_tinh' ||
+        enemyType === 'tan_binh' ||
+        enemyType === 'nguu_dau';
+      return {
+        damageMult: fleshWeak ? 1.2 : spectralImmune ? 0.85 : 1.08,
+        postureMult: 1.05,
+        relation: fleshWeak ? 'weak' : spectralImmune ? 'resist' : 'neutral',
+        procLabel: null,
+        bleedBuild: spectralImmune ? 0 : isHeavy ? (fleshWeak ? 48 : 36) : fleshWeak ? 30 : 22,
+        accentColor: '#f87171',
+      };
+    }
+    case 'tran_ma': {
+      const weak =
+        enemyType === 'vong_hon' ||
+        enemyType === 'oan_hon' ||
+        enemyType === 'quy_sai' ||
+        enemyType === 'quy_sai_hac_am' ||
+        enemyType === 'manh_ba' ||
+        enemyType === 'huyet_ma' ||
+        enemyType === 'nguu_dau' ||
+        enemyType === 'ma_dien' ||
+        enemyType === 'phu_thuy_suong_mu' ||
+        enemyType === 'thuy_quy_phuc_kich';
+      return {
+        damageMult: weak ? 1.4 : 1.1,
+        postureMult: weak ? 1.38 : 1.1,
+        relation: weak ? 'weak' : 'neutral',
+        procLabel: weak ? 'TRẤN MA!' : 'KIM QUANG',
+        accentColor: '#fde047',
+      };
+    }
+  }
+}
+
+export function handInEmberToBlacksmith(
+  inventory: InventoryState,
+  emberId: InfusionEmberId,
+): {
+  ok: boolean;
+  reason?: string;
+  nextOwnedEmbers: InfusionEmberId[];
+  nextUnlockedEmbers: InfusionEmberId[];
+} {
+  const owned = Array.from(new Set(inventory.ownedEmbers ?? []));
+  const unlocked = Array.from(new Set(inventory.unlockedEmbers ?? []));
+  if (unlocked.includes(emberId)) {
+    return {
+      ok: false,
+      reason: 'Lò rèn Lão Tượng Thần đã dung nạp ngọn than này rồi.',
+      nextOwnedEmbers: owned.filter((id) => id !== emberId),
+      nextUnlockedEmbers: unlocked,
+    };
+  }
+  if (!owned.includes(emberId)) {
+    return {
+      ok: false,
+      reason: `Ngươi chưa sở hữu ${INFUSION_EMBER_DEFINITIONS[emberId].name}.`,
+      nextOwnedEmbers: owned,
+      nextUnlockedEmbers: unlocked,
+    };
+  }
+  return {
+    ok: true,
+    nextOwnedEmbers: owned.filter((id) => id !== emberId),
+    nextUnlockedEmbers: [...unlocked, emberId],
+  };
+}
+
+export function infuseWeaponInInventory(
+  inventory: InventoryState,
+  weaponId: WeaponId,
+  infusionId: WeaponInfusionId,
+): {
+  ok: boolean;
+  reason?: string;
+  cost: number;
+  nextHonPhach: number;
+  nextWeaponInfusions: Record<string, WeaponInfusionId>;
+} {
+  const ownedWeapons = inventory.ownedWeapons ?? ['huyet_linh_dao'];
+  const currentMap: Record<string, WeaponInfusionId> = {
+    ...(inventory.weaponInfusions ?? {}),
+  };
+  if (!ownedWeapons.includes(weaponId)) {
+    return {
+      ok: false,
+      reason: 'Ngươi chưa sở hữu binh khí này.',
+      cost: 0,
+      nextHonPhach: inventory.honPhach,
+      nextWeaponInfusions: currentMap,
+    };
+  }
+  const existing = currentMap[weaponId] ?? 'none';
+  if (existing === infusionId) {
+    return {
+      ok: false,
+      reason: 'Binh khí này đang mang nguyên tố đó rồi.',
+      cost: 0,
+      nextHonPhach: inventory.honPhach,
+      nextWeaponInfusions: currentMap,
+    };
+  }
+  if (infusionId === 'none') {
+    const nextMap = { ...currentMap };
+    delete nextMap[weaponId];
+    return {
+      ok: true,
+      cost: 0,
+      nextHonPhach: inventory.honPhach,
+      nextWeaponInfusions: nextMap,
+    };
+  }
+  const def = WEAPON_INFUSION_DEFINITIONS[infusionId];
+  const unlocked = inventory.unlockedEmbers ?? [];
+  if (!unlocked.includes(def.requiredEmber)) {
+    return {
+      ok: false,
+      reason: `Cần trao ${INFUSION_EMBER_DEFINITIONS[def.requiredEmber].name} cho Lão Tượng Thần trước.`,
+      cost: def.soulCost,
+      nextHonPhach: inventory.honPhach,
+      nextWeaponInfusions: currentMap,
+    };
+  }
+  if (inventory.honPhach < def.soulCost) {
+    return {
+      ok: false,
+      reason: `Cần ${def.soulCost} Hồn Phách để khảm ${def.titleLabel}.`,
+      cost: def.soulCost,
+      nextHonPhach: inventory.honPhach,
+      nextWeaponInfusions: currentMap,
+    };
+  }
+  return {
+    ok: true,
+    cost: def.soulCost,
+    nextHonPhach: inventory.honPhach - def.soulCost,
+    nextWeaponInfusions: {
+      ...currentMap,
+      [weaponId]: infusionId,
+    },
+  };
+}
+
 
 
 

@@ -1,26 +1,45 @@
+import { RANGED_WEAPON_DEFINITIONS, WEAPON_DEFINITIONS } from './constants';
 import {
   ArmorVisualSpec,
+  compileOffHandWeaponRigPixels,
+  compileRangedRigPixels,
   compileWeaponRigPixels,
   getArmorVisualSpec,
 } from './equipmentVisuals';
 import {
+  CungThuLuaDenRigPose,
   CungThuRigPose,
+  ElderNpcRigPose,
   HuyetMaRigPose,
   LegJoints,
+  LinhThuyBinhRigPose,
   ManhBaRigPose,
+  MocTinhRigPose,
+  PhuThuySuongMuRigPose,
   PlayerRigPose,
   QuySaiRigPose,
+  solveCungThuLuaDenPose,
   solveCungThuPose,
+  solveElderNpcPose,
   solveHuyetMaPose,
+  solveLinhThuyBinhPose,
   solveManhBaPose,
+  solveMocTinhPose,
+  solvePhuThuySuongMuPose,
   solvePlayerPose,
   solveQuySaiPose,
+  solveTanBinhPose,
+  solveThuyQuyPose,
+  solveTranHacThuyPose,
   solveVongHonPose,
+  TanBinhRigPose,
+  ThuyQuyRigPose,
+  TranHacThuyRigPose,
   Vec2,
   VongHonRigPose,
   WeaponSocket,
 } from './skeletalRig';
-import { ArmorId, EnemyEntity, PlayerState, WeaponId } from './types';
+import { ArmorId, EnemyEntity, PlayerState, RangedWeaponId, WeaponId } from './types';
 
 // Little-endian ABGR 32-bit color packing for ultra-fast Uint32Array pixel rasterization
 function hexToAbgr(hex: string, alpha = 255): number {
@@ -99,6 +118,53 @@ function getBladeGrid(weaponId: WeaponId, level: number): WeaponSpriteGrid {
     })),
   };
   weaponRigGridCache.set(cacheKey, grid);
+  return grid;
+}
+
+const offHandRigGridCache = new Map<string, WeaponSpriteGrid | null>();
+
+function getOffHandBladeGrid(weaponId: WeaponId, level: number): WeaponSpriteGrid | null {
+  const tierKey = level >= 2 ? 2 : level >= 1 ? 1 : 0;
+  const cacheKey = `${weaponId}:${tierKey}`;
+  if (offHandRigGridCache.has(cacheKey)) return offHandRigGridCache.get(cacheKey) ?? null;
+  const compiled = compileOffHandWeaponRigPixels(weaponId, tierKey);
+  if (!compiled) {
+    offHandRigGridCache.set(cacheKey, null);
+    return null;
+  }
+  const grid: WeaponSpriteGrid = {
+    width: compiled.width,
+    height: compiled.height,
+    pivotX: compiled.pivotX,
+    pivotY: compiled.pivotY,
+    pixels: compiled.pixels.map((pt) => ({
+      x: pt.x,
+      y: pt.y,
+      color: hexToAbgr(pt.hex),
+    })),
+  };
+  offHandRigGridCache.set(cacheKey, grid);
+  return grid;
+}
+
+const rangedRigGridCache = new Map<RangedWeaponId, WeaponSpriteGrid>();
+
+function getRangedGrid(rangedId: RangedWeaponId): WeaponSpriteGrid {
+  const cached = rangedRigGridCache.get(rangedId);
+  if (cached) return cached;
+  const compiled = compileRangedRigPixels(rangedId);
+  const grid: WeaponSpriteGrid = {
+    width: compiled.width,
+    height: compiled.height,
+    pivotX: compiled.pivotX,
+    pivotY: compiled.pivotY,
+    pixels: compiled.pixels.map((pt) => ({
+      x: pt.x,
+      y: pt.y,
+      color: hexToAbgr(pt.hex),
+    })),
+  };
+  rangedRigGridCache.set(rangedId, grid);
   return grid;
 }
 
@@ -233,6 +299,16 @@ class PixelRigCanvas {
     if (py > this.maxY) this.maxY = py;
   }
 
+  public drawLine(x0: number, y0: number, x1: number, y1: number, abgr: number) {
+    const dx = x1 - x0;
+    const dy = y1 - y0;
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy) * 1.4));
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      this.setLocalPx(x0 + dx * t, y0 + dy * t, abgr);
+    }
+  }
+
   public fillCircle(cx: number, cy: number, r: number, abgr: number, hiAbgr?: number) {
     const ir = Math.ceil(r);
     const r2 = r * r;
@@ -281,7 +357,38 @@ class PixelRigCanvas {
     }
   }
 
+  public fillQuad(
+    a: Vec2,
+    b: Vec2,
+    c: Vec2,
+    d: Vec2,
+    baseAbgr: number,
+    shadeAbgr?: number,
+  ) {
+    const minX = Math.floor(Math.min(a.x, b.x, c.x, d.x));
+    const maxX = Math.ceil(Math.max(a.x, b.x, c.x, d.x));
+    const minY = Math.floor(Math.min(a.y, b.y, c.y, d.y));
+    const maxY = Math.ceil(Math.max(a.y, b.y, c.y, d.y));
+    const inTri = (px: number, py: number, p0: Vec2, p1: Vec2, p2: Vec2) => {
+      const d1 = (px - p1.x) * (p0.y - p1.y) - (p0.x - p1.x) * (py - p1.y);
+      const d2 = (px - p2.x) * (p1.y - p2.y) - (p1.x - p2.x) * (py - p2.y);
+      const d3 = (px - p0.x) * (p2.y - p0.y) - (p2.x - p0.x) * (py - p0.y);
+      const hasNeg = d1 < 0 || d2 < 0 || d3 < 0;
+      const hasPos = d1 > 0 || d2 > 0 || d3 > 0;
+      return !(hasNeg && hasPos);
+    };
+    for (let y = minY; y <= maxY; y++) {
+      for (let x = minX; x <= maxX; x++) {
+        if (inTri(x, y, a, b, c) || inTri(x, y, a, c, d)) {
+          const isEdgeShade = shadeAbgr !== undefined && (x === minX || y === maxY);
+          this.setLocalPx(x, y, isEdgeShade ? shadeAbgr : baseAbgr);
+        }
+      }
+    }
+  }
+
   // Nearest-neighbor rotated pixel-art weapon sprite blitter attached to a hand socket!
+  // Supports dynamic horizontal perspective foreshortening (socket.scaleX = cos(sweepTheta))!
   public blitRotatedWeapon(
     socket: WeaponSocket,
     grid: WeaponSpriteGrid,
@@ -290,15 +397,16 @@ class PixelRigCanvas {
     if (!socket.visible) return;
     const cos = Math.cos(socket.angle);
     const sin = Math.sin(socket.angle);
-    // Supersample slightly (0.5 step) so rotated 1px blades never develop gaps!
+    const projX = socket.scaleX ?? 1;
+    const stretchFill = scale > 1.05 || Math.abs(projX) > 1.05;
     for (let i = 0; i < grid.pixels.length; i++) {
       const p = grid.pixels[i];
-      const relX = (p.x - grid.pivotX) * scale;
+      const relX = (p.x - grid.pivotX) * scale * projX;
       const relY = (p.y - grid.pivotY) * scale;
       const rx = socket.x + relX * cos - relY * sin;
       const ry = socket.y + relX * sin + relY * cos;
       this.setLocalPx(rx, ry, p.color);
-      if (scale > 1.05) {
+      if (stretchFill) {
         this.setLocalPx(rx + 0.5, ry, p.color);
         this.setLocalPx(rx, ry + 0.5, p.color);
       }
@@ -391,7 +499,7 @@ let enemyRigCanvas: PixelRigCanvas | null = null;
 let bossRigCanvas: PixelRigCanvas | null = null;
 
 function getPlayerRigCanvas(): PixelRigCanvas {
-  if (!playerRigCanvas) playerRigCanvas = new PixelRigCanvas(96, 16);
+  if (!playerRigCanvas) playerRigCanvas = new PixelRigCanvas(128, 22);
   return playerRigCanvas;
 }
 function getEnemyRigCanvas(): PixelRigCanvas {
@@ -736,36 +844,106 @@ function drawPlayerHeadAndHelm(
   plot(2, 0, pal.eyeGlint);
   plot(1, 0, pal.helmDark);
 
-  // Helm / Torn Khăn Đóng
-  for (let y = -6; y <= -2; y++) {
-    const wLeft = y === -6 ? -2 : y === -5 ? -3 : -4;
-    const wRight = y === -6 ? 2 : y === -5 ? 3 : 4;
-    for (let x = wLeft; x <= wRight; x++) {
-      const col =
-        y === -6 || (y === -5 && x > 0)
-          ? pal.helmSpec
-          : x > 0
-            ? pal.helmHi
-            : x < -2
-              ? pal.helmDark
-              : pal.helmBase;
-      plot(x, y, col);
+  const style = pal.spec.headgearStyle;
+  if (style === 'hood') {
+    // Giáp Vải Đay Hành Giả: Draped earthy-hemp traveler hood shadowing upper face
+    for (let y = -6; y <= 2; y++) {
+      const wLeft = y === -6 ? -3 : y === -5 ? -4 : -5;
+      const wRight = y <= -2 ? (y === -6 ? 2 : 4) : y === -1 ? 4 : -1;
+      for (let x = wLeft; x <= wRight; x++) {
+        const col = y <= -4 && x > 0 ? pal.helmSpec : x > 0 ? pal.helmHi : x < -3 ? pal.helmDark : pal.helmBase;
+        plot(x, y, col);
+      }
     }
-  }
-  // Sloped brim + gold brow trim on heavy Trấn Nam plate helm
-  for (let x = -5; x <= 5; x++) {
-    plot(x, -1, heavyPlate && x >= 1 && x <= 3 ? pal.trimHi : x > 2 ? pal.helmHi : pal.helmDark);
-  }
-  if (heavyPlate) {
-    // High iron cheek-guard & crest spike
-    plot(0, -7, pal.trimHi);
-    plot(-1, 1, pal.helmBase);
+    plot(-5, 3, pal.helmDark);
+    plot(-4, 3, pal.helmBase);
+  } else if (style === 'ranger_hat') {
+    // Giáp Da Thợ Săn Núi Tản: Broad mountain ranger hat with brass band
+    for (let y = -6; y <= -3; y++) {
+      const wLeft = y === -6 ? -2 : -3;
+      const wRight = y === -6 ? 2 : 3;
+      for (let x = wLeft; x <= wRight; x++) {
+        plot(x, y, y === -3 ? pal.trimBase : y === -6 ? pal.helmSpec : x > 0 ? pal.helmHi : pal.helmBase);
+      }
+    }
+    for (let x = -7; x <= 7; x++) {
+      plot(x, -2, x > 2 ? pal.helmHi : x < -3 ? pal.helmDark : pal.helmBase);
+    }
+    for (let x = -6; x <= 6; x++) {
+      plot(x, -1, pal.helmDark);
+    }
+  } else if (style === 'conical_helm') {
+    // Giáp Sắt Tuần Đinh Hậu Lê: Conical Đại Việt iron war helm (nón trụ chóp sắt)
+    plot(0, -8, pal.trimHi);
+    plot(0, -7, pal.trimBase);
+    for (let y = -6; y <= -2; y++) {
+      const span = y === -6 ? 1 : y === -5 ? 2 : y === -4 ? 3 : y === -3 ? 4 : 5;
+      for (let x = -span; x <= span; x++) {
+        plot(x, y, x >= span - 1 ? pal.helmSpec : x > 0 ? pal.helmHi : x < -span + 2 ? pal.helmDark : pal.helmBase);
+      }
+    }
+    for (let x = -6; x <= 6; x++) {
+      plot(x, -1, x >= -1 && x <= 2 ? pal.trimHi : pal.helmDark);
+    }
+    plot(-3, 0, pal.helmBase);
+    plot(-3, 1, pal.helmDark);
     plot(-2, 2, pal.helmDark);
+  } else if (style === 'horned_helm') {
+    // Trọng Giáp Hộ Vệ Đền Tản: Massive bronze-iron guardian plate helm with curved Sơn Thần horns!
+    for (let y = -6; y <= -2; y++) {
+      const wLeft = y === -6 ? -3 : -4;
+      const wRight = y === -6 ? 3 : 4;
+      for (let x = wLeft; x <= wRight; x++) {
+        plot(x, y, y === -6 ? pal.helmSpec : x > 0 ? pal.helmHi : x < -2 ? pal.helmDark : pal.helmBase);
+      }
+    }
+    // Curved golden-bronze horns sweeping up & forward
+    plot(-3, -7, pal.trimBase);
+    plot(-4, -8, pal.trimHi);
+    plot(-5, -9, pal.trimHi);
+    plot(2, -7, pal.trimBase);
+    plot(3, -8, pal.trimHi);
+    plot(4, -9, pal.trimHi);
+    // Engraved golden brow plate & iron cheek-guards
+    for (let x = -5; x <= 5; x++) {
+      plot(x, -1, x >= -1 && x <= 4 ? pal.trimHi : pal.helmDark);
+    }
+    plot(-2, 0, pal.helmBase);
+    plot(-2, 1, pal.helmBase);
+    plot(-1, 2, pal.helmDark);
+    plot(0, 2, pal.trimBase);
+  } else {
+    // Helm / Torn Khăn Đóng (Chiến Bào Lam Sơn, Giáp Sắt Trấn Nam, Giáp Vảy Giao Long)
+    for (let y = -6; y <= -2; y++) {
+      const wLeft = y === -6 ? -2 : y === -5 ? -3 : -4;
+      const wRight = y === -6 ? 2 : y === -5 ? 3 : 4;
+      for (let x = wLeft; x <= wRight; x++) {
+        const col =
+          y === -6 || (y === -5 && x > 0)
+            ? pal.helmSpec
+            : x > 0
+              ? pal.helmHi
+              : x < -2
+                ? pal.helmDark
+                : pal.helmBase;
+        plot(x, y, col);
+      }
+    }
+    // Sloped brim + gold brow trim on heavy Trấn Nam plate helm
+    for (let x = -5; x <= 5; x++) {
+      plot(x, -1, heavyPlate && x >= 1 && x <= 3 ? pal.trimHi : x > 2 ? pal.helmHi : pal.helmDark);
+    }
+    if (heavyPlate) {
+      // High iron cheek-guard & crest spike
+      plot(0, -7, pal.trimHi);
+      plot(-1, 1, pal.helmBase);
+      plot(-2, 2, pal.helmDark);
+    }
+    // Crimson headband knot at back of helm
+    plot(-4, 0, pal.ribbonBase);
+    plot(-3, 0, pal.ribbonHi);
+    plot(-4, 1, pal.ribbonDark);
   }
-  // Crimson headband knot at back of helm
-  plot(-4, 0, pal.ribbonBase);
-  plot(-3, 0, pal.ribbonHi);
-  plot(-4, 1, pal.ribbonDark);
 }
 
 // --- RENDER PROTAGONIST (VÔ DANH KIẾM SĨ) SKELETAL RIG ---
@@ -825,6 +1003,15 @@ export function renderPlayerRig(
     pal.backGuardHi,
     pal.backGuardShade,
   );
+
+  // 2b. Dual-wield Off-hand weapon mounted on backArm hand (e.g. Song Chùy Đồng Cổ!)
+  if (pose.offHandWeaponSocket?.visible) {
+    const offGrid = getOffHandBladeGrid(p.equippedWeapon ?? 'huyet_linh_dao', p.weaponLevel ?? 0);
+    if (offGrid) {
+      rig.blitRotatedWeapon(pose.offHandWeaponSocket, offGrid, 1);
+      rig.fillCircle(pose.backArm.hand.x, pose.backArm.hand.y, 1.25, pal.gloveBase, pal.gloveHi);
+    }
+  }
 
   // 3. Back Leg (strictly 25% darker for true side-profile depth!)
   drawPlayerLeg(rig, pose.backLeg, true, pal);
@@ -891,8 +1078,21 @@ export function renderPlayerRig(
     pal.guardShade,
   );
 
-  // 9. SEPARATE ARTICULATED WEAPON / INCENSE LAYER mounted strictly to rightHandSocket / incenseSocket!
-  if (pose.rightHandSocket.visible) {
+  // 9. SEPARATE ARTICULATED WEAPON / RANGED / INCENSE LAYER mounted strictly to active socket!
+  if (pose.rangedSocket?.visible && p.equippedRanged) {
+    const rangedGrid = getRangedGrid(p.equippedRanged);
+    rig.blitRotatedWeapon(pose.rangedSocket, rangedGrid, 1);
+    const rDef = RANGED_WEAPON_DEFINITIONS[p.equippedRanged];
+    if (rDef?.rangedKind === 'bow') {
+      // Crisp drawn bowstring linking bow limb tips back toward left drawing hand!
+      const bx = pose.rangedSocket.x;
+      const by = pose.rangedSocket.y;
+      const strCol = hexToAbgr('#e8dcc4');
+      rig.drawLine(bx - 3, by - 5, pose.backArm.hand.x, pose.backArm.hand.y, strCol);
+      rig.drawLine(bx - 3, by + 5, pose.backArm.hand.x, pose.backArm.hand.y, strCol);
+    }
+    rig.fillCircle(pose.frontArm.hand.x, pose.frontArm.hand.y, 1.35, pal.gloveBase, pal.gloveHi);
+  } else if (pose.rightHandSocket.visible) {
     rig.blitRotatedWeapon(pose.rightHandSocket, bladeGrid, 1);
     rig.fillCircle(pose.frontArm.hand.x, pose.frontArm.hand.y, 1.35, pal.gloveBase, pal.gloveHi);
   } else if (pose.incenseSocket.visible) {
@@ -967,13 +1167,42 @@ export function renderPlayerRig(
     const pulse = 0.78 + Math.sin(time * 42) * 0.22;
     ctx.save();
     ctx.globalAlpha = pose.heavyChargeGlow * pulse;
-    // Outer deep-crimson stepped pixel diamond (no harsh square corners)
-    ctx.fillStyle = '#a80d1e';
+    // Weapon-matched heavy charge diamond spark!
+    const wId = p.equippedWeapon ?? 'huyet_linh_dao';
+    const chargeOuter =
+      wId === 'muoi_dong_vong_tinh'
+        ? '#065f46'
+        : wId === 'song_phu_loi_nguc'
+          ? '#6b21a8'
+          : wId === 'than_kich_tran_thuy'
+            ? '#0e7490'
+            : '#a80d1e';
+    const chargeMid =
+      wId === 'muoi_dong_vong_tinh'
+        ? '#10b981'
+        : wId === 'song_phu_loi_nguc'
+          ? '#facc15'
+          : wId === 'than_kich_tran_thuy'
+            ? '#22d3ee'
+            : wId === 'huyet_nha_dao'
+              ? '#dc2626'
+              : '#ef4444';
+    const chargeStar =
+      wId === 'muoi_dong_vong_tinh'
+        ? '#a7f3d0'
+        : wId === 'song_phu_loi_nguc'
+          ? '#fef08a'
+          : wId === 'than_kich_tran_thuy'
+            ? '#cffafe'
+            : '#ffd1b3';
+
+    // Outer stepped pixel diamond (no harsh square corners)
+    ctx.fillStyle = chargeOuter;
     ctx.fillRect(gx - 5, gy - 1, 11, 3);
     ctx.fillRect(gx - 1, gy - 5, 3, 11);
     ctx.fillRect(gx - 3, gy - 3, 7, 7);
-    // Mid bright-scarlet inner diamond + diagonal pixel glints
-    ctx.fillStyle = '#ff3838';
+    // Mid inner diamond + diagonal pixel glints
+    ctx.fillStyle = chargeMid;
     ctx.fillRect(gx - 4, gy, 9, 1);
     ctx.fillRect(gx, gy - 4, 1, 9);
     ctx.fillRect(gx - 2, gy - 2, 5, 5);
@@ -981,8 +1210,8 @@ export function renderPlayerRig(
     ctx.fillRect(gx + 3, gy - 4, 2, 2);
     ctx.fillRect(gx - 4, gy + 3, 2, 2);
     ctx.fillRect(gx + 3, gy + 3, 2, 2);
-    // Razor-sharp warm-white star cross
-    ctx.fillStyle = '#ffd1b3';
+    // Razor-sharp star cross
+    ctx.fillStyle = chargeStar;
     ctx.fillRect(gx - 8, gy, 17, 1);
     ctx.fillRect(gx, gy - 8, 1, 17);
     ctx.fillStyle = '#ffffff';
@@ -1001,39 +1230,319 @@ export function renderPlayerRig(
     ctx.fillRect(Math.round(gx - 2), Math.round(gy - 2), 5, 5);
   }
 
-  // 11. Multi-Tier Blasphemous / Katana ZERO Crimson-White Crescent Slash Arc (Double-size dark-rimmed for Heavy Attack!)
+  // 11. Weapon-Matched Multi-Tier Crescent Slash Arc (Crimson / Emerald / Blood-Scarlet Jagged / Abyssal-Violet & Gold Lightning!)
   if (variant === 'normal' && pose.slashArc?.active) {
     const arc = pose.slashArc;
     const ultra = Boolean(arc.ultraHeavy);
+    const wId = p.equippedWeapon ?? 'huyet_linh_dao';
+    const wDef = WEAPON_DEFINITIONS[wId];
+    const palette =
+      wId === 'muoi_dong_vong_tinh'
+        ? {
+            rim: ultra ? '#022c22' : '#064e3b',
+            body: ultra ? '#059669' : '#10b981',
+            glow: ultra ? '#34d399' : '#6ee7b7',
+            core: '#ecfdf5',
+          }
+        : wId === 'huyet_nha_dao'
+          ? {
+              rim: ultra ? '#2b0306' : '#450a0a',
+              body: ultra ? '#b91c1c' : '#dc2626',
+              glow: ultra ? '#ff2a4b' : '#f43f5e',
+              core: '#ffe4e6',
+            }
+          : wId === 'song_phu_loi_nguc'
+            ? {
+                rim: ultra ? '#1a0633' : '#3b0764',
+                body: ultra ? '#9333ea' : '#a855f7',
+                glow: '#facc15',
+                core: '#fef9c3',
+              }
+            : wId === 'than_kich_tran_thuy'
+              ? {
+                  rim: ultra ? '#042f2e' : '#083344',
+                  body: ultra ? '#06b6d4' : '#22d3ee',
+                  glow: '#67e8f9',
+                  core: '#ecfeff',
+                }
+              : wId === 'huyet_linh_dao'
+              ? {
+                  rim: ultra ? '#1c0206' : '#4a0710',
+                  body: ultra ? '#dc2626' : '#ef4444',
+                  glow: ultra ? '#f87171' : '#fca5a5',
+                  core: '#fff5f5',
+                }
+              : {
+                  rim: '#1b1d26',
+                  body: wDef?.slashColor ?? '#d6e2f5',
+                  glow: wDef?.accent ?? '#eef4ff',
+                  core: '#ffffff',
+                };
+
     ctx.save();
     ctx.translate(cx, bottomY);
     ctx.scale(p.facing, 1);
     ctx.globalAlpha = arc.alpha;
     ctx.lineCap = 'round';
 
-    ctx.strokeStyle = ultra ? '#1c0206' : '#4a0710';
-    ctx.lineWidth = ultra ? 16 : arc.heavy ? 11 : 8;
-    ctx.beginPath();
-    ctx.arc(arc.centerX, arc.centerY, arc.radius, arc.startAngle, arc.endAngle, arc.anticlockwise);
-    ctx.stroke();
+    const style = arc.style ?? 'vertical_arc';
 
-    ctx.strokeStyle = ultra ? '#b80b1c' : arc.heavy ? '#e61c2a' : '#c91826';
-    ctx.lineWidth = ultra ? 11 : arc.heavy ? 7 : 5;
-    ctx.beginPath();
-    ctx.arc(arc.centerX + 1, arc.centerY, arc.radius + 1, arc.startAngle, arc.endAngle, arc.anticlockwise);
-    ctx.stroke();
+    if (style === 'horizontal_ellipse' || style === 'horizontal_double' || style === 'spin_360') {
+      const rx = arc.radiusX ?? arc.radius;
+      const ry = arc.radiusY ?? Math.max(7, Math.round(rx * 0.24));
+      const tilt = arc.tilt ?? 0;
 
-    ctx.strokeStyle = ultra ? '#ff3c2e' : '#ff6b57';
-    ctx.lineWidth = ultra ? 5 : arc.heavy ? 3.5 : 2.5;
-    ctx.beginPath();
-    ctx.arc(arc.centerX + 2, arc.centerY, arc.radius + 2, arc.startAngle, arc.endAngle, arc.anticlockwise);
-    ctx.stroke();
+      const drawEllipticalSweep = (
+        ellipseTilt: number,
+        startA: number,
+        endA: number,
+        ccw: boolean,
+        alphaScale = 1,
+        yOff = 0,
+      ) => {
+        ctx.save();
+        ctx.globalAlpha = arc.alpha * alphaScale;
+        ctx.strokeStyle = palette.rim;
+        ctx.lineWidth = ultra ? 12 : arc.heavy ? 9 : 6.5;
+        ctx.beginPath();
+        ctx.ellipse(arc.centerX, arc.centerY + yOff, rx, ry, ellipseTilt, startA, endA, ccw);
+        ctx.stroke();
 
-    ctx.strokeStyle = '#fff6f0';
-    ctx.lineWidth = ultra ? 2.2 : 1.5;
-    ctx.beginPath();
-    ctx.arc(arc.centerX + 3, arc.centerY, arc.radius + 3, arc.startAngle, arc.endAngle, arc.anticlockwise);
-    ctx.stroke();
+        ctx.strokeStyle = palette.body;
+        ctx.lineWidth = ultra ? 8.5 : arc.heavy ? 6 : 4.2;
+        ctx.beginPath();
+        ctx.ellipse(arc.centerX + 1, arc.centerY + yOff, rx + 1, ry + 0.5, ellipseTilt, startA, endA, ccw);
+        ctx.stroke();
+
+        ctx.strokeStyle = palette.glow;
+        ctx.lineWidth = ultra ? 4.2 : arc.heavy ? 3 : 2.1;
+        ctx.beginPath();
+        ctx.ellipse(arc.centerX + 2, arc.centerY + yOff, rx + 2, ry + 1, ellipseTilt, startA, endA, ccw);
+        ctx.stroke();
+
+        ctx.strokeStyle = palette.core;
+        ctx.lineWidth = ultra ? 2.0 : 1.4;
+        ctx.beginPath();
+        ctx.ellipse(arc.centerX + 2.5, arc.centerY + yOff, rx + 2.5, ry + 1.2, ellipseTilt, startA, endA, ccw);
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      if (style === 'spin_360') {
+        // Rear depth half of 360° ring (slightly dimmer) + blazing foreground elliptical crescent!
+        drawEllipticalSweep(tilt, Math.PI, Math.PI * 2, false, 0.52, -1);
+        drawEllipticalSweep(tilt, -0.18, Math.PI + 0.18, false, 1.0, 0);
+        // Horizontal outer kinetic slipstream ticks
+        ctx.strokeStyle = palette.core;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(arc.centerX, arc.centerY, rx + 6, ry + 3, tilt, -0.35, 1.85, false);
+        ctx.stroke();
+      } else if (style === 'horizontal_double') {
+        // Twin interlocking X-cross horizontal perspective ellipses!
+        drawEllipticalSweep(tilt, arc.startAngle, arc.endAngle, false, 0.92, -1);
+        drawEllipticalSweep(-tilt, 0.72, -2.35, true, 0.96, 1.5);
+        // Center X-flash gleam
+        ctx.fillStyle = palette.core;
+        ctx.fillRect(Math.round(arc.centerX + rx * 0.55 - 5), Math.round(arc.centerY - 1), 11, 2);
+        ctx.fillRect(Math.round(arc.centerX + rx * 0.55 - 1), Math.round(arc.centerY - 5), 2, 11);
+      } else {
+        drawEllipticalSweep(tilt, arc.startAngle, arc.endAngle, arc.anticlockwise, 1.0, 0);
+        // Crisp horizontal perspective motion streak!
+        ctx.strokeStyle = palette.glow;
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(arc.centerX - rx * 0.35, arc.centerY - ry * 0.4);
+        ctx.lineTo(arc.centerX + rx * 1.05, arc.centerY + ry * 0.15);
+        ctx.stroke();
+      }
+    } else if (style === 'thrust_cone') {
+      // Piercing Thrust: horizontal spear/needle wind cone along X-axis + foreshortened conical shockwave rings!
+      const len = arc.thrustLength ?? arc.radius;
+      const y = arc.centerY;
+      const startX = arc.centerX - 4;
+      const tipX = startX + len;
+      const coneHalfH = ultra ? 7.5 : arc.heavy ? 6.0 : 4.5;
+      const prog = arc.progress ?? 0.4;
+
+      // Dark outer silhouette spear-cone
+      ctx.fillStyle = palette.rim;
+      ctx.beginPath();
+      ctx.moveTo(startX, y - coneHalfH);
+      ctx.lineTo(tipX + 6, y);
+      ctx.lineTo(startX, y + coneHalfH);
+      ctx.closePath();
+      ctx.fill();
+
+      // Main weapon-colored piercing lance beam
+      ctx.fillStyle = palette.body;
+      ctx.beginPath();
+      ctx.moveTo(startX + 2, y - coneHalfH * 0.72);
+      ctx.lineTo(tipX + 4, y);
+      ctx.lineTo(startX + 2, y + coneHalfH * 0.72);
+      ctx.closePath();
+      ctx.fill();
+
+      // Luminous inner needle core
+      ctx.fillStyle = palette.glow;
+      ctx.beginPath();
+      ctx.moveTo(startX + 6, y - coneHalfH * 0.36);
+      ctx.lineTo(tipX + 3, y);
+      ctx.lineTo(startX + 6, y + coneHalfH * 0.36);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = palette.core;
+      ctx.lineWidth = ultra ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(startX + 4, y);
+      ctx.lineTo(tipX + 5, y);
+      ctx.stroke();
+
+      // 2-3 Concentric Foreshortened Wind-Piercing Shockwave Rings!
+      const ringCount = ultra ? 3 : 2;
+      for (let r = 0; r < ringCount; r++) {
+        const ringFrac = Math.min(0.95, 0.25 + r * 0.28 + prog * 0.22);
+        const ringX = startX + len * ringFrac;
+        const ringRy = (ultra ? 12 : 8.5) - r * 2.0 + prog * 3.5;
+        const ringRx = Math.max(2.2, ringRy * 0.28);
+        ctx.save();
+        ctx.globalAlpha = arc.alpha * (0.9 - r * 0.22);
+        ctx.strokeStyle = r === 0 ? palette.core : palette.glow;
+        ctx.lineWidth = r === 0 ? 2.0 : 1.4;
+        ctx.beginPath();
+        ctx.ellipse(ringX, y, ringRx, ringRy, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Parallel wind airflow needles
+      ctx.strokeStyle = palette.core;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(startX + len * 0.15, y - coneHalfH - 2);
+      ctx.lineTo(tipX - 4, y - 2);
+      ctx.moveTo(startX + len * 0.2, y + coneHalfH + 2);
+      ctx.lineTo(tipX - 6, y + 2);
+      ctx.stroke();
+    } else if (style === 'diagonal_up') {
+      // Rising Diagonal Upward Crescent
+      const rx = arc.radiusX ?? arc.radius;
+      const ry = arc.radiusY ?? Math.round(arc.radius * 0.85);
+      const tilt = arc.tilt ?? -0.22;
+
+      ctx.strokeStyle = palette.rim;
+      ctx.lineWidth = arc.heavy ? 11 : 8;
+      ctx.beginPath();
+      ctx.ellipse(arc.centerX, arc.centerY, rx, ry, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.body;
+      ctx.lineWidth = arc.heavy ? 7 : 5;
+      ctx.beginPath();
+      ctx.ellipse(arc.centerX + 1, arc.centerY, rx + 1, ry + 1, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.glow;
+      ctx.lineWidth = arc.heavy ? 3.5 : 2.5;
+      ctx.beginPath();
+      ctx.ellipse(arc.centerX + 2, arc.centerY, rx + 2, ry + 2, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.core;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(arc.centerX + 3, arc.centerY, rx + 3, ry + 3, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+    } else {
+      // Classic Vertical Overhead Slam / Cut Circular Arc!
+      ctx.strokeStyle = palette.rim;
+      ctx.lineWidth = ultra ? 16 : arc.heavy ? 11 : 8;
+      ctx.beginPath();
+      ctx.arc(arc.centerX, arc.centerY, arc.radius, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.body;
+      ctx.lineWidth = ultra ? 11 : arc.heavy ? 7 : 5;
+      ctx.beginPath();
+      ctx.arc(arc.centerX + 1, arc.centerY, arc.radius + 1, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.glow;
+      ctx.lineWidth = ultra ? 5 : arc.heavy ? 3.5 : 2.5;
+      ctx.beginPath();
+      ctx.arc(arc.centerX + 2, arc.centerY, arc.radius + 2, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.core;
+      ctx.lineWidth = ultra ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.arc(arc.centerX + 3, arc.centerY, arc.radius + 3, arc.startAngle, arc.endAngle, arc.anticlockwise);
+      ctx.stroke();
+    }
+
+    // Unique weapon-signature trail flourishes along vertical/diagonal arcs!
+    const sweepSpan = arc.anticlockwise
+      ? arc.startAngle - arc.endAngle
+      : arc.endAngle - arc.startAngle;
+    const sweepDir = arc.anticlockwise ? -1 : 1;
+    const absSpan = Math.abs(sweepSpan);
+
+    if (style !== 'thrust_cone' && wId === 'huyet_nha_dao') {
+      // Jagged serrated crimson fang-teeth along outer blood-scarlet edge!
+      ctx.fillStyle = '#ff385c';
+      for (let i = 1; i <= 6; i++) {
+        const ang = arc.startAngle + sweepDir * absSpan * (i / 7);
+        const rIn = arc.radius + 1;
+        const rOut = arc.radius + (ultra ? 11 : 7);
+        const yScale = style === 'horizontal_ellipse' || style === 'spin_360' ? 0.28 : 1;
+        ctx.beginPath();
+        ctx.moveTo(
+          arc.centerX + Math.cos(ang - 0.08) * rIn,
+          arc.centerY + Math.sin(ang - 0.08) * rIn * yScale,
+        );
+        ctx.lineTo(
+          arc.centerX + Math.cos(ang) * rOut,
+          arc.centerY + Math.sin(ang) * rOut * yScale,
+        );
+        ctx.lineTo(
+          arc.centerX + Math.cos(ang + 0.08) * rIn,
+          arc.centerY + Math.sin(ang + 0.08) * rIn * yScale,
+        );
+        ctx.closePath();
+        ctx.fill();
+      }
+    } else if (style !== 'thrust_cone' && wId === 'song_phu_loi_nguc') {
+      // Crackling golden-lightning zigzag bolts leaping along abyssal-violet arc!
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = ultra ? 2.2 : 1.4;
+      ctx.beginPath();
+      const steps = 9;
+      for (let i = 0; i <= steps; i++) {
+        const tFrac = i / steps;
+        const ang = arc.startAngle + sweepDir * absSpan * tFrac;
+        const zig = i === 0 || i === steps ? 0 : (i % 2 === 0 ? 5.5 : -5.5);
+        const r = arc.radius + 1 + zig;
+        const lx = arc.centerX + Math.cos(ang) * r;
+        const ly = arc.centerY + Math.sin(ang) * r;
+        if (i === 0) ctx.moveTo(lx, ly);
+        else ctx.lineTo(lx, ly);
+      }
+      ctx.stroke();
+    } else if (wId === 'muoi_dong_vong_tinh') {
+      // Swirling emerald-green Vong Tình spirit droplets trailing behind the arc
+      for (let i = 1; i <= 5; i++) {
+        const ang = arc.startAngle + sweepDir * absSpan * (i / 6);
+        const r = arc.radius + (i % 2 === 0 ? 5 : -3);
+        ctx.fillStyle = i % 2 === 0 ? '#34d399' : '#a7f3d0';
+        ctx.fillRect(
+          Math.round(arc.centerX + Math.cos(ang) * r - 1),
+          Math.round(arc.centerY + Math.sin(ang) * r - 1),
+          3,
+          2,
+        );
+      }
+    }
 
     ctx.restore();
   }
@@ -1637,4 +2146,2054 @@ export function renderHuyetMaRig(
   };
 }
 
+// =========================================================================
+// ACT 2 PROCEDURAL SKELETAL PIXEL RIGS (TÀN BINH, MỘC TINH, CUNG THỦ LỬA ĐEN, LÃO TƯỢNG THẦN, ĐẠO SĨ)
+// =========================================================================
+
+const TAN_BINH_SPEAR_GRID = compileWeaponGrid(
+  [
+    '                    VVV   ',
+    '  WWwwwwwwwwwwwwwwwwSSSVV ',
+    '  WWwwwwwwwwwwwwwwwwSSSVE ',
+    '                    VVV   ',
+  ],
+  {
+    W: '#3a2417',
+    w: '#69442a',
+    S: '#9aa8b8',
+    V: '#a855f7',
+    E: '#e9d5ff',
+  },
+  9,
+  1,
+);
+
+const TAN_BINH_SWORD_GRID = compileWeaponGrid(
+  [
+    '     G         VV     ',
+    '  hhHGSSSSSSSSSSVVS   ',
+    '  hhHGSSVVSSSSSSSSSE  ',
+    '     G    SSSSVVSS    ',
+  ],
+  {
+    h: '#3b2416',
+    H: '#784c2c',
+    G: '#c99b44',
+    S: '#94a3b8',
+    V: '#a855f7',
+    E: '#f1f5f9',
+  },
+  3,
+  2,
+);
+
+const CUNG_LUA_DEN_GRID = compileWeaponGrid(
+  [
+    ' P   ',
+    '  W  ',
+    '   W ',
+    '    W',
+    '    W',
+    '    W',
+    '    W',
+    '    W',
+    '   W ',
+    '  W  ',
+    ' P   ',
+  ],
+  {
+    W: '#5c3a21',
+    P: '#c084fc',
+  },
+  4,
+  5,
+);
+
+const BUA_REN_GRID = compileWeaponGrid(
+  [
+    '         MMMM ',
+    '         MHMM ',
+    '  wwwwwwwMMMM ',
+    '  WWWWWWWMMMM ',
+    '         MMMM ',
+  ],
+  {
+    w: '#855733',
+    W: '#4d301a',
+    M: '#52525b',
+    H: '#a1a1aa',
+  },
+  2,
+  2,
+);
+
+const TRUONG_DAO_SI_GRID = compileWeaponGrid(
+  [
+    '                 JJ   ',
+    '  wwwwwwwwwwwwwwwGGJ  ',
+    '  WWWWWWWWWWWWWWWGGJ  ',
+    '                 JJ   ',
+  ],
+  {
+    w: '#8f6438',
+    W: '#4f351c',
+    G: '#e0b85c',
+    J: '#34d399',
+  },
+  7,
+  1,
+);
+
+const TB_COL = {
+  helmDark: hexToAbgr('#1f2630'),
+  helmBase: hexToAbgr('#3b4757'),
+  helmHi: hexToAbgr('#738499'),
+  brass: hexToAbgr('#d4a653'),
+  armorCrimson: hexToAbgr('#6e1f2c'),
+  armorCrimsonHi: hexToAbgr('#a33142'),
+  armorIndigo: hexToAbgr('#222e47'),
+  armorIndigoDark: hexToAbgr('#121826'),
+  backIndigo: darkenHex('#222e47', 0.72),
+  backCrimson: darkenHex('#6e1f2c', 0.72),
+  vein: hexToAbgr('#a855f7'),
+  veinHi: hexToAbgr('#e9d5ff'),
+  skin: hexToAbgr('#8c7a6b'),
+  boot: hexToAbgr('#1c1619'),
+};
+
+export function renderTanBinhRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number; tipPos: Vec2 } {
+  const pose: TanBinhRigPose = solveTanBinhPose(e, time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  // Back leg (indigo greave, darkened)
+  rig.fillCapsule(pose.backLeg.hip.x, pose.backLeg.hip.y, pose.backLeg.knee.x, pose.backLeg.knee.y, 1.5, TB_COL.backIndigo, TB_COL.armorIndigo, TB_COL.armorIndigoDark);
+  rig.fillCapsule(pose.backLeg.knee.x, pose.backLeg.knee.y, pose.backLeg.ankle.x, pose.backLeg.ankle.y, 1.35, TB_COL.boot, TB_COL.backIndigo, TB_COL.armorIndigoDark);
+  rig.fillCapsule(pose.backLeg.ankle.x, pose.backLeg.ankle.y, pose.backLeg.toe.x, pose.backLeg.toe.y, 1.1, TB_COL.boot, TB_COL.backIndigo, TB_COL.boot);
+
+  // Back arm
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.4, TB_COL.backCrimson, TB_COL.armorCrimson, TB_COL.armorIndigoDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.2, TB_COL.backIndigo, TB_COL.armorIndigo, TB_COL.armorIndigoDark);
+
+  // Tattered crimson war-tasset fluttering behind hip
+  const tWave = Math.sin(time * 5 + e.x * 0.05) * 1.4;
+  rig.fillQuad(
+    { x: pose.hip.x - 1, y: pose.hip.y - 1 },
+    { x: pose.hip.x + 2, y: pose.hip.y },
+    { x: pose.hip.x + 1, y: pose.hip.y + 6.5 },
+    { x: pose.hip.x - 4.5 + tWave, y: pose.hip.y + 7.5 },
+    TB_COL.armorCrimson,
+    TB_COL.armorIndigoDark,
+  );
+
+  // Lamellar torso (dark-crimson & indigo Lê-era armor plates with purple Hắc Linh corruption veins)
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 3.2, TB_COL.armorIndigo, TB_COL.armorCrimsonHi, TB_COL.armorIndigoDark);
+  const midX = (pose.hip.x + pose.chest.x) * 0.5;
+  const midY = (pose.hip.y + pose.chest.y) * 0.5;
+  // Brass belt + lamellar chest bands
+  rig.fillCapsule(pose.hip.x - 2.5, pose.hip.y - 0.5, pose.hip.x + 2.5, pose.hip.y - 0.5, 0.9, TB_COL.brass, TB_COL.brass, TB_COL.armorIndigoDark);
+  // Pulsing Hắc Linh corruption veins on chest
+  rig.setLocalPx(midX + 1, midY - 1, TB_COL.vein);
+  rig.setLocalPx(midX + 2, midY - 2, TB_COL.veinHi);
+  rig.setLocalPx(midX, midY + 1, TB_COL.vein);
+
+  // Front leg (crimson-indigo lamellar thigh + iron greave)
+  rig.fillCapsule(pose.frontLeg.hip.x, pose.frontLeg.hip.y, pose.frontLeg.knee.x, pose.frontLeg.knee.y, 1.6, TB_COL.armorIndigo, TB_COL.armorCrimson, TB_COL.armorIndigoDark);
+  rig.fillCapsule(pose.frontLeg.knee.x, pose.frontLeg.knee.y, pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, 1.45, TB_COL.helmBase, TB_COL.helmHi, TB_COL.helmDark);
+  rig.fillCapsule(pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, pose.frontLeg.toe.x, pose.frontLeg.toe.y, 1.2, TB_COL.boot, TB_COL.helmDark, TB_COL.boot);
+
+  // Head + Traditional Vietnamese Lê-era Iron War Helm (Mũ Sắt Thời Lê)
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy + 0.5, 2.7, TB_COL.skin, TB_COL.helmDark);
+  // Glowing violet corrupted eye beneath helmet visor
+  rig.setLocalPx(hx + 2, hy + 0.5, TB_COL.veinHi);
+  rig.setLocalPx(hx + 1, hy + 0.5, TB_COL.vein);
+  // Iron neck-guard skirt (che gáy sắt)
+  rig.fillCapsule(hx - 2.8, hy + 0.5, hx - 3.6, hy + 3.6, 1.1, TB_COL.helmDark, TB_COL.helmBase, TB_COL.helmDark);
+  // Flared conical iron war helm brim & crown
+  for (let x = -5; x <= 5; x++) rig.setLocalPx(hx + x, hy - 1, x > 0 ? TB_COL.helmHi : TB_COL.helmDark);
+  for (let x = -4; x <= 4; x++) rig.setLocalPx(hx + x, hy - 2, x > 0 ? TB_COL.helmHi : TB_COL.helmBase);
+  for (let x = -3; x <= 3; x++) rig.setLocalPx(hx + x, hy - 3, x > 0 ? TB_COL.helmHi : TB_COL.helmBase);
+  for (let x = -1; x <= 1; x++) rig.setLocalPx(hx + x, hy - 4, TB_COL.brass);
+  rig.setLocalPx(hx, hy - 5, TB_COL.brass);
+  rig.setLocalPx(hx, hy - 6, TB_COL.armorCrimsonHi); // red horsehair plume tip
+
+  // Front arm + brass-rimmed shoulder pauldron + Spear or Corrupted Broadsword!
+  rig.fillCircle(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, 2.2, TB_COL.armorCrimson, TB_COL.brass);
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 1.45, TB_COL.armorCrimson, TB_COL.armorCrimsonHi, TB_COL.armorIndigoDark);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.3, TB_COL.helmBase, TB_COL.helmHi, TB_COL.helmDark);
+
+  const weaponGrid = pose.useBroadsword ? TAN_BINH_SWORD_GRID : TAN_BINH_SPEAR_GRID;
+  rig.blitRotatedWeapon(pose.weaponSocket, weaponGrid, 1);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Corrupted purple slash/thrust streak when attacking
+  if (pose.isAttacking && variant === 'normal') {
+    ctx.save();
+    ctx.translate(cx, bottomY);
+    ctx.scale(e.facing, 1);
+    ctx.strokeStyle = 'rgba(168, 85, 247, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (pose.useBroadsword) {
+      ctx.arc(4, -18, 22, -0.95, 0.75);
+    } else {
+      ctx.moveTo(8, -18);
+      ctx.lineTo(34, -18);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tipDist = pose.useBroadsword ? 17 : 18;
+  return {
+    topY: bottomY + hy - 9,
+    tipPos: {
+      x: cx + e.facing * (pose.weaponSocket.x + Math.cos(pose.weaponSocket.angle) * tipDist),
+      y: bottomY + (pose.weaponSocket.y + Math.sin(pose.weaponSocket.angle) * tipDist),
+    },
+  };
+}
+
+const MT_COL = {
+  barkDark: hexToAbgr('#1f1612'),
+  barkBase: hexToAbgr('#3b291e'),
+  barkHi: hexToAbgr('#634632'),
+  backBark: darkenHex('#3b291e', 0.72),
+  mossDark: hexToAbgr('#153d24'),
+  mossBase: hexToAbgr('#26693c'),
+  mossHi: hexToAbgr('#4ade80'),
+  eyeCore: hexToAbgr('#f0abfc'),
+  eyeGlow: hexToAbgr('#a855f7'),
+  claw: hexToAbgr('#c084fc'),
+  clawTip: hexToAbgr('#ffe4f7'),
+};
+
+export function renderMocTinhRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number } {
+  const pose: MocTinhRigPose = solveMocTinhPose(e, time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  // Agile gnarled bark back leg & arm
+  rig.fillCapsule(pose.backLeg.hip.x, pose.backLeg.hip.y, pose.backLeg.knee.x, pose.backLeg.knee.y, 1.5, MT_COL.backBark, MT_COL.barkBase, MT_COL.barkDark);
+  rig.fillCapsule(pose.backLeg.knee.x, pose.backLeg.knee.y, pose.backLeg.ankle.x, pose.backLeg.ankle.y, 1.2, MT_COL.backBark, MT_COL.barkBase, MT_COL.barkDark);
+  rig.fillCapsule(pose.backLeg.ankle.x, pose.backLeg.ankle.y, pose.backLeg.toe.x, pose.backLeg.toe.y, 1.0, MT_COL.barkDark, MT_COL.backBark, MT_COL.barkDark);
+
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.4, MT_COL.backBark, MT_COL.barkBase, MT_COL.barkDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.2, MT_COL.backBark, MT_COL.mossDark, MT_COL.barkDark);
+
+  // Hunched knotted bark-and-moss demon torso
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 3.4, MT_COL.barkBase, MT_COL.barkHi, MT_COL.barkDark);
+  // Lush green moss mantle draping over hunched back
+  rig.fillCircle(pose.chest.x - 1.8, pose.chest.y - 1.0, 2.8, MT_COL.mossBase, MT_COL.mossHi);
+  rig.fillCircle(pose.hip.x - 1.5, pose.hip.y - 2.0, 2.2, MT_COL.mossDark, MT_COL.mossBase);
+  // Glowing violet Hắc Linh core veins inside bark chest
+  rig.setLocalPx(pose.chest.x + 1, pose.chest.y + 1, MT_COL.eyeGlow);
+  rig.setLocalPx(pose.chest.x + 2, pose.chest.y + 2, MT_COL.eyeCore);
+
+  // Front agile pouncing leg
+  rig.fillCapsule(pose.frontLeg.hip.x, pose.frontLeg.hip.y, pose.frontLeg.knee.x, pose.frontLeg.knee.y, 1.65, MT_COL.barkBase, MT_COL.barkHi, MT_COL.barkDark);
+  rig.fillCapsule(pose.frontLeg.knee.x, pose.frontLeg.knee.y, pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, 1.35, MT_COL.barkBase, MT_COL.mossBase, MT_COL.barkDark);
+  rig.fillCapsule(pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, pose.frontLeg.toe.x, pose.frontLeg.toe.y, 1.1, MT_COL.barkDark, MT_COL.barkBase, MT_COL.barkDark);
+
+  // Bark head + twisted branching antler horns + glowing violet eyes!
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy, 2.9, MT_COL.barkBase, MT_COL.barkHi);
+  // Twisted branch horns curving upward
+  rig.fillCapsule(hx - 1.5, hy - 2.2, hx - 4.8, hy - 7.2, 0.9, MT_COL.barkHi, MT_COL.mossBase, MT_COL.barkDark);
+  rig.fillCapsule(hx - 3.6, hy - 5.2, hx - 6.2, hy - 6.5, 0.7, MT_COL.mossBase, MT_COL.mossHi, MT_COL.mossDark);
+  rig.fillCapsule(hx + 1.2, hy - 2.2, hx + 4.4, hy - 7.8, 0.9, MT_COL.barkHi, MT_COL.mossBase, MT_COL.barkDark);
+  rig.fillCapsule(hx + 3.0, hy - 5.4, hx + 6.0, hy - 6.2, 0.7, MT_COL.mossBase, MT_COL.mossHi, MT_COL.mossDark);
+  // Glowing violet eyes
+  rig.setLocalPx(hx + 2, hy, MT_COL.eyeCore);
+  rig.setLocalPx(hx + 1, hy, MT_COL.eyeGlow);
+  rig.setLocalPx(hx + 2, hy - 1, MT_COL.eyeGlow);
+
+  // Long clawed vine-bark front arm + 3 jagged violet-tipped claws!
+  rig.fillCircle(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, 2.0, MT_COL.mossBase, MT_COL.mossHi);
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 1.5, MT_COL.barkBase, MT_COL.barkHi, MT_COL.barkDark);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.35, MT_COL.barkBase, MT_COL.barkHi, MT_COL.barkDark);
+  const cxHand = pose.frontArm.hand.x;
+  const cyHand = pose.frontArm.hand.y;
+  rig.fillCapsule(cxHand, cyHand - 1, cxHand + 3.6, cyHand - 2.4, 0.7, MT_COL.claw, MT_COL.clawTip, MT_COL.barkDark);
+  rig.fillCapsule(cxHand, cyHand, cxHand + 4.2, cyHand + 0.4, 0.7, MT_COL.claw, MT_COL.clawTip, MT_COL.barkDark);
+  rig.fillCapsule(cxHand, cyHand + 1, cxHand + 3.2, cyHand + 2.6, 0.7, MT_COL.claw, MT_COL.clawTip, MT_COL.barkDark);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  if (pose.isAttacking && variant === 'normal') {
+    ctx.save();
+    ctx.translate(cx, bottomY);
+    ctx.scale(e.facing, 1);
+    ctx.strokeStyle = 'rgba(192, 132, 252, 0.88)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(8, -16, 19, -1.05, 0.95);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(240, 171, 252, 0.9)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(10, -16, 16, -0.9, 0.8);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  return { topY: bottomY + hy - 10 };
+}
+
+const CTLD_COL = {
+  cloakDark: hexToAbgr('#130d1c'),
+  cloakBase: hexToAbgr('#261838'),
+  cloakHi: hexToAbgr('#432a63'),
+  backCloak: darkenHex('#261838', 0.72),
+  leather: hexToAbgr('#4f3524'),
+  leatherHi: hexToAbgr('#785239'),
+  quiverWood: hexToAbgr('#3b2618'),
+  eyeCore: hexToAbgr('#f0abfc'),
+  eyeGlow: hexToAbgr('#a855f7'),
+  flameCore: hexToAbgr('#fef08a'),
+  flameEdge: hexToAbgr('#c084fc'),
+};
+
+export function renderCungThuLuaDenRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number; bowPos: Vec2 } {
+  const pose: CungThuLuaDenRigPose = solveCungThuLuaDenPose(e, time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  // Quiver slung diagonally across back with dark-flame fletched arrows!
+  rig.fillCapsule(pose.chest.x - 4.5, pose.chest.y - 3.5, pose.hip.x - 2.0, pose.hip.y - 1.5, 1.5, CTLD_COL.quiverWood, CTLD_COL.leatherHi, CTLD_COL.cloakDark);
+  rig.setLocalPx(pose.chest.x - 5, pose.chest.y - 5, CTLD_COL.flameEdge);
+  rig.setLocalPx(pose.chest.x - 4, pose.chest.y - 6, CTLD_COL.eyeCore);
+  rig.setLocalPx(pose.chest.x - 3, pose.chest.y - 5, CTLD_COL.flameEdge);
+
+  // Back leg
+  rig.fillCapsule(pose.backLeg.hip.x, pose.backLeg.hip.y, pose.backLeg.knee.x, pose.backLeg.knee.y, 1.4, CTLD_COL.backCloak, CTLD_COL.cloakBase, CTLD_COL.cloakDark);
+  rig.fillCapsule(pose.backLeg.knee.x, pose.backLeg.knee.y, pose.backLeg.ankle.x, pose.backLeg.ankle.y, 1.25, CTLD_COL.cloakDark, CTLD_COL.backCloak, CTLD_COL.cloakDark);
+  rig.fillCapsule(pose.backLeg.ankle.x, pose.backLeg.ankle.y, pose.backLeg.toe.x, pose.backLeg.toe.y, 1.0, CTLD_COL.cloakDark, CTLD_COL.backCloak, CTLD_COL.cloakDark);
+
+  // Back bowstring-drawing arm
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.35, CTLD_COL.backCloak, CTLD_COL.cloakBase, CTLD_COL.cloakDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.15, CTLD_COL.leather, CTLD_COL.leatherHi, CTLD_COL.cloakDark);
+
+  // Hooded ranger cloak & torso
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 2.9, CTLD_COL.cloakBase, CTLD_COL.cloakHi, CTLD_COL.cloakDark);
+  const cWave = Math.sin(time * 4.5 + e.x * 0.05) * 1.5;
+  rig.fillQuad(
+    { x: pose.chest.x - 2, y: pose.chest.y + 1 },
+    { x: pose.hip.x - 1, y: pose.hip.y + 1 },
+    { x: pose.hip.x - 4 + cWave, y: pose.hip.y + 8 },
+    { x: pose.chest.x - 6 + cWave, y: pose.hip.y + 5 },
+    CTLD_COL.cloakDark,
+    CTLD_COL.cloakBase,
+  );
+
+  // Front leg
+  rig.fillCapsule(pose.frontLeg.hip.x, pose.frontLeg.hip.y, pose.frontLeg.knee.x, pose.frontLeg.knee.y, 1.5, CTLD_COL.cloakBase, CTLD_COL.cloakHi, CTLD_COL.cloakDark);
+  rig.fillCapsule(pose.frontLeg.knee.x, pose.frontLeg.knee.y, pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, 1.35, CTLD_COL.leather, CTLD_COL.leatherHi, CTLD_COL.cloakDark);
+  rig.fillCapsule(pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, pose.frontLeg.toe.x, pose.frontLeg.toe.y, 1.1, CTLD_COL.cloakDark, CTLD_COL.leather, CTLD_COL.cloakDark);
+
+  // Deep pointed archer hood + shadowed face + glowing violet eyes!
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy, 3.1, CTLD_COL.cloakBase, CTLD_COL.cloakHi);
+  rig.fillQuad(
+    { x: hx - 3, y: hy - 2 },
+    { x: hx + 2, y: hy - 3 },
+    { x: hx - 5, y: hy - 1 },
+    { x: hx - 6, y: hy + 2 },
+    CTLD_COL.cloakDark,
+    CTLD_COL.cloakHi,
+  );
+  rig.setLocalPx(hx + 2, hy, CTLD_COL.eyeCore);
+  rig.setLocalPx(hx + 1, hy, CTLD_COL.eyeGlow);
+
+  // Front bow-holding arm + curved wooden warbow
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 1.4, CTLD_COL.cloakBase, CTLD_COL.cloakHi, CTLD_COL.cloakDark);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.25, CTLD_COL.leather, CTLD_COL.leatherHi, CTLD_COL.cloakDark);
+  rig.blitRotatedWeapon(pose.bowSocket, CUNG_LUA_DEN_GRID, 1);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Draw taut bowstring & blazing black-flame arrow being drawn back!
+  const bowX = cx + e.facing * pose.bowSocket.x;
+  const bowY = bottomY + pose.bowSocket.y;
+  if (variant === 'normal' && !pose.isDying) {
+    const pullX = pose.drawFactor > 0
+      ? bowX - e.facing * (3 + pose.drawFactor * 9)
+      : bowX - e.facing * 3;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(216, 180, 254, 0.72)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(bowX - e.facing * 3, bowY - 6);
+    ctx.lineTo(pullX, bowY);
+    ctx.lineTo(bowX - e.facing * 3, bowY + 6);
+    ctx.stroke();
+
+    if (pose.drawFactor > 0.15) {
+      // Nocked black-flame arrow shaft & flickering violet-gold tip
+      ctx.strokeStyle = '#1e102b';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(pullX, bowY);
+      ctx.lineTo(bowX + e.facing * 7, bowY);
+      ctx.stroke();
+      const tipX = Math.round(bowX + e.facing * 7);
+      const tipY = Math.round(bowY);
+      ctx.fillStyle = '#a855f7';
+      ctx.fillRect(tipX - 2, tipY - 2, 5, 5);
+      ctx.fillStyle = '#f0abfc';
+      ctx.fillRect(tipX - 1, tipY - 1, 3, 3);
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(tipX, tipY, 1, 1);
+    }
+    ctx.restore();
+  }
+
+  return {
+    topY: bottomY + hy - 8,
+    bowPos: { x: bowX + e.facing * 4, y: bowY },
+  };
+}
+
+const ELDER_COL = {
+  skin: hexToAbgr('#d1a379'),
+  skinHi: hexToAbgr('#ebbfa0'),
+  skinShade: hexToAbgr('#946949'),
+  beard: hexToAbgr('#e5e7eb'),
+  beardShade: hexToAbgr('#9ca3af'),
+  hair: hexToAbgr('#374151'),
+  apronBase: hexToAbgr('#5c3422'),
+  apronHi: hexToAbgr('#824c32'),
+  apronDark: hexToAbgr('#301a11'),
+  smithRobe: hexToAbgr('#3f2c22'),
+  smithRobeDark: hexToAbgr('#241812'),
+  taoistBase: hexToAbgr('#22453d'),
+  taoistHi: hexToAbgr('#387063'),
+  taoistDark: hexToAbgr('#122622'),
+  goldSash: hexToAbgr('#e0b85c'),
+  jadePin: hexToAbgr('#34d399'),
+};
+
+export function renderBlacksmithNpcRig(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  time: number,
+): { strikeImpact: boolean; anvilSparkX: number; anvilSparkY: number } {
+  const pose: ElderNpcRigPose = solveElderNpcPose('blacksmith', time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  // Back leg & back arm holding iron tongs
+  rig.fillCapsule(pose.backLeg.hip.x, pose.backLeg.hip.y, pose.backLeg.knee.x, pose.backLeg.knee.y, 1.8, ELDER_COL.smithRobeDark, ELDER_COL.smithRobe, ELDER_COL.apronDark);
+  rig.fillCapsule(pose.backLeg.knee.x, pose.backLeg.knee.y, pose.backLeg.ankle.x, pose.backLeg.ankle.y, 1.5, ELDER_COL.smithRobeDark, ELDER_COL.smithRobe, ELDER_COL.apronDark);
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.7, ELDER_COL.skinShade, ELDER_COL.skin, ELDER_COL.apronDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.4, ELDER_COL.skinShade, ELDER_COL.skin, ELDER_COL.apronDark);
+
+  // Broad-shouldered master smith torso in traditional Vietnamese tunic + leather forge apron
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 4.0, ELDER_COL.apronBase, ELDER_COL.apronHi, ELDER_COL.apronDark);
+  rig.fillQuad(
+    { x: pose.hip.x - 3, y: pose.hip.y - 1 },
+    { x: pose.hip.x + 3.5, y: pose.hip.y - 1 },
+    { x: pose.hip.x + 4, y: pose.hip.y + 8 },
+    { x: pose.hip.x - 3.5, y: pose.hip.y + 8 },
+    ELDER_COL.apronBase,
+    ELDER_COL.apronDark,
+  );
+  rig.fillCapsule(pose.hip.x - 3.2, pose.hip.y - 1, pose.hip.x + 3.2, pose.hip.y - 1, 1.0, ELDER_COL.goldSash, ELDER_COL.goldSash, ELDER_COL.apronDark);
+
+  // Front leg
+  rig.fillCapsule(pose.frontLeg.hip.x, pose.frontLeg.hip.y, pose.frontLeg.knee.x, pose.frontLeg.knee.y, 1.9, ELDER_COL.smithRobe, ELDER_COL.apronHi, ELDER_COL.smithRobeDark);
+  rig.fillCapsule(pose.frontLeg.knee.x, pose.frontLeg.knee.y, pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, 1.6, ELDER_COL.apronDark, ELDER_COL.smithRobe, ELDER_COL.apronDark);
+  rig.fillCapsule(pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, pose.frontLeg.toe.x, pose.frontLeg.toe.y, 1.2, ELDER_COL.apronDark, ELDER_COL.smithRobe, ELDER_COL.apronDark);
+
+  // Bearded elder head with white hair bun & red cloth headband
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy, 3.0, ELDER_COL.skin, ELDER_COL.skinHi);
+  rig.fillCircle(hx - 2.4, hy - 1.8, 1.7, ELDER_COL.beardShade, ELDER_COL.beard); // elder bun
+  rig.fillCapsule(hx - 2.6, hy - 2.2, hx + 2.6, hy - 2.0, 0.8, ELDER_COL.apronHi, ELDER_COL.goldSash, ELDER_COL.apronDark); // headband
+  // Thick flowing white blacksmith beard
+  rig.fillQuad(
+    { x: hx + 0.5, y: hy + 1 },
+    { x: hx + 3.2, y: hy + 1.5 },
+    { x: hx + 2.4, y: hy + 6.5 },
+    { x: hx - 0.8, y: hy + 5.0 },
+    ELDER_COL.beard,
+    ELDER_COL.beardShade,
+  );
+
+  // Muscular hammering front arm + heavy forged smithing hammer!
+  rig.fillCircle(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, 2.2, ELDER_COL.skin, ELDER_COL.skinHi);
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 1.7, ELDER_COL.skin, ELDER_COL.skinHi, ELDER_COL.skinShade);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.5, ELDER_COL.skin, ELDER_COL.skinHi, ELDER_COL.skinShade);
+  rig.blitRotatedWeapon(pose.toolSocket, BUA_REN_GRID, 1);
+
+  // Lão Tượng Thần faces left (-1) toward the anvil in front of him!
+  rig.finalizeAndDraw(ctx, Math.round(x), Math.round(baseY), -1, 'normal');
+
+  return {
+    strikeImpact: pose.strikeImpact,
+    anvilSparkX: x - 17,
+    anvilSparkY: baseY - 17,
+  };
+}
+
+export function renderDaoSiNpcRig(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  time: number,
+) {
+  const pose: ElderNpcRigPose = solveElderNpcPose('dao_si', time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  // Flowing Vietnamese Taoist Robe (Đạo Bào) hem covering legs
+  const robeWave = Math.sin(time * 2.1) * 1.2;
+  rig.fillQuad(
+    { x: pose.hip.x - 3.5, y: pose.hip.y - 1 },
+    { x: pose.hip.x + 3.5, y: pose.hip.y - 1 },
+    { x: pose.hip.x + 5.2 + robeWave * 0.4, y: 0 },
+    { x: pose.hip.x - 5.5 + robeWave, y: 0 },
+    ELDER_COL.taoistBase,
+    ELDER_COL.taoistDark,
+  );
+  // Subtle feet peeking at hem
+  rig.fillCapsule(pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, pose.frontLeg.toe.x, pose.frontLeg.toe.y, 1.0, ELDER_COL.taoistDark, ELDER_COL.taoistBase, ELDER_COL.taoistDark);
+
+  // Back robed sleeve
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.8, ELDER_COL.taoistDark, ELDER_COL.taoistBase, ELDER_COL.taoistDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.5, ELDER_COL.taoistDark, ELDER_COL.taoistBase, ELDER_COL.taoistDark);
+
+  // Upper Taoist Robe torso + gold embroidered belt sash
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 3.4, ELDER_COL.taoistBase, ELDER_COL.taoistHi, ELDER_COL.taoistDark);
+  rig.fillCapsule(pose.hip.x - 3.2, pose.hip.y - 1, pose.hip.x + 3.2, pose.hip.y - 1, 1.0, ELDER_COL.goldSash, ELDER_COL.goldSash, ELDER_COL.taoistDark);
+  // Hanging gold ribbon down robe front
+  rig.fillCapsule(pose.hip.x + 1.5, pose.hip.y, pose.hip.x + 2.2 + robeWave * 0.5, pose.hip.y + 9, 0.7, ELDER_COL.goldSash, ELDER_COL.goldSash, ELDER_COL.taoistDark);
+
+  // Bearded elder head + traditional Taoist topknot (búi tóc) + jade hairpin (trâm ngọc)
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy, 2.8, ELDER_COL.skin, ELDER_COL.skinHi);
+  rig.fillCircle(hx - 0.4, hy - 3.4, 1.8, ELDER_COL.hair, ELDER_COL.beardShade);
+  rig.fillCapsule(hx - 3.2, hy - 3.6, hx + 2.6, hy - 3.6, 0.55, ELDER_COL.jadePin, ELDER_COL.goldSash, ELDER_COL.taoistDark);
+  // Long serene white beard
+  rig.fillQuad(
+    { x: hx + 0.5, y: hy + 1 },
+    { x: hx + 2.8, y: hy + 1.2 },
+    { x: hx + 2.2, y: hy + 7.5 },
+    { x: hx - 0.5, y: hy + 6.2 },
+    ELDER_COL.beard,
+    ELDER_COL.beardShade,
+  );
+
+  // Front wide Taoist sleeve + wooden Taoist Staff with glowing jade talisman!
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 2.0, ELDER_COL.taoistBase, ELDER_COL.taoistHi, ELDER_COL.taoistDark);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.8, ELDER_COL.taoistBase, ELDER_COL.taoistHi, ELDER_COL.taoistDark);
+  rig.fillCircle(pose.frontArm.hand.x, pose.frontArm.hand.y, 1.1, ELDER_COL.skin, ELDER_COL.skinHi);
+  rig.blitRotatedWeapon(pose.toolSocket, TRUONG_DAO_SI_GRID, 1);
+
+  // Faces left (-1) greeting the player arriving from the temple courtyard
+  rig.finalizeAndDraw(ctx, Math.round(x), Math.round(baseY), -1, 'normal');
+}
+
+// --- ACT 2 ZONE 2: DETAILED 2D PROCEDURAL SKELETAL RIGS (AQUATIC ENEMIES + LÃO LÁI ĐÒ MÙ) ---
+
+const TRUONG_KICH_NAVAL_GRID = compileWeaponGrid(
+  [
+    '                        SS   ',
+    '                       SMMS  ',
+    '                      SBBMS  ',
+    'wwwwwwwwwwwwwwwwwwwwwwBBMMSS ',
+    'kkkkkkkkkkkkkkkkkkkkkkGMBBSS ',
+    '                      SMBS   ',
+    '                       SS    ',
+  ],
+  {
+    w: '#5a3d2a',
+    k: '#2f1e14',
+    G: '#6ee7b7',
+    B: '#486066',
+    M: '#9bb3b8',
+    S: '#d7ebe9',
+  },
+  9,
+  3,
+);
+
+const MAI_CHEO_TRE_GRID = compileWeaponGrid(
+  [
+    '                    bbbbb ',
+    'ttttttttttttttttttttbTTbb ',
+    'kkkkkkkkkkkkkkkkkkkkbbbbb ',
+  ],
+  {
+    t: '#8c6b3f',
+    k: '#4a351e',
+    b: '#5c4024',
+    T: '#a6824e',
+  },
+  7,
+  1,
+);
+
+const THUY_BINH_COL = {
+  armorBase: hexToAbgr('#2b4648'),
+  armorHi: hexToAbgr('#4e7875'),
+  armorShade: hexToAbgr('#172829'),
+  rust: hexToAbgr('#78452a'),
+  barnacle: hexToAbgr('#94b0a1'),
+  clothBase: hexToAbgr('#243845'),
+  clothDark: hexToAbgr('#142129'),
+  scarf: hexToAbgr('#7f2a2a'),
+  scarfHi: hexToAbgr('#b84444'),
+  skin: hexToAbgr('#5e736b'),
+  skinDark: hexToAbgr('#34453f'),
+  eyeGlow: hexToAbgr('#5eead4'),
+};
+
+export function renderLinhThuyBinhRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+): { topY: number } {
+  const pose: LinhThuyBinhRigPose = solveLinhThuyBinhPose(e, time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  const variant = e.hitFlashTimer > 0 ? 'flash' : 'normal';
+
+  // Back leg & arm
+  rig.fillCapsule(pose.backLeg.hip.x, pose.backLeg.hip.y, pose.backLeg.knee.x, pose.backLeg.knee.y, 1.8, THUY_BINH_COL.clothDark, THUY_BINH_COL.clothBase, THUY_BINH_COL.armorShade);
+  rig.fillCapsule(pose.backLeg.knee.x, pose.backLeg.knee.y, pose.backLeg.ankle.x, pose.backLeg.ankle.y, 1.5, THUY_BINH_COL.armorShade, THUY_BINH_COL.armorBase, THUY_BINH_COL.armorShade);
+  rig.fillCapsule(pose.backLeg.ankle.x, pose.backLeg.ankle.y, pose.backLeg.toe.x, pose.backLeg.toe.y, 1.2, THUY_BINH_COL.armorShade, THUY_BINH_COL.rust, THUY_BINH_COL.armorShade);
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.6, THUY_BINH_COL.armorShade, THUY_BINH_COL.armorBase, THUY_BINH_COL.armorShade);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.4, THUY_BINH_COL.skinDark, THUY_BINH_COL.skin, THUY_BINH_COL.armorShade);
+
+  // Flowing waterlogged naval coat-tails + rusted lamellar chest cuirass
+  const sway = Math.sin(time * 3.1 + e.animTime) * 1.4;
+  rig.fillQuad(
+    { x: pose.hip.x - 3.6, y: pose.hip.y - 1 },
+    { x: pose.hip.x + 2.8, y: pose.hip.y - 1 },
+    { x: pose.hip.x + 1.8 + sway * 0.4, y: pose.hip.y + 8 },
+    { x: pose.hip.x - 5.2 + sway, y: pose.hip.y + 9 },
+    THUY_BINH_COL.clothBase,
+    THUY_BINH_COL.clothDark,
+  );
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 3.8, THUY_BINH_COL.armorBase, THUY_BINH_COL.armorHi, THUY_BINH_COL.armorShade);
+  // Rust & barnacle encrusted shoulder plates
+  rig.fillCircle(pose.chest.x + 1.4, pose.chest.y + 0.5, 2.3, THUY_BINH_COL.rust, THUY_BINH_COL.barnacle);
+  rig.fillCircle(pose.chest.x - 1.6, pose.chest.y + 1.4, 1.4, THUY_BINH_COL.barnacle, THUY_BINH_COL.armorHi);
+  // Crimson-faded naval waist sash
+  rig.fillCapsule(pose.hip.x - 3.4, pose.hip.y - 0.8, pose.hip.x + 3.4, pose.hip.y - 0.8, 1.0, THUY_BINH_COL.scarf, THUY_BINH_COL.scarfHi, THUY_BINH_COL.armorShade);
+
+  // Front leg with salt-crusted shin greaves
+  rig.fillCapsule(pose.frontLeg.hip.x, pose.frontLeg.hip.y, pose.frontLeg.knee.x, pose.frontLeg.knee.y, 1.9, THUY_BINH_COL.clothBase, THUY_BINH_COL.armorHi, THUY_BINH_COL.clothDark);
+  rig.fillCapsule(pose.frontLeg.knee.x, pose.frontLeg.knee.y, pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, 1.6, THUY_BINH_COL.armorBase, THUY_BINH_COL.barnacle, THUY_BINH_COL.armorShade);
+  rig.fillCapsule(pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, pose.frontLeg.toe.x, pose.frontLeg.toe.y, 1.2, THUY_BINH_COL.armorShade, THUY_BINH_COL.armorBase, THUY_BINH_COL.armorShade);
+
+  // Head with 16th-century Vietnamese naval headscarf (khăn vấn thủy quân) + trailing red knot
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy, 2.9, THUY_BINH_COL.skin, THUY_BINH_COL.armorHi);
+  rig.fillCapsule(hx - 2.9, hy - 2.0, hx + 2.8, hy - 1.8, 1.2, THUY_BINH_COL.scarf, THUY_BINH_COL.scarfHi, THUY_BINH_COL.armorShade);
+  rig.fillCapsule(hx - 2.6, hy - 1.5, hx - 6.4 + sway * 0.5, hy + 1.2, 0.8, THUY_BINH_COL.scarf, THUY_BINH_COL.scarfHi, THUY_BINH_COL.armorShade);
+  rig.setLocalPx(Math.round(hx + 1.5), Math.round(hy - 0.3), THUY_BINH_COL.eyeGlow);
+
+  // Front arm + long corroded naval Trường Kích (Halberd)
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 1.7, THUY_BINH_COL.armorBase, THUY_BINH_COL.armorHi, THUY_BINH_COL.armorShade);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.5, THUY_BINH_COL.skin, THUY_BINH_COL.barnacle, THUY_BINH_COL.skinDark);
+  rig.blitRotatedWeapon(pose.halberdSocket, TRUONG_KICH_NAVAL_GRID, 1);
+
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Sharp cyan-steel thrust gleam during windup/attack
+  if (variant === 'normal' && (pose.isWindup || pose.isAttacking)) {
+    ctx.save();
+    ctx.strokeStyle = pose.isAttacking ? 'rgba(94, 234, 212, 0.86)' : 'rgba(186, 230, 253, 0.55)';
+    ctx.lineWidth = pose.isAttacking ? 2.6 : 1.4;
+    const tipX = cx + e.facing * (pose.halberdSocket.x + Math.cos(pose.halberdSocket.angle) * 20);
+    const tipY = bottomY + pose.halberdSocket.y + Math.sin(pose.halberdSocket.angle) * 20;
+    ctx.beginPath();
+    ctx.moveTo(tipX - e.facing * 12, tipY);
+    ctx.lineTo(tipX + e.facing * (pose.isAttacking ? 16 : 6), tipY);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  return { topY: bottomY + hy - 8 };
+}
+
+const THUY_QUY_COL = {
+  scaleDark: hexToAbgr('#0b2528'),
+  scaleBase: hexToAbgr('#13464b'),
+  scaleHi: hexToAbgr('#22767d'),
+  belly: hexToAbgr('#3b6e68'),
+  finBase: hexToAbgr('#0e7490'),
+  finHi: hexToAbgr('#22d3ee'),
+  claw: hexToAbgr('#cffafe'),
+  eyeGlow: hexToAbgr('#67e8f9'),
+};
+
+export function renderThuyQuyRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+): { topY: number } {
+  const pose: ThuyQuyRigPose = solveThuyQuyPose(e, time);
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+
+  if (pose.isHidden) {
+    // Lurking submerged inside Hắc Thủy: bubbling ripples, dorsal fin ridge, and eerie cyan eyes!
+    ctx.save();
+    const ripple = Math.sin(time * 4.2 + e.animTime) * 2;
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.36)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.ellipse(cx, bottomY - 2, 14 + ripple, 3.2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Submerged jagged dorsal fin peeking above dark water
+    ctx.fillStyle = '#0e4f57';
+    ctx.beginPath();
+    ctx.moveTo(cx - 8, bottomY - 2);
+    ctx.lineTo(cx - 3, bottomY - 9);
+    ctx.lineTo(cx + 2, bottomY - 4);
+    ctx.lineTo(cx + 7, bottomY - 7);
+    ctx.lineTo(cx + 10, bottomY - 2);
+    ctx.closePath();
+    ctx.fill();
+    // Glowing cyan ambush eyes just above waterline
+    const eyePulse = 0.55 + Math.sin(time * 5.2) * 0.45;
+    ctx.fillStyle = `rgba(103, 232, 249, ${eyePulse.toFixed(2)})`;
+    ctx.fillRect(cx + e.facing * 4 - 1, bottomY - 6, 2, 2);
+    ctx.fillRect(cx + e.facing * 7 - 1, bottomY - 6, 2, 2);
+    ctx.restore();
+    return { topY: bottomY - 14 };
+  }
+
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const variant = e.hitFlashTimer > 0 ? 'flash' : 'normal';
+
+  // Back amphibian leg & webbed claw arm
+  rig.fillCapsule(pose.backLeg.hip.x, pose.backLeg.hip.y, pose.backLeg.knee.x, pose.backLeg.knee.y, 1.8, THUY_QUY_COL.scaleDark, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.backLeg.knee.x, pose.backLeg.knee.y, pose.backLeg.ankle.x, pose.backLeg.ankle.y, 1.4, THUY_QUY_COL.scaleDark, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.5, THUY_QUY_COL.scaleDark, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.3, THUY_QUY_COL.scaleBase, THUY_QUY_COL.finBase, THUY_QUY_COL.scaleDark);
+
+  // Whipping finned aquatic tail behind hip
+  const tailWag = Math.sin(time * 6.5 + e.animTime) * 2.4;
+  rig.fillCapsule(pose.hip.x - 1, pose.hip.y, pose.hip.x - 8, pose.hip.y + 2 + tailWag * 0.5, 1.5, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleHi, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.hip.x - 8, pose.hip.y + 2 + tailWag * 0.5, pose.hip.x - 13, pose.hip.y - 1 + tailWag, 1.0, THUY_QUY_COL.finBase, THUY_QUY_COL.finHi, THUY_QUY_COL.scaleDark);
+
+  // Hunched scaly torso + jagged cyan dorsal fins along spine!
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 3.4, THUY_QUY_COL.scaleBase, THUY_QUY_COL.belly, THUY_QUY_COL.scaleDark);
+  for (let i = 0; i < 3; i++) {
+    const t = i / 2;
+    const fx = pose.hip.x + (pose.chest.x - pose.hip.x) * t - 2.5;
+    const fy = pose.hip.y + (pose.chest.y - pose.hip.y) * t - 1.5;
+    rig.fillCapsule(fx, fy, fx - 3.2, fy - 2.6, 0.85, THUY_QUY_COL.finBase, THUY_QUY_COL.finHi, THUY_QUY_COL.scaleDark);
+  }
+
+  // Front muscular frog-like leg
+  rig.fillCapsule(pose.frontLeg.hip.x, pose.frontLeg.hip.y, pose.frontLeg.knee.x, pose.frontLeg.knee.y, 1.9, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleHi, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.frontLeg.knee.x, pose.frontLeg.knee.y, pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, 1.5, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleHi, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.frontLeg.ankle.x, pose.frontLeg.ankle.y, pose.frontLeg.toe.x, pose.frontLeg.toe.y, 1.2, THUY_QUY_COL.finBase, THUY_QUY_COL.claw, THUY_QUY_COL.scaleDark);
+
+  // Amphibious finned demon head with flared gill crest & piercing cyan eyes
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy, 2.8, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleHi);
+  rig.fillCapsule(hx - 1.5, hy - 2.0, hx - 4.8, hy - 4.4, 0.9, THUY_QUY_COL.finBase, THUY_QUY_COL.finHi, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(hx - 1.2, hy - 0.2, hx - 4.4, hy - 1.4, 0.8, THUY_QUY_COL.finBase, THUY_QUY_COL.finHi, THUY_QUY_COL.scaleDark);
+  rig.setLocalPx(Math.round(hx + 1.5), Math.round(hy - 0.6), THUY_QUY_COL.eyeGlow);
+  rig.setLocalPx(Math.round(hx + 2.2), Math.round(hy - 0.6), THUY_QUY_COL.eyeGlow);
+
+  // Front long webbed slashing arm & razor claws
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 1.6, THUY_QUY_COL.scaleBase, THUY_QUY_COL.scaleHi, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.4, THUY_QUY_COL.scaleHi, THUY_QUY_COL.finBase, THUY_QUY_COL.scaleDark);
+  rig.fillCapsule(pose.frontArm.hand.x, pose.frontArm.hand.y, pose.frontArm.hand.x + 3.6, pose.frontArm.hand.y + 1.6, 0.8, THUY_QUY_COL.claw, THUY_QUY_COL.eyeGlow, THUY_QUY_COL.scaleDark);
+
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return { topY: bottomY + hy - 8 };
+}
+
+const PHU_THUY_COL = {
+  robeDark: hexToAbgr('#0c1f26'),
+  robeBase: hexToAbgr('#173b46'),
+  robeHi: hexToAbgr('#2c6370'),
+  tatter: hexToAbgr('#0b2f38'),
+  sash: hexToAbgr('#38bdf8'),
+  cowlDark: hexToAbgr('#09151a'),
+  mask: hexToAbgr('#cbd5e1'),
+  eyeGlow: hexToAbgr('#2dd4bf'),
+};
+
+export function renderPhuThuySuongMuRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+): { topY: number; orbPos: Vec2 } {
+  const pose: PhuThuySuongMuRigPose = solvePhuThuySuongMuPose(e, time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  const variant = e.hitFlashTimer > 0 ? 'flash' : 'normal';
+
+  const wave1 = Math.sin(time * 4.2 + e.animTime) * 2.2;
+  const wave2 = Math.cos(time * 3.4 + e.animTime) * 1.8;
+
+  // Flowing tattered misty spirit robes trailing in mid-air (no solid legs!)
+  rig.fillQuad(
+    { x: pose.hip.x - 4.2, y: pose.hip.y - 2 },
+    { x: pose.hip.x + 3.8, y: pose.hip.y - 2 },
+    { x: pose.hip.x + 4.8 + wave2, y: pose.hip.y + 13 },
+    { x: pose.hip.x - 6.2 + wave1, y: pose.hip.y + 15 },
+    PHU_THUY_COL.robeBase,
+    PHU_THUY_COL.robeDark,
+  );
+  // Tattered hem strips floating beneath
+  rig.fillCapsule(pose.hip.x - 3.5, pose.hip.y + 10, pose.hip.x - 5.5 + wave1, pose.hip.y + 18, 0.9, PHU_THUY_COL.tatter, PHU_THUY_COL.robeHi, PHU_THUY_COL.robeDark);
+  rig.fillCapsule(pose.hip.x + 0.5, pose.hip.y + 10, pose.hip.x + 1.5 + wave2, pose.hip.y + 17, 0.85, PHU_THUY_COL.tatter, PHU_THUY_COL.robeHi, PHU_THUY_COL.robeDark);
+
+  // Back wide misty sleeve
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.9, PHU_THUY_COL.robeDark, PHU_THUY_COL.robeBase, PHU_THUY_COL.cowlDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.7, PHU_THUY_COL.robeDark, PHU_THUY_COL.robeBase, PHU_THUY_COL.cowlDark);
+
+  // Gaunt floating upper torso & spectral blue rune-sash
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 3.2, PHU_THUY_COL.robeBase, PHU_THUY_COL.robeHi, PHU_THUY_COL.robeDark);
+  rig.fillCapsule(pose.hip.x - 2.6, pose.hip.y - 1, pose.hip.x + 2.8, pose.hip.y - 1, 0.9, PHU_THUY_COL.sash, PHU_THUY_COL.eyeGlow, PHU_THUY_COL.robeDark);
+
+  // Hooded veiled cowl + eerie pale spirit mask with glowing teal eyes
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy - 0.5, 3.4, PHU_THUY_COL.robeBase, PHU_THUY_COL.robeHi);
+  rig.fillCircle(hx + 0.8, hy + 0.2, 2.2, PHU_THUY_COL.cowlDark, PHU_THUY_COL.cowlDark);
+  rig.fillCircle(hx + 1.2, hy + 0.1, 1.5, PHU_THUY_COL.mask, PHU_THUY_COL.mask);
+  rig.setLocalPx(Math.round(hx + 1.8), Math.round(hy - 0.2), PHU_THUY_COL.eyeGlow);
+  rig.setLocalPx(Math.round(hx + 1.8), Math.round(hy + 0.6), PHU_THUY_COL.eyeGlow);
+
+  // Front tattered casting sleeve
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 2.0, PHU_THUY_COL.robeBase, PHU_THUY_COL.robeHi, PHU_THUY_COL.robeDark);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.8, PHU_THUY_COL.robeBase, PHU_THUY_COL.robeHi, PHU_THUY_COL.robeDark);
+
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  const orbWorldX = cx + e.facing * pose.orbSocket.x;
+  const orbWorldY = bottomY + pose.orbSocket.y;
+
+  // Swirling Hắc Thủy Orb charging in front of spirit's palms during windup!
+  if (variant === 'normal' && pose.chargeFactor > 0.1) {
+    ctx.save();
+    const r = 3 + pose.chargeFactor * 5;
+    const grad = ctx.createRadialGradient(orbWorldX, orbWorldY, 1, orbWorldX, orbWorldY, r * 2);
+    grad.addColorStop(0, '#ccfbf1');
+    grad.addColorStop(0.45, 'rgba(20, 184, 166, 0.9)');
+    grad.addColorStop(1, 'rgba(8, 51, 68, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(orbWorldX, orbWorldY, r * 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#042f2e';
+    ctx.beginPath();
+    ctx.arc(orbWorldX, orbWorldY, r * 0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  return {
+    topY: bottomY + hy - 8,
+    orbPos: { x: orbWorldX, y: orbWorldY },
+  };
+}
+
+const FERRYMAN_COL = {
+  cloakBase: hexToAbgr('#4e4431'),
+  cloakHi: hexToAbgr('#786a4c'),
+  cloakDark: hexToAbgr('#2a241a'),
+  hatBase: hexToAbgr('#7a623c'),
+  hatHi: hexToAbgr('#a88b5a'),
+  hatDark: hexToAbgr('#42331e'),
+  blindfold: hexToAbgr('#d6d3d1'),
+  blindfoldDark: hexToAbgr('#78716c'),
+  tealLantern: hexToAbgr('#5eead4'),
+};
+
+export function renderFerrymanNpcRig(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  time: number,
+) {
+  const pose: ElderNpcRigPose = solveElderNpcPose('ferryman', time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const sway = Math.sin(time * 2.0) * 1.1;
+
+  // Weathered Vietnamese sedge rain cloak (áo tơi lá) layered over robes
+  rig.fillQuad(
+    { x: pose.hip.x - 4.4, y: pose.hip.y - 2 },
+    { x: pose.hip.x + 3.6, y: pose.hip.y - 2 },
+    { x: pose.hip.x + 4.8 + sway * 0.4, y: 0 },
+    { x: pose.hip.x - 5.8 + sway, y: 0 },
+    FERRYMAN_COL.cloakBase,
+    FERRYMAN_COL.cloakDark,
+  );
+  rig.fillCapsule(pose.backArm.shoulder.x, pose.backArm.shoulder.y, pose.backArm.elbow.x, pose.backArm.elbow.y, 1.8, FERRYMAN_COL.cloakDark, FERRYMAN_COL.cloakBase, FERRYMAN_COL.cloakDark);
+  rig.fillCapsule(pose.backArm.elbow.x, pose.backArm.elbow.y, pose.backArm.hand.x, pose.backArm.hand.y, 1.5, ELDER_COL.skinShade, ELDER_COL.skin, FERRYMAN_COL.cloakDark);
+
+  // Upper sedge cloak cape & shoulder fringe
+  rig.fillCapsule(pose.hip.x, pose.hip.y, pose.chest.x, pose.chest.y, 4.0, FERRYMAN_COL.cloakBase, FERRYMAN_COL.cloakHi, FERRYMAN_COL.cloakDark);
+  rig.fillQuad(
+    { x: pose.chest.x - 4.8, y: pose.chest.y + 0.5 },
+    { x: pose.chest.x + 4.6, y: pose.chest.y + 0.5 },
+    { x: pose.hip.x + 5.0, y: pose.hip.y + 2 },
+    { x: pose.hip.x - 5.4, y: pose.hip.y + 2 },
+    FERRYMAN_COL.cloakHi,
+    FERRYMAN_COL.cloakDark,
+  );
+
+  // Blindfolded weathered elder head + wide Vietnamese conical sedge hat (Nón Lá Mưa)
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  rig.fillCircle(hx, hy, 2.7, ELDER_COL.skin, ELDER_COL.skinHi);
+  // Cloth blindfold over eyes
+  rig.fillCapsule(hx - 2.4, hy - 0.6, hx + 2.6, hy - 0.6, 0.9, FERRYMAN_COL.blindfold, FERRYMAN_COL.blindfold, FERRYMAN_COL.blindfoldDark);
+  // Flowing grey elder beard
+  rig.fillQuad(
+    { x: hx + 0.4, y: hy + 1 },
+    { x: hx + 2.5, y: hy + 1.2 },
+    { x: hx + 1.8, y: hy + 6.4 },
+    { x: hx - 0.6, y: hy + 5.2 },
+    ELDER_COL.beard,
+    ELDER_COL.beardShade,
+  );
+  // Wide conical Nón Lá rain hat
+  rig.fillQuad(
+    { x: hx - 1.2, y: hy - 5.4 },
+    { x: hx + 1.2, y: hy - 5.4 },
+    { x: hx + 7.2, y: hy - 1.8 },
+    { x: hx - 7.4, y: hy - 1.8 },
+    FERRYMAN_COL.hatBase,
+    FERRYMAN_COL.hatDark,
+  );
+  rig.fillCapsule(hx - 6.8, hy - 1.9, hx + 6.6, hy - 1.9, 0.6, FERRYMAN_COL.hatHi, FERRYMAN_COL.hatHi, FERRYMAN_COL.hatDark);
+
+  // Front arm holding weathered bamboo oar
+  rig.fillCapsule(pose.frontArm.shoulder.x, pose.frontArm.shoulder.y, pose.frontArm.elbow.x, pose.frontArm.elbow.y, 1.9, FERRYMAN_COL.cloakBase, FERRYMAN_COL.cloakHi, FERRYMAN_COL.cloakDark);
+  rig.fillCapsule(pose.frontArm.elbow.x, pose.frontArm.elbow.y, pose.frontArm.hand.x, pose.frontArm.hand.y, 1.5, ELDER_COL.skin, ELDER_COL.skinHi, ELDER_COL.skinShade);
+  rig.blitRotatedWeapon(pose.toolSocket, MAI_CHEO_TRE_GRID, 1);
+
+  // Faces left (-1) greeting the player approaching across the sunken roofs
+  rig.finalizeAndDraw(ctx, Math.round(x), Math.round(baseY), -1, 'normal');
+
+  // Warm teal spirit lantern dangling softly near the blind ferryman's oar!
+  ctx.save();
+  const lx = Math.round(x - 11);
+  const ly = Math.round(baseY - 22 + Math.sin(time * 2.6) * 1.4);
+  const lanternGlow = ctx.createRadialGradient(lx, ly, 1, lx, ly, 15);
+  lanternGlow.addColorStop(0, 'rgba(153, 246, 228, 0.72)');
+  lanternGlow.addColorStop(0.5, 'rgba(45, 212, 191, 0.25)');
+  lanternGlow.addColorStop(1, 'rgba(45, 212, 191, 0)');
+  ctx.fillStyle = lanternGlow;
+  ctx.beginPath();
+  ctx.arc(lx, ly, 15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0f3836';
+  ctx.fillRect(lx - 2, ly - 3, 5, 6);
+  ctx.fillStyle = '#99f6e4';
+  ctx.fillRect(lx - 1, ly - 2, 3, 4);
+  ctx.restore();
+}
+
+// =====================================================================
+// ACT 2 ZONE 2 MINI-BOSS: ĐÔ ĐỐC SA NGÃ – TRẦN HẮC THỦY
+// 16th-century Đại Việt Fallen Naval Commander Duelist:
+// Player-proportioned human rig, iron-rimmed conical hat (nón sắt),
+// flowing indigo-crimson silk cape, lamellar breastplate, curved naval saber & off-hand flintlock!
+// =====================================================================
+
+const THANH_LONG_THUY_DAO_GRID: WeaponSpriteGrid = compileWeaponGrid(
+  [
+    '                        ssSSWW ',
+    '              ssSSSSSSSSSSWWs  ',
+    '      gg   ssSSSSSTTTTTSSSs    ',
+    '  rrrrGGBBBSSSSSSSSSSSSs       ',
+    '  rr  GG   ssBBBBssss          ',
+    '      gg                       ',
+  ],
+  {
+    r: '#b91c1c',
+    g: '#785928',
+    G: '#e0b85c',
+    B: '#2d3748',
+    s: '#64748b',
+    S: '#cbd5e1',
+    T: '#2dd4bf',
+    W: '#f8fafc',
+  },
+  6,
+  3,
+);
+
+const ADMIRAL_FLINTLOCK_GRID: WeaponSpriteGrid = compileWeaponGrid(
+  [
+    '     ssSSSSSSSSGG',
+    '   bbBBBBBBBBBBgg',
+    ' bbbBBg          ',
+    ' bb              ',
+  ],
+  {
+    b: '#3b2414',
+    B: '#6e4526',
+    g: '#926c2d',
+    G: '#e0b85c',
+    s: '#475569',
+    S: '#cbd5e1',
+  },
+  2,
+  1,
+);
+
+const DUELIST_ADMIRAL_COL = {
+  hatDark: hexToAbgr('#1a222b'),
+  hatBase: hexToAbgr('#374657'),
+  hatRim: hexToAbgr('#b08d47'),
+  hatFinial: hexToAbgr('#f0d386'),
+  skinShadow: hexToAbgr('#8c6d56'),
+  skinBase: hexToAbgr('#c7a487'),
+  eyeGlow: hexToAbgr('#5eead4'),
+  indigoDark: hexToAbgr('#0c1729'),
+  indigoBase: hexToAbgr('#1b3352'),
+  indigoHi: hexToAbgr('#2c527a'),
+  crimsonDark: hexToAbgr('#5c1218'),
+  crimsonBase: hexToAbgr('#a81e28'),
+  crimsonHi: hexToAbgr('#e04850'),
+  lamellarDark: hexToAbgr('#1f2937'),
+  lamellarBase: hexToAbgr('#475569'),
+  lamellarHi: hexToAbgr('#94a3b8'),
+  goldTrim: hexToAbgr('#d9a84e'),
+  patinaTrim: hexToAbgr('#2dd4bf'),
+  bootDark: hexToAbgr('#12161c'),
+  bootBase: hexToAbgr('#2a313b'),
+};
+
+export function renderTranHacThuyRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number } {
+  const pose: TranHacThuyRigPose = solveTranHacThuyPose(e, time);
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const capeWave = Math.sin(time * 4.8 + e.x * 0.05) * 2.2;
+  const speedTrail = Math.max(-5, Math.min(5, -e.vx * e.facing * 0.025));
+
+  // 1. Flowing tattered dark-indigo & crimson silk naval commander cape behind body
+  if (!pose.isDying) {
+    rig.fillQuad(
+      { x: pose.chest.x - 2.6, y: pose.chest.y + 0.6 },
+      { x: pose.chest.x + 1.2, y: pose.chest.y + 1.4 },
+      { x: pose.hip.x - 5.5 + capeWave + speedTrail, y: -1.8 },
+      { x: pose.hip.x - 11.2 + capeWave * 1.4 + speedTrail * 1.3, y: -3.2 },
+      DUELIST_ADMIRAL_COL.indigoBase,
+      DUELIST_ADMIRAL_COL.indigoDark,
+    );
+    // Crimson inner silk lining & commander sash hem
+    rig.fillCapsule(
+      pose.chest.x - 2.4,
+      pose.chest.y + 1.4,
+      pose.hip.x - 8.6 + capeWave * 1.2 + speedTrail,
+      -2.4,
+      1.1,
+      DUELIST_ADMIRAL_COL.crimsonBase,
+      DUELIST_ADMIRAL_COL.crimsonHi,
+      DUELIST_ADMIRAL_COL.crimsonDark,
+    );
+  }
+
+  // 2. Back human leg (indigo hakama-trousers + dark naval shin wraps & boots)
+  rig.fillCapsule(
+    pose.backLeg.hip.x,
+    pose.backLeg.hip.y,
+    pose.backLeg.knee.x,
+    pose.backLeg.knee.y,
+    2.1,
+    DUELIST_ADMIRAL_COL.indigoDark,
+    DUELIST_ADMIRAL_COL.indigoBase,
+    DUELIST_ADMIRAL_COL.indigoDark,
+  );
+  rig.fillCapsule(
+    pose.backLeg.knee.x,
+    pose.backLeg.knee.y,
+    pose.backLeg.ankle.x,
+    pose.backLeg.ankle.y,
+    1.7,
+    DUELIST_ADMIRAL_COL.bootDark,
+    DUELIST_ADMIRAL_COL.lamellarDark,
+    DUELIST_ADMIRAL_COL.bootDark,
+  );
+  rig.fillCapsule(
+    pose.backLeg.ankle.x - 1.0,
+    pose.backLeg.ankle.y,
+    pose.backLeg.toe.x,
+    pose.backLeg.toe.y,
+    1.3,
+    DUELIST_ADMIRAL_COL.bootDark,
+    DUELIST_ADMIRAL_COL.bootBase,
+    DUELIST_ADMIRAL_COL.bootDark,
+  );
+
+  // 3. Back arm (holds off-hand flintlock when firing, or balances fencing stance)
+  rig.fillCapsule(
+    pose.backArm.shoulder.x,
+    pose.backArm.shoulder.y,
+    pose.backArm.elbow.x,
+    pose.backArm.elbow.y,
+    1.6,
+    DUELIST_ADMIRAL_COL.indigoDark,
+    DUELIST_ADMIRAL_COL.indigoBase,
+    DUELIST_ADMIRAL_COL.indigoDark,
+  );
+  rig.fillCapsule(
+    pose.backArm.elbow.x,
+    pose.backArm.elbow.y,
+    pose.backArm.hand.x,
+    pose.backArm.hand.y,
+    1.45,
+    DUELIST_ADMIRAL_COL.lamellarDark,
+    DUELIST_ADMIRAL_COL.lamellarBase,
+    DUELIST_ADMIRAL_COL.bootDark,
+  );
+  if (pose.flintlockSocket.visible) {
+    rig.blitRotatedWeapon(pose.flintlockSocket, ADMIRAL_FLINTLOCK_GRID, 1);
+  }
+
+  // 4. Upright human torso: 16th-century Đại Việt lamellar naval breastplate + crimson waist sash
+  rig.fillCapsule(
+    pose.hip.x,
+    pose.hip.y,
+    pose.chest.x,
+    pose.chest.y,
+    3.5,
+    DUELIST_ADMIRAL_COL.lamellarBase,
+    DUELIST_ADMIRAL_COL.lamellarHi,
+    DUELIST_ADMIRAL_COL.lamellarDark,
+  );
+  // Gold-rimmed naval commander breastplate trim & subtle teal sea-crest medallion
+  rig.fillCapsule(
+    pose.chest.x - 1.8,
+    pose.chest.y + 2.4,
+    pose.chest.x + 2.4,
+    pose.chest.y + 2.4,
+    0.9,
+    DUELIST_ADMIRAL_COL.goldTrim,
+    DUELIST_ADMIRAL_COL.hatFinial,
+    DUELIST_ADMIRAL_COL.lamellarDark,
+  );
+  rig.setLocalPx(pose.chest.x + 0.8, pose.chest.y + 4.2, DUELIST_ADMIRAL_COL.patinaTrim);
+  // Crimson silk waist sash & split tassets
+  rig.fillQuad(
+    { x: pose.hip.x - 3.2, y: pose.hip.y - 1.2 },
+    { x: pose.hip.x + 3.2, y: pose.hip.y - 1.2 },
+    { x: pose.hip.x + 3.6, y: pose.hip.y + 4.2 },
+    { x: pose.hip.x - 3.6, y: pose.hip.y + 4.2 },
+    DUELIST_ADMIRAL_COL.crimsonBase,
+    DUELIST_ADMIRAL_COL.crimsonDark,
+  );
+  rig.fillCapsule(
+    pose.hip.x - 3.0,
+    pose.hip.y - 0.6,
+    pose.hip.x + 3.0,
+    pose.hip.y - 0.6,
+    0.85,
+    DUELIST_ADMIRAL_COL.goldTrim,
+    DUELIST_ADMIRAL_COL.hatFinial,
+    DUELIST_ADMIRAL_COL.crimsonDark,
+  );
+
+  // 5. Front human leg
+  rig.fillCapsule(
+    pose.frontLeg.hip.x,
+    pose.frontLeg.hip.y,
+    pose.frontLeg.knee.x,
+    pose.frontLeg.knee.y,
+    2.2,
+    DUELIST_ADMIRAL_COL.indigoBase,
+    DUELIST_ADMIRAL_COL.indigoHi,
+    DUELIST_ADMIRAL_COL.indigoDark,
+  );
+  rig.fillCapsule(
+    pose.frontLeg.knee.x,
+    pose.frontLeg.knee.y,
+    pose.frontLeg.ankle.x,
+    pose.frontLeg.ankle.y,
+    1.8,
+    DUELIST_ADMIRAL_COL.lamellarDark,
+    DUELIST_ADMIRAL_COL.lamellarHi,
+    DUELIST_ADMIRAL_COL.bootDark,
+  );
+  rig.fillCapsule(
+    pose.frontLeg.ankle.x - 1.0,
+    pose.frontLeg.ankle.y,
+    pose.frontLeg.toe.x,
+    pose.frontLeg.toe.y,
+    1.35,
+    DUELIST_ADMIRAL_COL.bootBase,
+    DUELIST_ADMIRAL_COL.lamellarBase,
+    DUELIST_ADMIRAL_COL.bootDark,
+  );
+
+  // 6. Human Head + Tattered 16th-Century Đại Việt Conical Iron-Rimmed Commander Hat (Nón Sắt)
+  const hx = pose.head.x;
+  const hy = pose.head.y;
+  // Human jaw & shadowed face beneath hat brim
+  rig.fillCircle(hx, hy + 0.5, 2.7, DUELIST_ADMIRAL_COL.skinShadow, DUELIST_ADMIRAL_COL.skinBase);
+  // Subtle stoic glowing eye beneath brim shadow
+  rig.setLocalPx(hx + 1.6, hy + 0.2, DUELIST_ADMIRAL_COL.eyeGlow);
+  // Crimson silk chin strap
+  rig.setLocalPx(hx + 0.4, hy + 2.4, DUELIST_ADMIRAL_COL.crimsonHi);
+  // Wide conical iron-rimmed naval officer hat (nón sắt Đại Việt) — sleek, dignified, zero horns!
+  rig.fillQuad(
+    { x: hx - 8.2, y: hy - 1.2 },
+    { x: hx + 8.6, y: hy - 0.8 },
+    { x: hx + 2.6, y: hy - 4.4 },
+    { x: hx - 2.6, y: hy - 4.4 },
+    DUELIST_ADMIRAL_COL.hatBase,
+    DUELIST_ADMIRAL_COL.hatDark,
+  );
+  // Bronze iron-rimmed edge along brim
+  rig.fillCapsule(
+    hx - 8.2,
+    hy - 1.1,
+    hx + 8.6,
+    hy - 0.8,
+    0.75,
+    DUELIST_ADMIRAL_COL.hatRim,
+    DUELIST_ADMIRAL_COL.hatFinial,
+    DUELIST_ADMIRAL_COL.hatDark,
+  );
+  // Conical bronze spike finial & red silk commander plume
+  rig.fillCapsule(
+    hx,
+    hy - 4.2,
+    hx,
+    hy - 7.0,
+    0.85,
+    DUELIST_ADMIRAL_COL.goldTrim,
+    DUELIST_ADMIRAL_COL.hatFinial,
+    DUELIST_ADMIRAL_COL.hatDark,
+  );
+  rig.fillCapsule(
+    hx - 0.4,
+    hy - 6.6,
+    hx - 4.6 + capeWave * 0.4,
+    hy - 4.6,
+    0.9,
+    DUELIST_ADMIRAL_COL.crimsonBase,
+    DUELIST_ADMIRAL_COL.crimsonHi,
+    DUELIST_ADMIRAL_COL.crimsonDark,
+  );
+
+  // 7. Front arm with refined lamellar pauldron + Curved Naval War-Saber (Thanh Long Thủy Đao)
+  rig.fillCircle(
+    pose.frontArm.shoulder.x,
+    pose.frontArm.shoulder.y - 0.3,
+    2.5,
+    DUELIST_ADMIRAL_COL.lamellarBase,
+    DUELIST_ADMIRAL_COL.goldTrim,
+  );
+  rig.fillCapsule(
+    pose.frontArm.shoulder.x,
+    pose.frontArm.shoulder.y,
+    pose.frontArm.elbow.x,
+    pose.frontArm.elbow.y,
+    1.7,
+    DUELIST_ADMIRAL_COL.indigoBase,
+    DUELIST_ADMIRAL_COL.indigoHi,
+    DUELIST_ADMIRAL_COL.indigoDark,
+  );
+  rig.fillCapsule(
+    pose.frontArm.elbow.x,
+    pose.frontArm.elbow.y,
+    pose.frontArm.hand.x,
+    pose.frontArm.hand.y,
+    1.55,
+    DUELIST_ADMIRAL_COL.lamellarBase,
+    DUELIST_ADMIRAL_COL.lamellarHi,
+    DUELIST_ADMIRAL_COL.lamellarDark,
+  );
+  rig.blitRotatedWeapon(pose.saberSocket, THANH_LONG_THUY_DAO_GRID, 1);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // 8. World-space Combat VFX: Guard Glint, Perspective Saber Slash Arcs & Flintlock Muzzle Flash!
+  if (!pose.isDying) {
+    ctx.save();
+    // Shimmering steel guard glint when holding Deflect & Riposte Stance
+    if (pose.isGuarding) {
+      const gx = cx + e.facing * 8;
+      const gy = bottomY - 22;
+      const pulse = 0.72 + Math.sin(time * 18) * 0.28;
+      ctx.strokeStyle = `rgba(226, 232, 240, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(gx - 5, gy);
+      ctx.lineTo(gx + 5, gy);
+      ctx.moveTo(gx, gy - 5);
+      ctx.lineTo(gx, gy + 5);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(pulse * 0.65).toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(gx, gy, 7.5, -1.1, 1.1);
+      ctx.stroke();
+    }
+
+    // 2D perspective slash crescent for Duelist Saber Combo, Dash-Slash & Riposte Thrust!
+    if (pose.isAttacking && pose.slashStyle !== 'none') {
+      ctx.translate(cx, bottomY - 19);
+      ctx.scale(e.facing, 1);
+      if (pose.slashStyle === 'thrust') {
+        // Sharp conical piercing riposte thrust
+        const grad = ctx.createLinearGradient(4, 0, 44, 0);
+        grad.addColorStop(0, 'rgba(94, 234, 212, 0.15)');
+        grad.addColorStop(0.65, 'rgba(226, 232, 240, 0.85)');
+        grad.addColorStop(1, 'rgba(255, 255, 255, 0.98)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.moveTo(4, -5);
+        ctx.lineTo(46, 0);
+        ctx.lineTo(4, 5);
+        ctx.closePath();
+        ctx.fill();
+      } else if (pose.slashStyle === 'diagonal_up') {
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.72)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(4, 2, 27, 0.45, -1.35, true);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.95)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(6, 2, 28, 0.35, -1.25, true);
+        ctx.stroke();
+      } else {
+        // Foreshortened horizontal elliptical crescent (horizontal / spin / dash-slash)
+        const rx = pose.slashStyle === 'spin' ? 34 : 30;
+        const ry = pose.slashStyle === 'spin' ? 10 : 8;
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.65)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.ellipse(8, 0, rx, ry, 0, -Math.PI * 0.72, Math.PI * 0.42);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(248, 250, 252, 0.95)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(10, 0, rx + 1, ry, 0, -Math.PI * 0.58, Math.PI * 0.35);
+        ctx.stroke();
+      }
+    }
+
+    // Blazing gunpowder muzzle flash when firing sidearm flintlock!
+    if (pose.isFlintlock && pose.isAttacking) {
+      const fx = cx + e.facing * 18;
+      const fy = bottomY - 24;
+      const grad = ctx.createRadialGradient(fx, fy, 1, fx, fy, 12);
+      grad.addColorStop(0, 'rgba(255, 250, 210, 0.98)');
+      grad.addColorStop(0.5, 'rgba(251, 146, 60, 0.72)');
+      grad.addColorStop(1, 'rgba(220, 38, 38, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 12, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  return { topY: bottomY + hy - 11 };
+}
+
+// =========================================================================
+// ACT 2 - ZONE 3: ĐẦM LẦY BẠCH ĐẰNG & THỦY CUNG SA ĐỌA SKELETAL RIGS
+// 1. Tướng Đắm Tàu Bạch Đằng (Barnacle-clad heavy anchor-cleaver commander)
+// 2. Xạ Thủ Ngọn Cọc (Hooded bamboo-warbow swamp marksman)
+// 3. Giao Long Con (Serpentine amphibious dragon-kin)
+// 4. Thủy Tinh – Long Vương Sa Đọa (Regal fallen Water God + Intro Cutscene poses)
+// =========================================================================
+
+const TDT_COL = {
+  bronzeDark: hexToAbgr('#221f19'),
+  bronzeBase: hexToAbgr('#4e4633'),
+  bronzeHi: hexToAbgr('#867752'),
+  patina: hexToAbgr('#2a786a'),
+  patinaHi: hexToAbgr('#5eead4'),
+  barnacle: hexToAbgr('#cbd5c0'),
+  seaweed: hexToAbgr('#184534'),
+  robeDark: hexToAbgr('#111f24'),
+  robeBase: hexToAbgr('#1b333a'),
+  ironDark: hexToAbgr('#1c2229'),
+  ironMid: hexToAbgr('#4b5766'),
+  ironHi: hexToAbgr('#94a3b8'),
+  eyeGlow: hexToAbgr('#5eead4'),
+};
+
+export function renderTuongDamTauRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const isDying = e.state === 'dying';
+  const collapseT = isDying ? Math.min(1, Math.max(0, 1 - e.stateTimer / 1.4) * 2.1) : 0;
+  const speed = Math.abs(e.vx);
+  const walkCycle = speed > 4 ? Math.sin(time * 6.5 + e.animTime) : 0;
+  const breathe = Math.sin(time * 2.4 + e.x * 0.03) * 0.8;
+  const sinkY = collapseT * 12;
+
+  const hipX = 0;
+  const hipY = -14 + sinkY + Math.abs(walkCycle) * 0.9;
+  const lean = e.state === 'windup' ? -2.8 : e.state === 'attack' ? 3.8 : 0.6;
+  const chestX = hipX + lean;
+  const chestY = hipY - 12 + breathe * 0.5;
+  const headX = chestX + 1.0;
+  const headY = chestY - 7.5;
+
+  // Heavy greaved legs (back & front)
+  const stride = walkCycle * 4.5;
+  rig.fillCapsule(hipX - 2.5, hipY, hipX - 3.5 - stride * 0.6, -7 + sinkY, 2.2, TDT_COL.bronzeDark, TDT_COL.bronzeBase, TDT_COL.bronzeDark);
+  rig.fillCapsule(hipX - 3.5 - stride * 0.6, -7 + sinkY, hipX - 3 - stride, -1.5, 2.1, TDT_COL.ironDark, TDT_COL.bronzeBase, TDT_COL.bronzeDark);
+  rig.fillCapsule(hipX + 2.5, hipY, hipX + 3.5 + stride * 0.6, -7 + sinkY, 2.3, TDT_COL.bronzeBase, TDT_COL.bronzeHi, TDT_COL.bronzeDark);
+  rig.fillCapsule(hipX + 3.5 + stride * 0.6, -7 + sinkY, hipX + 3.5 + stride, -1.5, 2.2, TDT_COL.bronzeBase, TDT_COL.patina, TDT_COL.bronzeDark);
+
+  // Tattered drenched naval war-skirt & seaweed drape
+  const weedSway = Math.sin(time * 3.4 + e.x * 0.04) * 2.0;
+  rig.fillQuad(
+    { x: hipX - 6, y: hipY - 1 },
+    { x: hipX + 6, y: hipY - 1 },
+    { x: hipX + 7 + weedSway * 0.4, y: -4 + sinkY },
+    { x: hipX - 8 + weedSway * 0.6, y: -3 + sinkY },
+    TDT_COL.robeBase,
+    TDT_COL.robeDark,
+  );
+  rig.fillCapsule(hipX - 5, hipY, hipX - 7 + weedSway, -4 + sinkY, 1.3, TDT_COL.seaweed, TDT_COL.patina, TDT_COL.robeDark);
+
+  // Hulking corroded bronze naval cuirass with encrusted pale barnacles
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 5.4, TDT_COL.bronzeBase, TDT_COL.bronzeHi, TDT_COL.bronzeDark);
+  rig.fillCircle(chestX - 2.2, chestY - 1.5, 3.6, TDT_COL.bronzeBase, TDT_COL.patina);
+  rig.setLocalPx(chestX - 3, chestY - 2, TDT_COL.barnacle);
+  rig.setLocalPx(chestX - 1, chestY + 1, TDT_COL.barnacle);
+  rig.setLocalPx(chestX + 2, chestY - 1, TDT_COL.patinaHi);
+
+  // Corroded naval helmet + twin rusted bronze cheek-guards + glowing drowned eyes
+  rig.fillCircle(headX, headY, 3.8, TDT_COL.bronzeBase, TDT_COL.bronzeHi);
+  rig.fillCapsule(headX - 4.5, headY - 1.5, headX + 4.8, headY - 1.5, 1.2, TDT_COL.patina, TDT_COL.bronzeHi, TDT_COL.bronzeDark);
+  rig.fillCapsule(headX, headY - 3.5, headX - 1, headY - 6.8, 1.0, TDT_COL.bronzeHi, TDT_COL.patinaHi, TDT_COL.bronzeDark);
+  rig.setLocalPx(headX + 2, headY, TDT_COL.eyeGlow);
+  rig.setLocalPx(headX + 3, headY, TDT_COL.eyeGlow);
+
+  // Heavy weapon arm + massive curved Đại Đao Mỏ Neo (Anchor-Cleaver)
+  let armAngle = -0.35;
+  if (e.state === 'windup') armAngle = -2.25;
+  else if (e.state === 'attack') armAngle = 0.88;
+  else if (e.state === 'staggered') armAngle = 0.55;
+  else if (isDying) armAngle = 1.25;
+
+  const shX = chestX + 3.2;
+  const shY = chestY - 1.0;
+  const handX = shX + Math.cos(armAngle) * 8.5;
+  const handY = shY + Math.sin(armAngle) * 8.5;
+  rig.fillCircle(shX, shY, 3.0, TDT_COL.bronzeBase, TDT_COL.patina);
+  rig.fillCapsule(shX, shY, handX, handY, 1.9, TDT_COL.bronzeBase, TDT_COL.bronzeHi, TDT_COL.bronzeDark);
+
+  // Massive Curved Anchor-Cleaver blade extending from hand
+  const tipX = handX + Math.cos(armAngle - 0.12) * 24;
+  const tipY = handY + Math.sin(armAngle - 0.12) * 24;
+  const midX = handX + Math.cos(armAngle - 0.12) * 14;
+  const midY = handY + Math.sin(armAngle - 0.12) * 14;
+  const perpX = -Math.sin(armAngle - 0.12);
+  const perpY = Math.cos(armAngle - 0.12);
+  rig.fillCapsule(handX - Math.cos(armAngle) * 5, handY - Math.sin(armAngle) * 5, tipX, tipY, 1.2, TDT_COL.bronzeDark, TDT_COL.bronzeBase, TDT_COL.bronzeDark);
+  rig.fillQuad(
+    { x: midX - perpX * 1.5, y: midY - perpY * 1.5 },
+    { x: tipX - perpX * 1.0, y: tipY - perpY * 1.0 },
+    { x: tipX + perpX * 5.2, y: tipY + perpY * 5.2 },
+    { x: midX + perpX * 4.5, y: midY + perpY * 4.5 },
+    TDT_COL.ironMid,
+    TDT_COL.ironDark,
+  );
+  // Anchor fluke hook & barnacle-cyan edge gleam
+  rig.fillCapsule(tipX - perpX * 4.2, tipY - perpY * 4.2, tipX + perpX * 5.2, tipY + perpY * 5.2, 1.1, TDT_COL.ironHi, TDT_COL.patinaHi, TDT_COL.ironDark);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  if (e.state === 'attack' && variant === 'normal') {
+    ctx.save();
+    ctx.translate(cx, bottomY - 18);
+    ctx.scale(e.facing, 1);
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.78)';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(8, -2, 30, -1.65, 0.72);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(226, 252, 248, 0.94)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(10, -2, 31, -1.5, 0.62);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  return { topY: bottomY + headY - 11 };
+}
+
+const XTNC_COL = {
+  hoodDark: hexToAbgr('#0f1f1d'),
+  hoodBase: hexToAbgr('#1c3a34'),
+  hoodHi: hexToAbgr('#316358'),
+  cloakMoss: hexToAbgr('#22543d'),
+  clothDark: hexToAbgr('#131b1c'),
+  bamboo: hexToAbgr('#8a723f'),
+  bambooHi: hexToAbgr('#c7ab62'),
+  eyeCore: hexToAbgr('#6ee7b7'),
+  poisonCore: hexToAbgr('#a7f3d0'),
+  poisonEdge: hexToAbgr('#10b981'),
+};
+
+export function renderXaThuNgonCocRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number; bowPos: Vec2 } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const isDying = e.state === 'dying';
+  const collapseT = isDying ? Math.min(1, Math.max(0, 1 - e.stateTimer / 1.4) * 2.1) : 0;
+  const sinkY = collapseT * 10;
+  const breathe = Math.sin(time * 2.8 + e.x * 0.05) * 0.7;
+  const drawFactor = e.state === 'windup' ? 0.95 : e.state === 'attack' ? 0.15 : 0.0;
+
+  const hipX = 0;
+  const hipY = -11 + sinkY;
+  const chestX = hipX + (drawFactor > 0.3 ? -1.4 : 0.4);
+  const chestY = hipY - 8 + breathe;
+  const headX = chestX + 0.8;
+  const headY = chestY - 5.5;
+
+  // Agile perched legs
+  rig.fillCapsule(hipX - 2, hipY, hipX - 3.5, -5 + sinkY, 1.3, XTNC_COL.clothDark, XTNC_COL.hoodDark, XTNC_COL.clothDark);
+  rig.fillCapsule(hipX - 3.5, -5 + sinkY, hipX - 2, -1, 1.2, XTNC_COL.clothDark, XTNC_COL.hoodBase, XTNC_COL.clothDark);
+  rig.fillCapsule(hipX + 2, hipY, hipX + 3.5, -5 + sinkY, 1.4, XTNC_COL.hoodDark, XTNC_COL.hoodBase, XTNC_COL.clothDark);
+  rig.fillCapsule(hipX + 3.5, -5 + sinkY, hipX + 3, -1, 1.2, XTNC_COL.hoodDark, XTNC_COL.hoodBase, XTNC_COL.clothDark);
+
+  // Reed rain cloak (áo tơi đầm lầy) fluttering softly
+  const sway = Math.sin(time * 4.2 + e.x * 0.04) * 1.8;
+  rig.fillQuad(
+    { x: chestX - 2, y: chestY },
+    { x: chestX + 2, y: chestY + 1 },
+    { x: hipX - 1 + sway, y: -3 + sinkY },
+    { x: hipX - 7 + sway, y: -4 + sinkY },
+    XTNC_COL.cloakMoss,
+    XTNC_COL.hoodDark,
+  );
+
+  // Lean torso
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 2.7, XTNC_COL.hoodBase, XTNC_COL.hoodHi, XTNC_COL.hoodDark);
+
+  // Deep pointed swamp hood + glowing venomous eyes
+  rig.fillCircle(headX, headY, 3.0, XTNC_COL.hoodBase, XTNC_COL.hoodHi);
+  rig.fillQuad(
+    { x: headX - 3.5, y: headY - 2 },
+    { x: headX + 2.2, y: headY - 2.6 },
+    { x: headX - 5.2, y: headY - 0.5 },
+    { x: headX - 6.0, y: headY + 2.2 },
+    XTNC_COL.hoodDark,
+    XTNC_COL.hoodHi,
+  );
+  rig.setLocalPx(headX + 2, headY, XTNC_COL.eyeCore);
+
+  // Front arm holding tall curved bamboo warbow
+  const bowX = chestX + 7.5;
+  const bowY = chestY - 0.5;
+  rig.fillCapsule(chestX + 1, chestY, bowX, bowY, 1.2, XTNC_COL.hoodBase, XTNC_COL.hoodHi, XTNC_COL.hoodDark);
+  // Curved bamboo bow limbs
+  rig.fillCapsule(bowX - 2, bowY - 8, bowX + 1.2, bowY - 3, 1.0, XTNC_COL.bamboo, XTNC_COL.bambooHi, XTNC_COL.hoodDark);
+  rig.fillCapsule(bowX + 1.2, bowY - 3, bowX + 1.2, bowY + 3, 1.0, XTNC_COL.bamboo, XTNC_COL.bambooHi, XTNC_COL.hoodDark);
+  rig.fillCapsule(bowX + 1.2, bowY + 3, bowX - 2, bowY + 8, 1.0, XTNC_COL.bamboo, XTNC_COL.bambooHi, XTNC_COL.hoodDark);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // World-space taut bowstring & glowing poison-tipped Tên Độc Hắc Thủy
+  const wBowX = cx + e.facing * bowX;
+  const wBowY = bottomY + bowY;
+  if (variant === 'normal' && !isDying) {
+    const pullX = wBowX - e.facing * (2.5 + drawFactor * 8.5);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(167, 243, 208, 0.72)';
+    ctx.lineWidth = 0.95;
+    ctx.beginPath();
+    ctx.moveTo(wBowX - e.facing * 2, wBowY - 8);
+    ctx.lineTo(pullX, wBowY);
+    ctx.lineTo(wBowX - e.facing * 2, wBowY + 8);
+    ctx.stroke();
+
+    if (drawFactor > 0.2) {
+      ctx.strokeStyle = '#365314';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(pullX, wBowY);
+      ctx.lineTo(wBowX + e.facing * 7, wBowY);
+      ctx.stroke();
+      ctx.fillStyle = '#10b981';
+      ctx.fillRect(Math.round(wBowX + e.facing * 6) - 2, Math.round(wBowY) - 2, 4, 4);
+      ctx.fillStyle = '#d1fae5';
+      ctx.fillRect(Math.round(wBowX + e.facing * 7) - 1, Math.round(wBowY) - 1, 2, 2);
+    }
+    ctx.restore();
+  }
+
+  return {
+    topY: bottomY + headY - 8,
+    bowPos: { x: wBowX + e.facing * 4, y: wBowY },
+  };
+}
+
+const GLC_COL = {
+  scaleDark: hexToAbgr('#082124'),
+  scaleBase: hexToAbgr('#114a4f'),
+  scaleHi: hexToAbgr('#1f7d82'),
+  belly: hexToAbgr('#5b9a8b'),
+  finBase: hexToAbgr('#14b8a6'),
+  finHi: hexToAbgr('#67e8f9'),
+  eyeCore: hexToAbgr('#fef08a'),
+  claw: hexToAbgr('#e2e8f0'),
+};
+
+export function renderGiaoLongConRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number; mouthPos: Vec2 } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const isDying = e.state === 'dying';
+  const collapseT = isDying ? Math.min(1, Math.max(0, 1 - e.stateTimer / 1.4) * 2.1) : 0;
+  const sinkY = collapseT * 9;
+  const slither = Math.sin(time * 7.2 + e.x * 0.05);
+  const whip = e.state === 'attack' ? Math.sin(time * 24) * 7 : slither * 3.5;
+
+  // Serpentine segmented tail curving behind body
+  const t0x = -5;
+  const t0y = -8 + sinkY;
+  const t1x = -12;
+  const t1y = -6 + sinkY + whip * 0.45;
+  const t2x = -19;
+  const t2y = -10 + sinkY - whip * 0.7;
+  const t3x = -24;
+  const t3y = -14 + sinkY + whip * 0.9;
+  rig.fillCapsule(t0x, t0y, t1x, t1y, 2.6, GLC_COL.scaleBase, GLC_COL.scaleHi, GLC_COL.scaleDark);
+  rig.fillCapsule(t1x, t1y, t2x, t2y, 2.0, GLC_COL.scaleBase, GLC_COL.scaleHi, GLC_COL.scaleDark);
+  rig.fillCapsule(t2x, t2y, t3x, t3y, 1.3, GLC_COL.finBase, GLC_COL.finHi, GLC_COL.scaleDark);
+
+  // Arched amphibious serpentine body & pale scaled belly
+  const bodyX = 1;
+  const bodyY = -10 + sinkY + slither * 1.1;
+  const neckX = 8 + (e.state === 'windup' ? -2.2 : e.state === 'attack' ? 3.5 : 0);
+  const neckY = -17 + sinkY - (e.state === 'windup' ? 2.5 : 0);
+  rig.fillCapsule(t0x, t0y, bodyX, bodyY, 3.6, GLC_COL.scaleBase, GLC_COL.scaleHi, GLC_COL.scaleDark);
+  rig.fillCapsule(bodyX, bodyY, neckX, neckY, 3.2, GLC_COL.scaleBase, GLC_COL.belly, GLC_COL.scaleDark);
+
+  // Glowing cyan-emerald dorsal fin spines along back
+  const finPts = [
+    { x: t1x + 1, y: t1y - 2 },
+    { x: t0x + 1, y: t0y - 3 },
+    { x: bodyX, y: bodyY - 4 },
+    { x: neckX - 3, y: neckY - 3 },
+  ];
+  for (const fp of finPts) {
+    rig.fillCapsule(fp.x, fp.y, fp.x - 2.2, fp.y - 3.8, 0.9, GLC_COL.finBase, GLC_COL.finHi, GLC_COL.scaleDark);
+  }
+
+  // Clawed amphibious hind & forelimbs
+  rig.fillCapsule(t0x + 2, t0y + 1, t0x + 4, -1.5, 1.6, GLC_COL.scaleDark, GLC_COL.scaleBase, GLC_COL.scaleDark);
+  rig.fillCapsule(bodyX + 3, bodyY + 1, bodyX + 6 + (e.state === 'attack' ? 4 : 0), -2, 1.7, GLC_COL.scaleBase, GLC_COL.scaleHi, GLC_COL.scaleDark);
+  rig.setLocalPx(bodyX + 7, -2, GLC_COL.claw);
+  rig.setLocalPx(bodyX + 8, -3, GLC_COL.claw);
+
+  // Horned dragon-kin snout & snapping jaw
+  const headX = neckX + 3.5;
+  const headY = neckY - 1.5;
+  rig.fillCapsule(neckX, neckY, headX + 4, headY, 2.7, GLC_COL.scaleBase, GLC_COL.scaleHi, GLC_COL.scaleDark);
+  rig.fillCapsule(headX - 1, headY - 2, headX - 5, headY - 6, 0.95, GLC_COL.finBase, GLC_COL.finHi, GLC_COL.scaleDark);
+  rig.setLocalPx(headX + 1, headY - 1, GLC_COL.eyeCore);
+  rig.setLocalPx(headX + 2, headY - 1, GLC_COL.eyeCore);
+  if (e.state === 'windup' || e.state === 'attack') {
+    // Open water-jet maw glowing bright cyan
+    rig.fillCapsule(headX + 1, headY + 2, headX + 5, headY + 3.5, 1.1, GLC_COL.scaleDark, GLC_COL.scaleBase, GLC_COL.scaleDark);
+    rig.setLocalPx(headX + 4, headY + 1, GLC_COL.finHi);
+  }
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  if (e.state === 'attack' && variant === 'normal') {
+    ctx.save();
+    ctx.translate(cx, bottomY - 12);
+    ctx.scale(e.facing, 1);
+    ctx.strokeStyle = 'rgba(103, 232, 249, 0.78)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.ellipse(10, 0, 22, 6, 0, -Math.PI * 0.6, Math.PI * 0.45);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  return {
+    topY: bottomY + headY - 9,
+    mouthPos: { x: cx + e.facing * (headX + 6), y: bottomY + headY + 1 },
+  };
+}
+
+const TT_COL = {
+  armorDark: hexToAbgr('#0c1724'),
+  armorBase: hexToAbgr('#19334d'),
+  armorHi: hexToAbgr('#2b587a'),
+  goldDark: hexToAbgr('#6e5322'),
+  goldBase: hexToAbgr('#b88b37'),
+  goldHi: hexToAbgr('#f2d06b'),
+  capeDark: hexToAbgr('#081f26'),
+  capeBase: hexToAbgr('#0f3d47'),
+  capeTrim: hexToAbgr('#22d3ee'),
+  skin: hexToAbgr('#c5d4d6'),
+  skinShade: hexToAbgr('#7f989e'),
+  coralCrown: hexToAbgr('#2dd4bf'),
+  coralTip: hexToAbgr('#a5f3fc'),
+  eyeCore: hexToAbgr('#67e8f9'),
+  eyeWhite: hexToAbgr('#ffffff'),
+  tridentShaft: hexToAbgr('#403425'),
+  tridentGold: hexToAbgr('#d4a744'),
+  tridentGlow: hexToAbgr('#22d3ee'),
+  tridentCore: hexToAbgr('#ecfeff'),
+};
+
+export function renderThuyTinhRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number; tridentTip: Vec2 } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const isDying = e.state === 'dying';
+  const collapseT = isDying ? Math.min(1, Math.max(0, 1 - e.stateTimer / 1.4) * 2.1) : 0;
+  const isP2 = Boolean(e.phase2Triggered);
+  const introPose = e.introPose ?? 'none';
+  const isLaughing = introPose === 'throne_laugh';
+  const isPointing = introPose === 'point_trident';
+  const isLeaping = introPose === 'leap_down';
+  const isAerial = Boolean(e.aerialPhase);
+
+  const speed = Math.abs(e.vx);
+  const walkCycle = speed > 6 && !isAerial && introPose === 'none' ? Math.sin(time * 7.2 + e.animTime) : 0;
+  const laughShake = isLaughing ? Math.sin(time * 26) * 1.4 : 0;
+  const breathe = Math.sin(time * 2.6) * 0.9;
+  const floatHover = isAerial ? Math.sin(time * 6.5) * 3.0 : 0;
+  const sinkY = collapseT * 18;
+
+  const hipX = 0;
+  const hipY = -19 + sinkY + floatHover + Math.abs(walkCycle) * 0.8;
+  const torsoLean = isLaughing
+    ? -3.0
+    : isPointing
+      ? 2.2
+      : e.state === 'windup'
+        ? -2.5
+        : e.state === 'attack'
+          ? 4.2
+          : 0.4;
+  const chestX = hipX + torsoLean;
+  const chestY = hipY - 14 + breathe * 0.5 + laughShake * 0.6;
+  const headX = chestX + (isLaughing ? -1.8 : 0.8);
+  const headY = chestY - 8.5 + (isLaughing ? -1.4 + Math.abs(laughShake) * 0.7 : 0);
+
+  // Flowing regal sea-mist & deep-teal cape billowing behind the Water God
+  const capeWave = Math.sin(time * (isP2 ? 6.4 : 3.6)) * (isP2 ? 5.2 : 3.2);
+  rig.fillQuad(
+    { x: chestX - 3, y: chestY - 1 },
+    { x: chestX + 1, y: chestY + 2 },
+    { x: hipX - 6 + capeWave * 0.7, y: -3 + sinkY + floatHover },
+    { x: hipX - 14 + capeWave, y: -5 + sinkY + floatHover },
+    TT_COL.capeBase,
+    TT_COL.capeDark,
+  );
+  rig.fillCapsule(
+    hipX - 13 + capeWave,
+    -5 + sinkY + floatHover,
+    hipX - 6 + capeWave * 0.7,
+    -3 + sinkY + floatHover,
+    0.85,
+    TT_COL.capeTrim,
+    TT_COL.coralTip,
+    TT_COL.capeDark,
+  );
+
+  // Tall regal armored legs (smooth heroic stride or floating aerial tuck)
+  const stride = isLeaping ? 5 : walkCycle * 6;
+  const legLift = isAerial || isLeaping ? -3.5 : 0;
+  rig.fillCapsule(hipX - 2, hipY, hipX - 3 - stride * 0.6, -9 + sinkY + floatHover + legLift, 2.0, TT_COL.armorDark, TT_COL.armorBase, TT_COL.armorDark);
+  rig.fillCapsule(hipX - 3 - stride * 0.6, -9 + sinkY + floatHover + legLift, hipX - 2.5 - stride, -1.5 + floatHover + legLift, 1.8, TT_COL.goldDark, TT_COL.armorBase, TT_COL.armorDark);
+  rig.fillCapsule(hipX + 2, hipY, hipX + 3 + stride * 0.6, -9 + sinkY + floatHover, 2.1, TT_COL.armorBase, TT_COL.armorHi, TT_COL.armorDark);
+  rig.fillCapsule(hipX + 3 + stride * 0.6, -9 + sinkY + floatHover, hipX + 3.2 + stride, -1.5 + floatHover, 1.9, TT_COL.armorBase, TT_COL.goldBase, TT_COL.armorDark);
+
+  // Imperial sea-gold & deep indigo lamellar war-skirt (tassets)
+  rig.fillQuad(
+    { x: hipX - 5.5, y: hipY - 1 },
+    { x: hipX + 5.5, y: hipY - 1 },
+    { x: hipX + 6.5, y: hipY + 9 },
+    { x: hipX - 6.5, y: hipY + 9 },
+    TT_COL.armorBase,
+    TT_COL.armorDark,
+  );
+  rig.fillCapsule(hipX - 5.5, hipY, hipX + 5.5, hipY, 1.25, TT_COL.goldBase, TT_COL.goldHi, TT_COL.goldDark);
+
+  // Regal imperial torso with dragon-scale cuirass & coral-gold pauldrons
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 4.7, TT_COL.armorBase, TT_COL.armorHi, TT_COL.armorDark);
+  // Sea-gold chest plate emblem & cyan spirit core
+  rig.fillCapsule(chestX - 2, chestY + 2, chestX + 3, chestY + 2, 1.4, TT_COL.goldBase, TT_COL.goldHi, TT_COL.goldDark);
+  rig.setLocalPx(chestX + 1, chestY + 2, TT_COL.tridentGlow);
+  rig.setLocalPx(chestX + 2, chestY + 2, TT_COL.tridentCore);
+
+  // Back arm (raised slightly during mocking laugh or spellcasting)
+  const backShX = chestX - 3;
+  const backShY = chestY - 1;
+  const backHandX = isLaughing ? backShX - 4 : e.bossMove === 'thuy_tinh_meteor_rain' || e.bossMove === 'thuy_tinh_storm_lightning' ? backShX + 2 : backShX - 5;
+  const backHandY = isLaughing ? backShY + 6 : e.bossMove === 'thuy_tinh_meteor_rain' || e.bossMove === 'thuy_tinh_storm_lightning' ? backShY - 12 : backShY + 7;
+  rig.fillCapsule(backShX, backShY, backHandX, backHandY, 1.6, TT_COL.armorDark, TT_COL.armorBase, TT_COL.armorDark);
+
+  // Regal pale-skinned face (tilted back when laughing!) + Coral-Jade Horned Dragon Crown
+  rig.fillCircle(headX, headY, 3.6, TT_COL.skin, TT_COL.skinShade);
+  // Piercing glowing pale-cyan eyes
+  rig.setLocalPx(headX + 2, headY - (isLaughing ? 1 : 0), TT_COL.eyeCore);
+  rig.setLocalPx(headX + 3, headY - (isLaughing ? 1 : 0), TT_COL.eyeWhite);
+  // Imperial Dragon-Coral Crown + curving jade sea-dragon horns
+  rig.fillCapsule(headX - 4.2, headY - 2.6, headX + 4.2, headY - 2.6, 1.3, TT_COL.goldBase, TT_COL.goldHi, TT_COL.goldDark);
+  rig.fillCapsule(headX - 2.5, headY - 3.5, headX - 6.8, headY - 10.5, 1.15, TT_COL.coralCrown, TT_COL.coralTip, TT_COL.armorDark);
+  rig.fillCapsule(headX + 2.0, headY - 3.5, headX + 6.5, headY - 10.5, 1.15, TT_COL.coralCrown, TT_COL.coralTip, TT_COL.armorDark);
+  rig.fillCapsule(headX, headY - 3.8, headX, headY - 9.2, 1.1, TT_COL.goldHi, TT_COL.coralTip, TT_COL.goldDark);
+
+  // Front arm + Ornate Shoulder Pauldron + THẦN KÍCH TRẤN THỦY (3-Pronged Imperial Dragon Trident!)
+  const shX = chestX + 3.2;
+  const shY = chestY - 1.2;
+  let tridentAngle = -0.55; // default composed stance
+  if (introPose === 'throne_idle' || introPose === 'throne_laugh') {
+    // Leaning casually upright on Thần Kích Trấn Thủy
+    tridentAngle = 1.48;
+  } else if (introPose === 'leap_down') {
+    tridentAngle = -0.95;
+  } else if (introPose === 'point_trident') {
+    // Pointed straight at the player's throat!
+    tridentAngle = 0.0;
+  } else if (isDying) {
+    tridentAngle = 1.35;
+  } else if (e.state === 'staggered') {
+    tridentAngle = 0.72;
+  } else if (e.state === 'windup') {
+    if (e.bossMove === 'thuy_tinh_beam' || e.bossMove === 'thuy_tinh_crescents') {
+      tridentAngle = -0.18;
+    } else if (e.bossMove === 'thuy_tinh_meteor_rain' || e.bossMove === 'thuy_tinh_tsunami' || e.bossMove === 'thuy_tinh_storm_lightning') {
+      tridentAngle = -1.57; // held high summoning sky orbs / tsunami / lightning!
+    } else if (e.bossMove === 'thuy_tinh_aerial_assault') {
+      tridentAngle = 0.78; // aimed diagonally downward from mid-air!
+    } else {
+      tridentAngle = -1.95;
+    }
+  } else if (e.state === 'attack') {
+    if (e.bossMove === 'thuy_tinh_beam' || e.bossMove === 'thuy_tinh_crescents') {
+      tridentAngle = 0.0;
+    } else if (e.bossMove === 'thuy_tinh_combo') {
+      const swing = e.comboSwingIndex ?? 0;
+      tridentAngle = swing === 1 ? -0.95 : swing === 2 ? 0.05 : 0.75;
+    } else if (e.bossMove === 'thuy_tinh_aerial_assault') {
+      tridentAngle = 1.05;
+    } else {
+      tridentAngle = -1.25;
+    }
+  }
+
+  const armDirAngle = introPose === 'throne_idle' || introPose === 'throne_laugh' ? 0.42 : tridentAngle * 0.75;
+  const handX = shX + Math.cos(armDirAngle) * 9.5;
+  const handY = shY + Math.sin(armDirAngle) * 9.5;
+  rig.fillCircle(shX, shY, 3.0, TT_COL.goldBase, TT_COL.goldHi);
+  rig.fillCapsule(shX, shY, handX, handY, 1.85, TT_COL.armorBase, TT_COL.armorHi, TT_COL.armorDark);
+
+  // Draw Thần Kích Trấn Thủy trident shaft & 3-pronged glowing jade-cyan dragon head
+  const dirX = Math.cos(tridentAngle);
+  const dirY = Math.sin(tridentAngle);
+  const perpX = -dirY;
+  const perpY = dirX;
+  const buttX = handX - dirX * 14;
+  const buttY = handY - dirY * 14;
+  const headBaseX = handX + dirX * 20;
+  const headBaseY = handY + dirY * 20;
+  const tipX = handX + dirX * 33;
+  const tipY = handY + dirY * 33;
+
+  // Long dark-bronze imperial shaft
+  rig.fillCapsule(buttX, buttY, headBaseX, headBaseY, 1.1, TT_COL.tridentShaft, TT_COL.tridentGold, TT_COL.armorDark);
+  // Ornate golden dragon cross-collar at trident head base
+  rig.fillCapsule(
+    headBaseX - perpX * 5.2,
+    headBaseY - perpY * 5.2,
+    headBaseX + perpX * 5.2,
+    headBaseY + perpY * 5.2,
+    1.25,
+    TT_COL.tridentGold,
+    TT_COL.goldHi,
+    TT_COL.goldDark,
+  );
+  // Center main spear prong
+  rig.fillCapsule(headBaseX, headBaseY, tipX, tipY, 1.15, TT_COL.tridentGlow, TT_COL.tridentCore, TT_COL.armorDark);
+  // Flanking curved outer prongs (Left & Right)
+  rig.fillCapsule(
+    headBaseX - perpX * 4.8,
+    headBaseY - perpY * 4.8,
+    headBaseX + dirX * 9.5 - perpX * 4.0,
+    headBaseY + dirY * 9.5 - perpY * 4.0,
+    0.95,
+    TT_COL.tridentGlow,
+    TT_COL.tridentCore,
+    TT_COL.armorDark,
+  );
+  rig.fillCapsule(
+    headBaseX + perpX * 4.8,
+    headBaseY + perpY * 4.8,
+    headBaseX + dirX * 9.5 + perpX * 4.0,
+    headBaseY + dirY * 9.5 + perpY * 4.0,
+    0.95,
+    TT_COL.tridentGlow,
+    TT_COL.tridentCore,
+    TT_COL.armorDark,
+  );
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // World-space aura VFX: Mocking laugh dark-cyan aura ripples, Phase 2 levitating water vortex, & Trident combo arcs
+  if (variant === 'normal' && !isDying) {
+    ctx.save();
+    if (isLaughing) {
+      // Dark-cyan mocking aura ripples radiating outward from Thủy Tinh on his coral throne
+      for (let r = 0; r < 3; r++) {
+        const phase = (time * 1.6 + r * 0.33) % 1;
+        const rad = 14 + phase * 38;
+        ctx.strokeStyle = `rgba(34, 211, 238, ${((1 - phase) * 0.62).toFixed(2)})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(cx, bottomY - 26, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    if (isP2 || isAerial) {
+      // Swirling Phase 2 "Cuồng Nộ Thủy Thần" dark-cyan water vortex under/around Thủy Tinh!
+      const vortexGrad = ctx.createRadialGradient(cx, bottomY - 12, 4, cx, bottomY - 12, isAerial ? 36 : 26);
+      vortexGrad.addColorStop(0, 'rgba(34, 211, 238, 0.42)');
+      vortexGrad.addColorStop(0.55, 'rgba(13, 148, 136, 0.22)');
+      vortexGrad.addColorStop(1, 'rgba(6, 36, 40, 0)');
+      ctx.fillStyle = vortexGrad;
+      ctx.beginPath();
+      ctx.arc(cx, bottomY - 12, isAerial ? 36 : 26, 0, Math.PI * 2);
+      ctx.fill();
+
+      for (let v = 0; v < 3; v++) {
+        const yOff = bottomY - 2 - v * 9;
+        const rx = (isAerial ? 26 : 18) - v * 3 + Math.sin(time * 9 + v) * 2;
+        ctx.strokeStyle = v === 0 ? 'rgba(165, 243, 252, 0.72)' : 'rgba(34, 211, 238, 0.55)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, yOff, rx, 4.5, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    if (e.state === 'attack' && e.bossMove === 'thuy_tinh_combo') {
+      ctx.translate(cx, bottomY - 24);
+      ctx.scale(e.facing, 1);
+      const swing = e.comboSwingIndex ?? 0;
+      ctx.strokeStyle = isP2 ? 'rgba(56, 189, 248, 0.84)' : 'rgba(34, 211, 238, 0.78)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      if (swing === 2) {
+        // Lunging horizontal thrust wave
+        ctx.moveTo(8, 0);
+        ctx.lineTo(48, 0);
+      } else if (swing === 1) {
+        // Upward water-spout uppercut arc
+        ctx.arc(8, 4, 34, 0.55, -1.45, true);
+      } else {
+        // Horizontal trident sweep
+        ctx.ellipse(10, 0, 38, 10, 0, -Math.PI * 0.7, Math.PI * 0.45);
+      }
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(236, 254, 255, 0.96)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  return {
+    topY: bottomY + headY - 14,
+    tridentTip: {
+      x: cx + e.facing * tipX,
+      y: bottomY + tipY,
+    },
+  };
+}
 

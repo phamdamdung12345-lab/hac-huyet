@@ -10,14 +10,20 @@ import {
   EnemyEntity,
   HerbDefinition,
   HerbId,
+  InfusionEmberDefinition,
+  InfusionEmberId,
   LavaZone,
   LightningHazard,
   MapId,
   MudZone,
   Platform,
   PlayerAttributes,
+  RangedWeaponDefinition,
+  RangedWeaponId,
   RecipeDefinition,
   RecipeId,
+  RingDefinition,
+  RingId,
   ShrineLocation,
   SpellDefinition,
   SpellId,
@@ -25,8 +31,12 @@ import {
   StatKey,
   UpgradeMaterialDefinition,
   UpgradeMaterialId,
+  WeaponArchetype,
+  WeaponAttackMoveSpec,
   WeaponDefinition,
   WeaponId,
+  WeaponInfusionDefinition,
+  WeaponInfusionId,
   WorldItem,
 } from './types';
 
@@ -107,18 +117,121 @@ export const NAM_THIEN_PORTAL_X = 12550;
 export const OLD_MAN_NPC_X = 12370; // Ông Lão Quét Lá bí ẩn xuất hiện trước Nam Thiên Môn sau khi Song Trùm gục ngã
 
 // =====================================================================
-// ACT 2 - ZONE 1: BÌA RỪNG TẢN VIÊN & THÁNH ĐỊA ĐỀN TẢN VIÊN (X: 0 - 4200)
+// ACT 2 - ZONE 1: BÌA RỪNG TẢN VIÊN (0-2000), THUNG LŨNG SUỐI RÊU (2000-4400) & THÁNH ĐỊA ĐỀN TẢN VIÊN (4400-6800)
 // =====================================================================
-export const ACT2_WIDTH = 4200;
+export const ACT2_WIDTH = 6800;
 export const ACT2_SPAWN_X = 210;
 export const ACT2_CHEST_KHOI_LON_X = 1480; // Overgrown forest ruin chest with first Khối Thần Thiết Lớn
-export const ACT2_SANCTUARY_START_X = 2000; // Golden protective barrier boundary of Đền Tản Viên
-export const ACT2_SHRINE_X = 2600; // Lư Hương Đền Tản Viên
-export const ACT2_BLACKSMITH_X = 2950; // NPC Lão Tượng Thần (Blacksmith & Boss Soul Ash Forge)
-export const ACT2_TAOIST_X = 3350; // NPC Đạo Sĩ Thủ Đền (Sơn Tinh – Thủy Tinh – Hắc Linh Lore)
-export const ACT2_EXIT_GATE_X = 4135; // Stone archway leading to Cánh Đồng Trầm Thủy (Zone 2)
+export const ACT2_VALLEY_START_X = 2000; // Start of Thung Lũng Suối Rêu & Phế Tích Cổ Tự
+export const ACT2_CHEST_KHOI_LON_VALLEY1_X = 2740; // Mossy temple ruin chest #1 in Thung Lũng Suối Rêu
+export const ACT2_SHRINE_SUOI_REU_X = 3100; // Checkpoint Shrine: Lư Hương Suối Rêu
+export const ACT2_CHEST_KHOI_LON_VALLEY2_X = 4065; // Mossy temple ruin chest #2 before Tam Quan
+export const ACT2_SANCTUARY_START_X = 4400; // Golden protective barrier boundary of Đền Tản Viên
+export const ACT2_SHRINE_X = 5000; // Lư Hương Đền Tản Viên
+export const ACT2_BLACKSMITH_X = 5350; // NPC Lão Tượng Thần (Blacksmith, Weapon Shop & Boss Soul Ash Forge)
+export const ACT2_TAOIST_X = 5750; // NPC Đạo Sĩ Thủ Đền (Sơn Tinh – Thủy Tinh – Hắc Linh Lore)
+export const ACT2_EXIT_GATE_X = 6735; // Stone archway leading to Cánh Đồng Trầm Thủy (Zone 2)
 export const AREA_BANNER_DURATION_SEC = 3.2; // Dark Souls-style Area Title Banner duration
 export const BLACKSMITH_MAX_UPGRADE_LEVEL = 6; // Lão Tượng Thần reinforces gear up to +6 in Act 2
+
+// =====================================================================
+// ACT 2 - ZONE 2: CÁNH ĐỒNG TRẦM THỦY (THE SUNKEN FLOODPLAINS, X: 0 - 8400)
+// =====================================================================
+export const ACT2_Z2_WIDTH = 8400;
+export const ACT2_Z2_WATER_SURFACE_Y = GROUND_Y - 12; // 212 — continuous deep floodwater waterline across all of Zone 2
+export const ACT2_Z2_DRY_GROUND_Y = GROUND_Y - 26; // 198 — raised dry dikes, courtyards & dam aprons visibly above waterSurfaceY
+export const ACT2_Z2_RIVERBED_Y = GROUND_Y + 4; // 228 — sunken riverbed below waterSurfaceY so deep Hắc Thủy fills low gaps
+export const ACT2_Z2_SPAWN_X = 95;
+export const ACT2_Z2_STAGE2_X = 1800; // Xóm Chài Nổi & Bến Đò Sương Mù
+export const ACT2_Z2_STAGE3_X = 4000; // Quần Thể Đình Cổ & Tháp Chuông Chìm
+export const ACT2_Z2_STAGE4_X = 6200; // Đập Tràn Cổ & Cửa Cống Bạch Đằng
+export const ACT2_Z2_SHRINE1_X = 250; // Lư Hương Đầu Đê
+export const ACT2_Z2_CORPSE_X = 680; // Fallen soldier corpse: Cuộn Công Thức + 3x Đan Giải Độc Hắc Thủy
+export const ACT2_Z2_BRIDGE_CHEST_X = 1480; // Hidden chest under broken bridge: 1x Khối Thần Thiết Lớn
+export const ACT2_Z2_SEALED_DOCK_X = 2800; // Bến Đò Sương Mù Phong Ấn (Sealed Sub-Area Anchor)
+export const ACT2_Z2_FERRYMAN_X = 3550; // NPC Lão Lái Đò Mù (Wandering Merchant)
+export const ACT2_Z2_FERRYMAN_Y = 128; // Flooded watchtower roof Y
+export const ACT2_Z2_SHRINE2_X = 4150; // Lư Hương Đình Ngập Nước
+export const ACT2_Z2_SHRINE2_Y = 188; // Raised wooden shrine deck Y
+export const ACT2_Z2_BELL_CHAIN_X = 5100; // Bell Tower strikeable chain mechanism (drops drawbridge shortcut)
+export const ACT2_Z2_BELL_CHAIN_Y = 112;
+export const ACT2_Z2_BELL_CHEST_X = 5185; // Bell Tower chest: 2x Khối Thần Thiết Lớn + Thủy Hành Phù
+export const ACT2_Z2_BELL_CHEST_Y = 74;
+export const ACT2_Z2_MINIBOSS_X = 6900; // Quảng trường Đập Tràn Cổ — Đô Đốc Thủy Binh Trần Hắc Thủy
+export const ACT2_Z2_WINCH_X = 7400; // Trục Tời Thủy Lực (triggers 2-fiend ambush + opens sluice gate)
+export const ACT2_Z2_SLUICE_GATE_X = 8250; // Heavy iron sluice gate
+export const ACT2_Z2_EXIT_PORTAL_X = 8350; // Zone 3 Exit Portal: Tiến Xuống Đầm Lầy Bạch Đằng
+export const HAC_THUY_DAMAGE_PER_SEC = 4.0; // -4 HP/sec base corrosion damage
+export const HAC_THUY_SLOW_PENALTY = 0.35; // -35% move speed in deep Hắc Thủy
+export const HAC_THUY_RESIST_DURATION_SEC = 30.0; // 30s immunity from Đan Giải Độc Hắc Thủy
+export const FERRYMAN_PRICES = {
+  dan_giai_doc_hac_thuy: 85,
+  hoa_u_lan: 110,
+  giap_vay_giao_long: 1650,
+} as const;
+
+// =====================================================================
+// ACT 2 - ZONE 3: ĐẦM LẦY BẠCH ĐẰNG & THỦY CUNG SA ĐỌA (X: 0 - 8400)
+// =====================================================================
+export const ACT2_Z3_WIDTH = 8400;
+export const ACT2_Z3_WATER_SURFACE_Y = 206; // Continuous deep Hắc Thủy surface spanning the entire bottom of Zone 3
+export const ACT2_Z3_SWAMP_FLOOR_Y = 252; // Sunken riverbed & root cavern floor (deep Hắc Thủy wading)
+export const ACT2_Z3_DRY_DECK_Y = 186; // Raised piers, mudbanks & tilted shipwreck decks above waterline
+export const ACT2_Z3_ARENA_FLOOR_Y = 212; // Ankle-deep flooded dragon courtyard floor in Boss Arena
+export const ACT2_Z3_SPAWN_X = 120;
+export const ACT2_Z3_STAGE2_X = 2100; // Nghĩa Địa Chiến Thuyền
+export const ACT2_Z3_STAGE3_X = 4400; // Rừng Đước Chằng Chịt
+export const ACT2_Z3_STAGE4_X = 6600; // Cửa Thủy Cung & Đấu Trường Thủy Tinh
+export const ACT2_Z3_SHRINE1_X = 250; // Lư Hương Bến Cọc (Stage 1 wooden pier)
+export const ACT2_Z3_DAN_DA_X = 3300; // Sealed Sub-Area Anchor: Đàn Đá Dưới Đáy Đầm
+export const ACT2_Z3_SHRINE2_X = 4550; // Lư Hương Rừng Đước (Stage 3 high mangrove treehouse)
+export const ACT2_Z3_SHRINE2_Y = 94;
+export const ACT2_Z3_SHORTCUT_WINCH_X = 5700; // Strikeable rope winch dropping mangrove gangplank shortcut
+export const ACT2_Z3_SHORTCUT_WINCH_Y = 108;
+export const ACT2_Z3_SECRET_CHEST_X = 6100; // Hidden Lower Root Cavern Heavy Iron Chest (Hạt Giống Cổ Thụ + Ngọc Bội Long Vương)
+export const ACT2_Z3_DRAGON_ARCH_X = 7180; // Sunken carved-stone dragon archway
+export const ACT2_Z3_BOSS_TRIGGER_X = 7300; // Thủy Tinh Boss Intro Cutscene trigger & Arena West Fog Gate
+export const ACT2_Z3_ARENA_LEFT_X = 7300;
+export const ACT2_Z3_ARENA_RIGHT_X = 8320;
+export const ACT2_Z3_SHRINE3_X = 7810; // Lư Hương Thủy Cung (ignites after defeating Thủy Tinh)
+export const ACT2_Z3_BOSS_THRONE_X = 7940; // Sunken coral throne/pillar where Thủy Tinh awaits
+export const ACT2_Z3_EXIT_GATE_X = 8350; // Zone 4 Exit Gate: Rừng Thiêng Cháy Rụi
+export const ACT2_Z3_ARENA_LEFT_PILLAR = { x: 7415, y: 148, w: 150, h: 12 };
+export const ACT2_Z3_ARENA_RIGHT_PILLAR = { x: 8075, y: 148, w: 150, h: 12 };
+
+export interface BachDangStake {
+  x: number;
+  topY: number;
+  angleDeg: number; // 55°–75° iconic diagonal river stake angle
+  thickness: number;
+  ironTip: boolean;
+}
+
+// Iconic Bạch Đằng Iron-Tipped River Stakes (Cọc Gỗ Bạch Đằng) jutting diagonally from the deep swamp
+export const ACT2_Z3_STAKES: BachDangStake[] = [
+  { x: 420, topY: 138, angleDeg: 66, thickness: 10, ironTip: true },
+  { x: 515, topY: 120, angleDeg: 70, thickness: 11, ironTip: true },
+  { x: 640, topY: 146, angleDeg: 60, thickness: 10, ironTip: true },
+  { x: 790, topY: 106, angleDeg: 72, thickness: 12, ironTip: true },
+  { x: 960, topY: 132, angleDeg: 64, thickness: 10, ironTip: true },
+  { x: 1185, topY: 96, angleDeg: 68, thickness: 12, ironTip: true },
+  { x: 1380, topY: 124, angleDeg: 58, thickness: 10, ironTip: true },
+  { x: 1620, topY: 104, angleDeg: 73, thickness: 11, ironTip: true },
+  { x: 1845, topY: 136, angleDeg: 62, thickness: 11, ironTip: true },
+  { x: 2040, topY: 118, angleDeg: 69, thickness: 10, ironTip: true },
+  { x: 2360, topY: 134, angleDeg: 65, thickness: 11, ironTip: true },
+  { x: 2680, topY: 112, angleDeg: 74, thickness: 12, ironTip: true },
+  { x: 3010, topY: 142, angleDeg: 57, thickness: 10, ironTip: true },
+  { x: 3440, topY: 122, angleDeg: 67, thickness: 11, ironTip: true },
+  { x: 3780, topY: 102, angleDeg: 71, thickness: 12, ironTip: true },
+  { x: 4120, topY: 130, angleDeg: 63, thickness: 11, ironTip: true },
+  { x: 4860, topY: 140, angleDeg: 61, thickness: 10, ironTip: true },
+  { x: 5280, topY: 124, angleDeg: 72, thickness: 11, ironTip: true },
+  { x: 5890, topY: 138, angleDeg: 59, thickness: 10, ironTip: true },
+  { x: 6440, topY: 118, angleDeg: 68, thickness: 12, ironTip: true },
+  { x: 6860, topY: 126, angleDeg: 64, thickness: 11, ironTip: true },
+  { x: 7060, topY: 144, angleDeg: 70, thickness: 10, ironTip: true },
+];
 
 export const NAM_THIEN_STATUE_POEM = [
   'Cửu thiên huyền lôi giáng, bất động tức hóa trần.',
@@ -189,13 +302,16 @@ export const GRAPPLE_LAUNCH_VY = -520; // Strong upward release velocity to clea
 export const GHOST_LANTERN_RESPAWN_SEC = 1.8;
 export const DEATH_SLOWMO_SEC = 0.35;
 export const DEATH_BANNER_DURATION_SEC = 2.8;
+export const BASE_GOURD_CHARGES = 3;
 export const GOURD_HEAL_AMOUNT = 48;
+export const GOURD_POTENCY_BONUS_PER_LEVEL = 22;
 export const GOURD_MANA_RESTORE_AMOUNT = 42; // Restored when Hoa U Lan is steeped in Bình Hồ Lô
 export const DASH_COOLDOWN_SEC = 0.8; // 0.8s Soulslike dash cooldown
 export const DRINK_DURATION_SEC = 1.0; // 1.0s committed gourd drinking animation
 export const DRINK_SPEED_MULTIPLIER = 0.4; // 60% slower limping walk while drinking
 export const MAX_UPGRADE_LEVEL = 10; // Dark Souls-style +1 to +10 unlocked across all Acts
-export const REGULAR_ENEMY_HERB_DROP_CHANCE = 0.22; // Balanced 20%-25% standard herb drop rate
+export const REGULAR_ENEMY_HERB_DROP_CHANCE = 0.2; // 20% biome-appropriate herb drop rate from regular enemies
+export const HERB_SHRINE_REGROWTH_CHANCE = 0.2; // 20% regrowth roll per harvested wild herb node when resting at a Shrine
 export const SUBSEQUENT_QUY_SAI_SHARD_DROP_CHANCE = 0.05; // 5% shard drop rate after first guaranteed Quỷ Sai
 export const DAMAGE_TRAIL_HOLD_SEC = 0.45; // Elden Ring-style golden-yellow damage trail hold duration
 export const DAMAGE_TRAIL_SHRINK_RATIO = 0.9; // Smooth drain speed (fraction of maxHp per second)
@@ -282,8 +398,8 @@ export const STAT_DEFINITIONS: Record<
   intelligence: {
     name: 'Trí Tuệ',
     code: 'INT',
-    benefit: '+10 Linh Lực (Mana) · +5% Phép Thuật',
-    detail: 'Mở rộng bể Linh Lực và gia tăng uy lực Bùa Ngải / Thần Thuật / Hắc Thuật cho các Hồi kế tiếp.',
+    benefit: '+10 Linh Lực · +5% Phép Thuật · Mở Ô Phép (14/18/22)',
+    detail: 'Mở rộng bể Linh Lực, tăng uy lực Đạo Thuật và khai mở thêm Ô Phép ghi nhớ (10–13: 1 ô · 14–17: 2 ô · 18–21: 3 ô · 22+: 4 ô).',
     accent: '#82c8ff',
   },
 };
@@ -299,6 +415,60 @@ export const ARMOR_DEFINITIONS: Record<ArmorId, ArmorDefinition> = {
     description: 'Chiến bào vải gai nhuốm tro tàn phương Nam, nhẹ bẫng theo từng bước lướt.',
     lore: 'Chiếc chiến bào vảy cá thấm khói lửa cố quốc, tà áo rách tả tơi sau trăm trận sinh tử. Đường chỉ bạc xưa nay đã phai màu, chỉ còn vương mùi mưa gió biên ải và lời thề chưa dứt của kẻ tử trận.',
   },
+  giap_vai_day_hanh_gia: {
+    id: 'giap_vai_day_hanh_gia',
+    name: 'Giáp Vải Đay Hành Giả',
+    weightClass: 'Giáp Nhẹ Linh Hoạt',
+    enduranceRequired: 10,
+    baseDamageReduction: 0.08,
+    baseMudResistance: 0.1,
+    staminaRegenBonus: 0.18,
+    dodgeDurationMult: 1.22,
+    price: 750,
+    description:
+      'Áo choàng mũ trùm dệt từ sợi đay núi nhuộm nâu đất, che chắn nhẹ nhàng mà giúp hơi thở mau phục hồi và bước lướt né thêm thanh thoát xa rộng.',
+    lore: 'Dệt từ sợi đay núi nhuộm nâu đất bởi bàn tay nghệ nhân miền trung du, mũ trùm rộng che khuất gương mặt trong sương mù. Vải nhẹ mà dai bền, giúp kẻ hành giả giữ nhịp thở đều đặn giữa rừng sâu.',
+  },
+  giap_da_tho_san_nui_tan: {
+    id: 'giap_da_tho_san_nui_tan',
+    name: 'Giáp Da Thợ Săn Núi Tản',
+    weightClass: 'Giáp Nhẹ – Trung',
+    enduranceRequired: 10,
+    baseDamageReduction: 0.14,
+    baseMudResistance: 0.3,
+    corrosionResistance: 0.3,
+    price: 1150,
+    description:
+      'Giáp ngực da thú tán đinh đồng kèm nón rộng vành phường săn Ba Vì, bền bỉ trước đao thương và ngăn chặn phần lớn độc chướng Hắc Thủy.',
+    lore: 'Bộ giáp da trâu thuộc thảo mộc đi kèm chiếc nón rộng vành của phường săn cổ quanh dãy Ba Vì. Lớp sáp ong và nhựa rừng phủ kín bề mặt giúp đẩy lùi chướng khí cùng nước độc vùng đầm lầy.',
+  },
+  giap_sat_tuan_dinh_hau_le: {
+    id: 'giap_sat_tuan_dinh_hau_le',
+    name: 'Giáp Sắt Tuần Đinh Hậu Lê',
+    weightClass: 'Giáp Trung',
+    enduranceRequired: 12,
+    baseDamageReduction: 0.22,
+    baseMudResistance: 0.18,
+    postureResistance: 0.18,
+    price: 1650,
+    description:
+      'Áo giáp lân phiến sắt và nón trụ chóp sắt Đại Việt thời Hậu Lê, che chở vững chãi và giữ yên Thế Đỡ trước những loạt công kích dồn dập.',
+    lore: 'Chế tác theo quy thức giáp lân phiến của quân tuần đinh kinh thành Đông Kinh xưa, từng lá sắt mỏng buộc chồng lên nhau bằng dây gai dầu. Nón chóp sắt nhẹ đầu mà cứng cáp, thích hợp cho cả cận chiến lẫn hành quân đường dài.',
+  },
+  trong_giap_ho_ve_den_tan: {
+    id: 'trong_giap_ho_ve_den_tan',
+    name: 'Trọng Giáp Hộ Vệ Đền Tản',
+    weightClass: 'Trọng Giáp Cực Nặng',
+    enduranceRequired: 15,
+    baseDamageReduction: 0.34,
+    baseMudResistance: 0.25,
+    postureResistance: 0.35,
+    moveSpeedMult: 0.88,
+    price: 2350,
+    description:
+      'Bản giáp đồng sắt chạm hoa văn hộ vệ đền cổ kèm mũ trụ có sừng; hộ thân kiên cố như tường đồng vách sắt và chống choáng vượt trội, song thân giáp trầm nặng khiến bước chạy chậm rãi hơn đôi phần.',
+    lore: 'Bộ trọng giáp uy nghi từng đặt hai bên bậc đá điện chính Đền Tản Viên, chạm nổi họa tiết mây cuốn và cặp sừng Sơn Thần trên mũ trụ. Khoác lên thân tựa vác cả tảng đá núi, vững như bàn thạch trước cuồng phong bạo kích.',
+  },
   giap_sat_tran_nam: {
     id: 'giap_sat_tran_nam',
     name: 'Giáp Sắt Trấn Nam',
@@ -306,12 +476,210 @@ export const ARMOR_DEFINITIONS: Record<ArmorId, ArmorDefinition> = {
     enduranceRequired: 14,
     baseDamageReduction: 0.18,
     baseMudResistance: 0.2,
+    postureResistance: 0.15,
     description: 'Trọng giáp đúc từ thiết trụ biên ải, vững chãi trước đao thương và bùn lạnh Vong Xuyên.',
     lore: 'Bộ trọng giáp của tiền quân Trấn Nam từng đứng chắn nơi cửa ải phương Nam giữa mưa tên lửa đạn. Từng phiến sắt đen lạnh lẽo đè nặng lên vai kẻ mặc, đòi hỏi thể phách bền bỉ mới giữ được bước chân thanh thoát.',
   },
+  giap_vay_giao_long: {
+    id: 'giap_vay_giao_long',
+    name: 'Giáp Vảy Giao Long',
+    weightClass: 'Giáp Nhẹ Kháng Độc',
+    enduranceRequired: 10,
+    baseDamageReduction: 0.1,
+    baseMudResistance: 0.45,
+    corrosionResistance: 0.65,
+    price: 1650,
+    description:
+      'Giáp nhẹ ghép từ vảy giao long sông Hồng, đẩy lùi mạnh mẽ tà tính ăn mòn của Hắc Thủy và giúp bước chân nhẹ nhõm trên vùng đầm sâu.',
+    lore: 'Từng phiến vảy xanh biếc ánh ngọc được Lão Lái Đò Mù vớt lên từ xác giao long dạt vào bãi bồi sau trận đại hồng thủy. Khoác lên người nhẹ tựa áo tơi sương, ngăn chặn phần lớn độc tính ăn mòn của dòng Hắc Thủy.',
+  },
 };
 
-export const ARMOR_ORDER: ArmorId[] = ['chien_bao_lam_son', 'giap_sat_tran_nam'];
+export const ARMOR_ORDER: ArmorId[] = [
+  'chien_bao_lam_son',
+  'giap_vai_day_hanh_gia',
+  'giap_da_tho_san_nui_tan',
+  'giap_sat_tuan_dinh_hau_le',
+  'trong_giap_ho_ve_den_tan',
+  'giap_sat_tran_nam',
+  'giap_vay_giao_long',
+];
+
+export const SHOP_ARMOR_ORDER: ArmorId[] = [
+  'giap_vai_day_hanh_gia',
+  'giap_da_tho_san_nui_tan',
+  'giap_sat_tuan_dinh_hau_le',
+  'trong_giap_ho_ve_den_tan',
+];
+
+export const RING_DEFINITIONS: Record<RingId, RingDefinition> = {
+  nhan_ho_tam_dong_co: {
+    id: 'nhan_ho_tam_dong_co',
+    name: 'Nhẫn Hộ Tâm Đồng Cổ',
+    categoryLabel: 'Nhẫn Hộ Mệnh',
+    sourceLabel: 'Quà tặng của Lão Tượng Thần nơi Đền Tản Viên',
+    shortEffect: 'Dưỡng mạch an tâm, gia tăng đôi phần sinh khí tối đa',
+    description:
+      'Chiếc nhẫn đồng thau đúc cổ khắc phù văn dưỡng mạch. Khi đeo nơi ngón tay sẽ hòa dịu huyết khí, khiến sinh mệnh người cầm đao thêm dồi dào bền bỉ.',
+    lore: 'Vật hộ thân Lão Tượng Thần cất trong chiếc tráp đồng cổ truyền đời tại Đền Tản Viên. Mặt nhẫn ấm nóng theo nhịp tim kẻ đeo, giúp khí huyết bền bỉ hơn trước sát khí yêu ma.',
+    accent: '#f59e0b',
+  },
+  nhan_hut_hon_bach_ngoc: {
+    id: 'nhan_hut_hon_bach_ngoc',
+    name: 'Nhẫn Hút Hồn Bạch Ngọc',
+    categoryLabel: 'Nhẫn Linh Ngọc',
+    sourceLabel: 'Thỉnh tại Lò Rèn Lão Tượng Thần',
+    price: 1100,
+    shortEffect: 'Tụ nạp tàn hồn phiêu tán, thu về nhiều Hồn Phách hơn sau mỗi trận diệt yêu',
+    description:
+      'Chiếc nhẫn khảm bạch ngọc trong suốt như sương sớm trên đỉnh Tản Viên. Linh khí bên trong tự khắc dẫn dụ tàn hồn kẻ bại trận tụ về, khiến Hồn Phách thu được thêm phần sung mãn.',
+    lore: 'Khối bạch ngọc khai thác từ mạch suối linh khí trên đỉnh Tản Viên, có khả năng tụ hợp tàn hồn phiêu tán không để thất thoát vào gió núi.',
+    accent: '#e2e8f0',
+  },
+  bua_tam_nhan_phan_don: {
+    id: 'bua_tam_nhan_phan_don',
+    name: 'Bùa Tâm Nhãn Phản Đòn',
+    categoryLabel: 'Bùa Hộ Mệnh',
+    sourceLabel: 'Thỉnh tại Lò Rèn Lão Tượng Thần',
+    price: 1350,
+    shortEffect: 'Khai mở tâm nhãn giúp dễ nắm bắt khoảnh khắc Đỡ Hoàn Hảo và bồi hồi Thể Lực',
+    description:
+      'Đạo bùa gỗ trầm khắc hình con mắt giữa mây sét. Người mang bùa nhìn thấu đường đao trong gang tấc, nới rộng thời khắc Đỡ Hoàn Hảo và lập tức khơi thông Thể Lực mỗi độ gạt đòn thành công.',
+    lore: 'Tấm bùa gỗ trầm do các cao tăng và võ sư cổ truyền khắc chú tĩnh tâm. Đeo bên người giúp đôi mắt nhìn thấu đường đao trong chớp mắt, biến thế thủ thành nguồn sinh lực dồi dào.',
+    accent: '#38bdf8',
+  },
+  nhan_cuong_luc_son_than: {
+    id: 'nhan_cuong_luc_son_than',
+    name: 'Nhẫn Cường Lực Sơn Thần',
+    categoryLabel: 'Nhẫn Chiến Ý',
+    sourceLabel: 'Thỉnh tại Lò Rèn Lão Tượng Thần',
+    price: 1500,
+    shortEffect: 'Truyền dư uy núi thiêng vào lưỡi thép, tăng cường đao lực và sức phá Thế Đỡ',
+    description:
+      'Chiếc nhẫn huyền thiết khắc ấn Đức Thánh Tản nặng trĩu nơi đầu ngón tay. Sức nặng uy mãnh thấm vào từng nhát chém, khiến đòn thế vật lý thêm sắc bén và dễ bề đánh vỡ Thế Đỡ đối phương.',
+    lore: 'Đúc từ mảnh đá sét đánh rơi xuống sườn núi Tản Viên, nặng trĩu nơi đầu ngón tay. Tương truyền mang theo dư lực dời non lấp bể của Đức Thánh Tản.',
+    accent: '#ef4444',
+  },
+  thuy_hanh_phu: {
+    id: 'thuy_hanh_phu',
+    name: 'Thủy Hành Phù',
+    categoryLabel: 'Bùa Hộ Mệnh',
+    sourceLabel: 'Rương Đỉnh Tháp Chuông (Cánh Đồng Trầm Thủy)',
+    shortEffect: 'Rẽ sóng nhẹ bước, giảm bớt nặng nề khi lội giữa dòng Hắc Thủy',
+    description:
+      'Lá bùa ngọc khắc vân sóng cổ của thủy quân Đại Việt. Mang bên thân giúp bước chân bớt trì trệ nặng nề mỗi khi phải băng qua dòng Hắc Thủy sâu thẳm.',
+    lore: 'Bùa hộ thân của thủy quân Đại Việt khi hành quân qua bãi lầy và cửa sông nước xiết. Dù nước lũ nhuốm Hắc Khí nặng như chì, bước chân kẻ mang phù vẫn rẽ sóng nhẹ nhàng.',
+    accent: '#2dd4bf',
+  },
+  an_do_doc_tram_thuy: {
+    id: 'an_do_doc_tram_thuy',
+    name: 'Ấn Đô Đốc Trầm Thủy',
+    categoryLabel: 'Tín Vật Hộ Mệnh',
+    sourceLabel: 'Chiến lợi phẩm từ Đô Đốc Sa Ngã – Trần Hắc Thủy',
+    shortEffect: 'Ngăn trừ độc khí Hắc Thủy và dồn thêm uy lực vào những cú Trọng Kích',
+    description:
+      'Con dấu đồng phủ hà biển của vị Đô Đốc sa ngã nơi đập tràn cổ. Mang theo bên mình vừa giúp hộ thể trước độc chướng Hắc Thủy, vừa truyền sát khí trầm trọng vào mỗi đòn Trọng Kích giáng xuống.',
+    lore: 'Ấn tín chỉ huy hạm đội xưa bị nhấn chìm cùng chủ nhân nơi đập tràn cổ. Sát khí nặng nề còn lưu lại trong từng nét khắc khiến mỗi đòn Trọng Kích giáng xuống đều mang sức nặng ngàn cân.',
+    accent: '#14b8a6',
+  },
+  ngoc_boi_long_vuong: {
+    id: 'ngoc_boi_long_vuong',
+    name: 'Ngọc Bội Long Vương',
+    categoryLabel: 'Ngọc Bội Cổ',
+    sourceLabel: 'Hang Ngầm Hạ Lưu (Hồi II – Khu Vực 3)',
+    shortEffect: 'Hóa giải thủy lôi tà khí và khơi nguồn dòng Linh Lực lưu chuyển',
+    description:
+      'Miếng ngọc bội cổ chạm hình Giao Long cuộn sóng. Ánh lam thuần khiết nơi lõi ngọc làm dịu uy thế của thủy khí cùng thiên lôi, đồng thời khiến Linh Lực hồi tụ mau lẹ hơn.',
+    lore: 'Bảo vật thủy cung bị sóng lớn đánh dạt vào hang ngầm hạ lưu sông Bạch Đằng. Ánh sáng xanh biếc tỏa ra từ lõi ngọc tự động điều hòa linh mạch và hóa giải lôi điện.',
+    accent: '#60a5fa',
+  },
+};
+
+export const RING_ORDER: RingId[] = [
+  'nhan_ho_tam_dong_co',
+  'nhan_hut_hon_bach_ngoc',
+  'bua_tam_nhan_phan_don',
+  'nhan_cuong_luc_son_than',
+  'thuy_hanh_phu',
+  'an_do_doc_tram_thuy',
+  'ngoc_boi_long_vuong',
+];
+
+export const SHOP_RING_ORDER: RingId[] = [
+  'nhan_hut_hon_bach_ngoc',
+  'bua_tam_nhan_phan_don',
+  'nhan_cuong_luc_son_than',
+];
+
+export const GOURD_UPGRADE_ITEM_DEFINITIONS: Record<
+  'manh_bau_ruou' | 'hat_giong_co_thu',
+  {
+    id: 'manh_bau_ruou' | 'hat_giong_co_thu';
+    name: string;
+    category: string;
+    shortEffect: string;
+    description: string;
+    lore: string;
+    accent: string;
+  }
+> = {
+  manh_bau_ruou: {
+    id: 'manh_bau_ruou',
+    name: 'Mảnh Bầu Rượu',
+    category: 'Kỳ Vật Cường Hóa Hồ Lô',
+    shortEffect: 'Hiến tế tại Lư Hương để dung nạp thêm số lần uống của Bình Hồ Lô',
+    description:
+      'Mảnh vỏ hồ lô cổ chạm vân mây thấm đẫm linh tửu ngàn năm, cất giấu trong những chiếc Rương Sắt Cổ hiếm hoi giữa cõi u minh. Mang tới Lư Hương tế luyện có thể mở rộng dung lượng Bình Hồ Lô vĩnh viễn.',
+    lore: 'Tương truyền các đạo sĩ cổ đại từng dùng quả bầu tiên mọc trên đỉnh linh sơn để chứa rượu trường sinh. Khi thiên địa phân ly, bình vỡ tan thành từng mảnh thất lạc khắp các cổ tự và phế tích phương Nam.',
+    accent: '#f59e0b',
+  },
+  hat_giong_co_thu: {
+    id: 'hat_giong_co_thu',
+    name: 'Hạt Giống Cổ Thụ',
+    category: 'Kỳ Vật Cường Hóa Hồ Lô',
+    shortEffect: 'Hiến tế tại Lư Hương để tăng đậm dược tính hồi sinh mỗi ngụm Hồ Lô',
+    description:
+      'Hạt giống cổ thụ tỏa ánh ngọc vàng ấm áp, kết tinh sinh cơ bất diệt suốt bao đời. Dâng vào tro ấm Lư Hương sẽ thổi bùng dược lực bên trong Bình Hồ Lô, khiến mỗi ngụm rượu hàn gắn vết thương sâu nặng hơn bội phần.',
+    lore: 'Rơi rụng từ tán cổ thụ ngàn năm từng che bóng cho những bậc tiền nhân khai sơn lập địa. Dẫu bị niêm phong trong rương sắt lạnh giữa đất chết, mầm sống bên trong vẫn âm ỉ đập nhịp cùng linh mạch sơn hà.',
+    accent: '#4ade80',
+  },
+};
+
+export const MANH_BAU_RUOU_CHEST_IDS: readonly string[] = [
+  'iron_chest_act1_manh_bau_ruou',
+  'iron_chest_act2_manh_bau_ruou',
+];
+
+export const HAT_GIONG_CO_THU_CHEST_IDS: readonly string[] = [
+  'iron_chest_act1_hat_giong_co_thu',
+  'iron_chest_act2_hat_giong_co_thu',
+];
+
+export const BLACKSMITH_EMBER_UNKNOWN_REPLY =
+  '“Lão phu bị giam cầm nơi lò rèn cổ tự này đã qua bao mùa trăng khuyết, chuyện thế sự ngoài kia hay tung tích những ngọn than thần bí ấy nằm ở phương trời nào, lão thực tình không hay biết... Chỉ nghe cổ thư chép rằng kẻ hữu duyên đi đến tận cùng cõi loạn tất có ngày chạm mặt lửa thiêng.”';
+
+export const BLACKSMITH_DIALOGUE_ENTRIES: Array<{ title: string; text: string }> = [
+  {
+    title: 'Tráp Đồng Cổ & Nhẫn Hộ Tâm',
+    text: '“Ngươi vượt qua được Nam Thiên Môn để đặt chân tới Tản Viên, quả không phải hạng tầm thường. Hãy nhận lấy chiếc Tráp Đồng Cổ cùng chiếc Nhẫn Hộ Tâm này — từ nay ngươi có thể đeo cùng lúc hai món Nhẫn hoặc Bùa Hộ Mệnh trong Túi Đồ [Tab] để gia cố khí huyết và phá giải tà chướng.”',
+  },
+  {
+    title: 'Lời Đồn Về Ngọn Than Cổ & Rèn Linh Hồn Trùm',
+    text: '“Muốn truyền nguyên tố vào lưỡi thép hay đúc Tàn Tro Linh Hồn Trùm thành thần binh, lửa than phàm tục nơi lò này chẳng thể nào nung chảy nổi. Cổ pháp nhắc tới hai thứ kỳ hỏa đã thất lạc giữa loạn thế là Than Nguyên Tố và Than Hồng Ngàn Năm. Ngươi hãy giữ kỹ Tàn Tro Trùm bên mình, chớ vội bóp nát uổng công.”',
+  },
+  {
+    title: 'Đạo Dùng Viễn Chiến: Súng Hỏa Mai & Hỏa Khí Nặng',
+    text: '“Trước khi chọn mua cung nỏ hay hỏa khí, hãy nhớ lấy điều cốt tử: khẩu Súng Hỏa Mai khởi đầu tuy lực bắn khiêm nhường nhưng lại ẩn chứa tuyệt kỹ Phản Đòn chớp nhoáng ngay khoảnh khắc địch vung đòn. Trái lại, các loại Trường Cung, Súng Nòng Dài hay Song Nòng uy lực kinh người song không thể dùng để phá chiêu.”',
+  },
+  {
+    title: 'Săn Thảo Dược & Sinh Cơ Của Núi Rừng',
+    text: '“Đừng chỉ trông chờ vào mấy bụi cỏ mọc ven lối mòn! Mỗi lần ngươi dừng chân nghỉ bên Lư Hương, linh thảo ngoài hoang dã chỉ lác đác hồi sinh một phần nhỏ. Muốn gom đủ dược liệu luyện đan, hãy chăm giao chiến cùng yêu ma từng miền — chúng thường mang theo thảo dược bản địa trên thân.”',
+  },
+  {
+    title: 'Khinh Công Mái Đình, Cọc Gỗ & Đèn Hồn [F]',
+    text: '“Cánh Đồng Trầm Thủy phía Nam ngập tràn Hắc Thủy ăn mòn xương tủy. Đừng dại lội bộ suốt quãng đường dài — hãy tận dụng các mái đình cổ, cọc gỗ nhô lên và tung Móc Câu [F] vào Đèn Hồn trên cao để vừa giữ khô chân vừa tìm thấy rương báu và lối tắt bí mật!”',
+  },
+];
 
 export const OPENING_CUTSCENE_LINES = [
   {
@@ -323,6 +691,161 @@ export const OPENING_CUTSCENE_LINES = [
     text: '“Cầm lấy Huyết Linh Đao. Thanh tẩy thần linh sa ngã, ngai vàng Trấn Thiên Đại Nguyên Soái sẽ thuộc về ngươi.”',
   },
 ] as const;
+
+export const THUY_TINH_CUTSCENE_LINES = [
+  {
+    speaker: 'THỦY TINH · THẦN NƯỚC BỊ THA HÓA',
+    text: '“Ha ha ha...! Lại một kẻ phàm trần mang thân xác mục rữa mò xuống tận Thủy Cung này sao?”',
+  },
+  {
+    speaker: 'THỦY TINH · THẦN NƯỚC BỊ THA HÓA',
+    text: '“Ngàn năm trước Tản Viên Sơn Thần cướp đoạt lễ cưới của ta, ngàn năm sau dòng Hắc Thủy đã hóa thành cuồng nộ nhấn chìm non sông. Ngươi tưởng mảnh thép nhỏ nhoi trên tay đủ sức rẽ sóng chăng?”',
+  },
+  {
+    speaker: 'THỦY TINH · THẦN NƯỚC BỊ THA HÓA',
+    text: '“Tốt lắm! Hãy để đáy sông Bạch Đằng nuốt chửng chấp niệm của ngươi cùng muôn vàn chiến thuyền xưa cũ!”',
+  },
+] as const;
+
+export const INFUSION_EMBER_ORDER: InfusionEmberId[] = [
+  'than_hoa_nguc',
+  'than_loi_dinh',
+  'than_han_suong',
+  'than_huyet_sat',
+  'than_tran_ma',
+];
+
+export const INFUSION_EMBER_DEFINITIONS: Record<InfusionEmberId, InfusionEmberDefinition> = {
+  than_hoa_nguc: {
+    id: 'than_hoa_nguc',
+    name: 'Than Hỏa Ngục',
+    unlocksInfusion: 'hoa',
+    sourceLabel: 'Dư hỏa Nam Thiên Môn (tự khai mở khi đặt chân tới Đền Tản Viên)',
+    color: '#ea580c',
+    accent: '#fb923c',
+    description:
+      'Hòn than đen cháy rực âm ỉ hơi lửa cõi U Minh. Giao vào lò rèn Lão Tượng Thần để khai mở cổ pháp khảm Hỏa Viêm lên binh khí.',
+  },
+  than_loi_dinh: {
+    id: 'than_loi_dinh',
+    name: 'Than Lôi Đình',
+    unlocksInfusion: 'loi',
+    sourceLabel: 'Rương Sắt Cổ Hang Ngầm Rễ Đước (Đầm Lầy Bạch Đằng)',
+    color: '#0ea5e9',
+    accent: '#fde047',
+    description:
+      'Khối than cổ kết tụ từ sấm sét đánh trúng cổ thụ bãi cọc Bạch Đằng. Trao cho Lão Tượng Thần sẽ khai mở bí thuật khảm Lôi Điện khắc chế thủy tộc.',
+  },
+  than_han_suong: {
+    id: 'than_han_suong',
+    name: 'Than Hàn Sương',
+    unlocksInfusion: 'han',
+    sourceLabel: 'Chiến lợi phẩm từ Đô Đốc Sa Ngã – Trần Hắc Thủy',
+    color: '#38bdf8',
+    accent: '#bae6fd',
+    description:
+      'Khối than lạnh buốt tỏa hơi băng giá vớt lên từ đáy đập tràn cổ. Trao cho Lão Tượng Thần giúp tôi luyện lưỡi binh khí mang hàn khí làm trì trệ yêu ma.',
+  },
+  than_huyet_sat: {
+    id: 'than_huyet_sat',
+    name: 'Than Huyết Sát',
+    unlocksInfusion: 'xuat_huyet',
+    sourceLabel: 'Chiến lợi phẩm từ Mạnh Bà hoặc Huyết Mã (Hồi I)',
+    color: '#b91c1c',
+    accent: '#fca5a5',
+    description:
+      'Than đỏ thẫm nhuốm sát khí trận tiền phương Nam. Đưa vào bếp lò giúp lưỡi thép rạch vết thương sâu khó lành, kích phát Xuất Huyết kinh hồn.',
+  },
+  than_tran_ma: {
+    id: 'than_tran_ma',
+    name: 'Than Trấn Ma',
+    unlocksInfusion: 'tran_ma',
+    sourceLabel: 'Quà truyền lửa của Lão Tượng Thần tại Đền Tản Viên',
+    color: '#ca8a04',
+    accent: '#fef08a',
+    description:
+      'Ngọn than trầm hương thấm linh khí Đền Tản Viên. Trao vào lò rèn để khắc ấn Kim Quang Trấn Ma, đẩy lùi oán linh và yêu quỷ cõi âm.',
+  },
+};
+
+export const WEAPON_INFUSION_ORDER: Array<Exclude<WeaponInfusionId, 'none'>> = [
+  'hoa',
+  'loi',
+  'han',
+  'xuat_huyet',
+  'tran_ma',
+];
+
+export const WEAPON_INFUSION_DEFINITIONS: Record<
+  Exclude<WeaponInfusionId, 'none'>,
+  WeaponInfusionDefinition
+> = {
+  hoa: {
+    id: 'hoa',
+    name: 'Khảm Hỏa Viêm',
+    titleLabel: 'Hỏa Viêm',
+    requiredEmber: 'than_hoa_nguc',
+    soulCost: 350,
+    color: '#ea580c',
+    accent: '#fdba74',
+    shortEffect: 'Thiêu đốt địch thủ theo thời gian, khắc chế mạnh Mộc Yêu và binh sĩ trần thế',
+    description:
+      'Nung chảy binh khí cùng hơi lửa Hỏa Ngục, mỗi nhát chém mang theo ngọn lửa thiêu đốt dài lâu trên thân yêu ma.',
+    strongAgainstLabel: 'Khắc chế: Mộc Tinh, Xạ Thủ Ngọn Cọc, Tàn Binh',
+  },
+  loi: {
+    id: 'loi',
+    name: 'Khảm Lôi Điện',
+    titleLabel: 'Lôi Điện',
+    requiredEmber: 'than_loi_dinh',
+    soulCost: 450,
+    color: '#0ea5e9',
+    accent: '#fef08a',
+    shortEffect: 'Giáng tia sét phá Thế Đỡ, khắc chế cực mạnh Thủy Tinh và toàn bộ thủy tộc',
+    description:
+      'Dẫn thiên lôi vào sống thép, tạo ra xung điện lan tỏa cực kỳ lợi hại trước Thủy Thần, Giao Long và quân thủy tộc nơi vùng ngập nước.',
+    strongAgainstLabel: 'Khắc chế: Thủy Tinh, Giao Long Con, Tướng Đắm Tàu, Lính Thủy Binh, Đô Đốc Trần Hắc Thủy',
+  },
+  han: {
+    id: 'han',
+    name: 'Khảm Hàn Băng',
+    titleLabel: 'Hàn Băng',
+    requiredEmber: 'than_han_suong',
+    soulCost: 400,
+    color: '#38bdf8',
+    accent: '#e0f2fe',
+    shortEffect: 'Làm chậm bước chân cùng tốc độ vung đòn, khắc chế yêu ma mang hỏa khí',
+    description:
+      'Tôi thép trong hàn khí sương mù, mỗi đường đao phủ lớp băng mỏng kìm hãm động tác của kẻ thù cuồng bạo.',
+    strongAgainstLabel: 'Khắc chế: Huyết Mã, Cung Thủ Lửa Đen, Phù Thủy Sương Mù, Mã Diện',
+  },
+  xuat_huyet: {
+    id: 'xuat_huyet',
+    name: 'Khảm Xuất Huyết',
+    titleLabel: 'Xuất Huyết',
+    requiredEmber: 'than_huyet_sat',
+    soulCost: 420,
+    color: '#dc2626',
+    accent: '#fecaca',
+    shortEffect: 'Tích tụ vết rạch sâu bùng phát Xuất Huyết gây thương tổn lớn lên kẻ địch hữu hình',
+    description:
+      'Khắc rãnh huyết lên lưỡi binh khí; khi chém liên hoàn sẽ kích phát luồng huyết khí vỡ òa, đặc biệt lợi hại trước tướng lĩnh và yêu thú.',
+    strongAgainstLabel: 'Khắc chế: Đô Đốc Trần Hắc Thủy, Giao Long Con, Tướng Đắm Tàu, Thủy Tinh, Ngưu Đầu',
+  },
+  tran_ma: {
+    id: 'tran_ma',
+    name: 'Khảm Trấn Ma',
+    titleLabel: 'Trấn Ma',
+    requiredEmber: 'than_tran_ma',
+    soulCost: 380,
+    color: '#d97706',
+    accent: '#fef08a',
+    shortEffect: 'Khắc ấn Kim Quang đẩy lùi âm khí, khắc chế cực mạnh Oán Hồn, Quỷ Sai và Ma Tướng',
+    description:
+      'Mạ phù văn Kim Quang lên lưỡi thép để thanh tẩy tà linh, giáng thương tổn nặng nề và chấn vỡ Thế Đỡ mọi yêu ma cõi âm.',
+    strongAgainstLabel: 'Khắc chế: Vong Hồn, Oán Hồn, Quỷ Sai, Mạnh Bà, Phù Thủy Sương Mù, Ngưu Đầu – Mã Diện',
+  },
+};
 
 export const ZONE3_CHEST_GIAP_TRAN_NAM_X = PIT1_CHEST_X;
 
@@ -381,9 +904,59 @@ export const HERB_DEFINITIONS: Record<HerbId, HerbDefinition> = {
     duration: GOURD_BUFF_DURATION_SEC,
     requiredRecipe: 'bi_kip_ngam_ruou_am_ty',
   },
+  thuy_lien_den: {
+    id: 'thuy_lien_den',
+    name: 'Thủy Liên Đen',
+    shortEffect: 'Sen đen viền ngọc bích lọc chướng khí Hắc Thủy, bồi bổ Linh Lực',
+    description:
+      'Đóa sen đen tuyền nở lặng lẽ nơi rìa vũng Hắc Thủy và những mũi thuyền đắm ở Cánh Đồng Trầm Thủy. Viền cánh phát ánh lam ngọc có khả năng hút sạch độc chướng và cô đọng linh khí thanh hàn.',
+    color: '#0f3d3b',
+    accent: '#3bf5d0',
+    duration: GOURD_BUFF_DURATION_SEC,
+  },
+  re_da_ngan_nam: {
+    id: 're_da_ngan_nam',
+    name: 'Rễ Đa Ngàn Năm',
+    shortEffect: 'Rễ cổ thụ vỏ vàng uốn lượn, dưỡng gân cốt và tăng hồi Thể Lực',
+    description:
+      'Chùm rễ cổ thụ kết tụ tinh hoa đất trời suốt ngàn năm dưới gốc đa cổ và phế tích đền Tản Viên. Khi nấu luyện thành đan dược giúp thông suốt kinh mạch, hồi phục gân cốt bền bỉ.',
+    color: '#7a4d18',
+    accent: '#f0b94a',
+    duration: GOURD_BUFF_DURATION_SEC,
+  },
+  suong_mu_thao: {
+    id: 'suong_mu_thao',
+    name: 'Sương Mù Thảo',
+    shortEffect: 'Dương xỉ ánh bạc hứng sương đỉnh cao, khuếch đại uy lực Phép Thuật',
+    description:
+      'Loài thảo mộc lá bạc chỉ mọc trên mái đình cổ, đỉnh tháp chuông và những vách đá đón sương mù trên cao. Tinh chất thanh linh bên trong giúp tụ khí cực nhanh và tăng cường bùa chú.',
+    color: '#4f6578',
+    accent: '#e4f2ff',
+    duration: GOURD_BUFF_DURATION_SEC,
+  },
+  huyet_duong_xi: {
+    id: 'huyet_duong_xi',
+    name: 'Huyết Dương Xỉ',
+    shortEffect: 'Dương xỉ rực sắc than đỏ bên khe đá cháy, kích phát sát khí cuồng bạo',
+    description:
+      'Nhánh dương xỉ mang sắc đỏ tía như than hồng mọc dọc khe vực đá và bệ thờ cháy xém ở đất Tản Viên. Thúc ép huyết khí bùng nổ mãnh liệt khi giao chiến nhưng khiến hộ thể suy yếu đôi phần.',
+    color: '#75171d',
+    accent: '#ff5a3c',
+    duration: GOURD_BUFF_DURATION_SEC,
+  },
 };
 
-export const HERB_ORDER: HerbId[] = ['bi_ngan', 'bun_lanh', 'tro_tan', 'mat_dang', 'hoa_u_lan'];
+export const HERB_ORDER: HerbId[] = [
+  'bi_ngan',
+  'bun_lanh',
+  'tro_tan',
+  'mat_dang',
+  'hoa_u_lan',
+  'thuy_lien_den',
+  're_da_ngan_nam',
+  'suong_mu_thao',
+  'huyet_duong_xi',
+];
 
 export const CONSUMABLE_DEFINITIONS: Record<ConsumableId, ConsumableDefinition> = {
   dan_hoan_hoi_khi: {
@@ -412,9 +985,9 @@ export const CONSUMABLE_DEFINITIONS: Record<ConsumableId, ConsumableDefinition> 
   huyet_dan_cap_toc: {
     id: 'huyet_dan_cap_toc',
     name: 'Huyết Đan Cấp Tốc',
-    shortEffect: 'Cầm máu tức khắc và tiếp thêm sinh lực trong gang tấc',
+    shortEffect: 'Thấm dần vào kinh mạch, từ từ cầm máu và bồi đắp sinh lực',
     description:
-      'Nén tinh huyết chiết từ những cánh Bỉ Ngạn thấm sương đêm. Nuốt vội trong khoảnh khắc sinh tử để hàn gắn vết thương sâu mà chẳng cần nâng bình rượu.',
+      'Nén tinh huyết chiết từ những cánh Bỉ Ngạn thấm sương đêm. Nuốt vội giữa trận huyết chiến để dược lực từ từ lan tỏa hàn gắn vết thương sâu mà chẳng cần nâng bình rượu.',
     herbCost: { herbId: 'bi_ngan', qty: 1 },
     soulCost: 40,
     color: '#63181e',
@@ -433,6 +1006,54 @@ export const CONSUMABLE_DEFINITIONS: Record<ConsumableId, ConsumableDefinition> 
     accent: '#7cd4ff',
     requiredRecipe: 'bi_kip_ho_than',
   },
+  dan_giai_doc_hac_thuy: {
+    id: 'dan_giai_doc_hac_thuy',
+    name: 'Đan Giải Độc Hắc Thủy',
+    shortEffect: 'Thanh tẩy chướng độc Hắc Thủy tức thì và dựng màn hộ thể kháng độc bền lâu',
+    description:
+      'Linh đan thanh bích điều chế từ Thủy Liên Đen và Hoa U Lan. Vừa nuốt vào bụng liền tẩy sạch khí ăn mòn Hắc Thủy bám trên da thịt, đồng thời kết màn linh khí ngăn trừ độc nước trong một hồi lâu.',
+    herbCost: { herbId: 'thuy_lien_den', qty: 1 },
+    extraHerbCosts: [{ herbId: 'hoa_u_lan', qty: 1 }],
+    soulCost: 45,
+    color: '#114242',
+    accent: '#5eead4',
+  },
+  linh_dan_cuong_can: {
+    id: 'linh_dan_cuong_can',
+    name: 'Linh Đan Cường Cân',
+    shortEffect: 'Từ từ hàn gắn thương tích và khơi thông hơi thở hồi phục Thể Lực',
+    description:
+      'Viên đan vàng óng luyện từ Rễ Đa Ngàn Năm kết hợp Hoa U Lan, tỏa dòng sinh khí ấm áp liên tục hàn gắn vết thương sâu nặng và khiến Thể Lực hồi phục mau lẹ hơn.',
+    herbCost: { herbId: 're_da_ngan_nam', qty: 1 },
+    extraHerbCosts: [{ herbId: 'hoa_u_lan', qty: 1 }],
+    soulCost: 45,
+    color: '#5c3c14',
+    accent: '#f5c762',
+  },
+  tu_linh_dan: {
+    id: 'tu_linh_dan',
+    name: 'Tụ Linh Đan',
+    shortEffect: 'Bồi bổ Linh Lực dồi dào và khuếch đại uy thế của mọi đạo bùa chú',
+    description:
+      'Ngọc đan ánh bạc chưng cất từ Sương Mù Thảo và Thủy Liên Đen, lập tức rót luồng thanh khí vào đan điền làm đầy Linh Lực và khiến pháp thuật phát uy mãnh liệt hơn trong thoáng chốc.',
+    herbCost: { herbId: 'suong_mu_thao', qty: 1 },
+    extraHerbCosts: [{ herbId: 'thuy_lien_den', qty: 1 }],
+    soulCost: 50,
+    color: '#1c3e59',
+    accent: '#b8e8ff',
+  },
+  huyet_khi_tan: {
+    id: 'huyet_khi_tan',
+    name: 'Huyết Khí Tán',
+    shortEffect: 'Thúc bùng sát khí nâng cao đao lực và Định Lực, song khiến hộ thể mong manh hơn',
+    description:
+      'Bột thuốc đỏ thẫm nghiền từ Huyết Dương Xỉ và Rễ Đa Ngàn Năm. Đốt cháy huyết khí giúp từng đường đao mạnh mẽ hơn hẳn và giữ vững Định Lực, đổi lại khiến thân thể dễ tổn thương hơn trước gươm giáo.',
+    herbCost: { herbId: 'huyet_duong_xi', qty: 1 },
+    extraHerbCosts: [{ herbId: 're_da_ngan_nam', qty: 1 }],
+    soulCost: 50,
+    color: '#5e1419',
+    accent: '#ff6952',
+  },
 };
 
 export const CONSUMABLE_ORDER: ConsumableId[] = [
@@ -440,6 +1061,10 @@ export const CONSUMABLE_ORDER: ConsumableId[] = [
   'bot_tro_ho_than',
   'huyet_dan_cap_toc',
   'linh_tuc_dan',
+  'dan_giai_doc_hac_thuy',
+  'linh_dan_cuong_can',
+  'tu_linh_dan',
+  'huyet_khi_tan',
 ];
 
 export const RECIPE_DEFINITIONS: Record<RecipeId, RecipeDefinition> = {
@@ -467,12 +1092,21 @@ export const RECIPE_DEFINITIONS: Record<RecipeId, RecipeDefinition> = {
       'Thẻ tre cổ khắc mật chú luyện tửu nơi bờ sông Quên, chỉ dạy cách dung hòa huyết hoa Bỉ Ngạn, bùn lạnh Vong Xuyên, mật đắng và Hoa U Lan vào trong rượu linh.',
     accent: '#8cd8ff',
   },
+  bi_kip_giai_doc_hac_thuy: {
+    id: 'bi_kip_giai_doc_hac_thuy',
+    name: 'Cuộn Công Thức: Đan Giải Độc Hắc Thủy',
+    shortEffect: 'Khai mở công thức pha chế Đan Giải Độc Hắc Thủy tại Lư Hương',
+    description:
+      'Cuộn giấy dầu thấm nước lũ tìm thấy bên thi hài quân sĩ thủ đê. Ghi chép tỉ mỉ cách luyện Hoa U Lan thành linh đan thanh giải độc chướng ăn mòn của Cánh Đồng Trầm Thủy.',
+    accent: '#5eead4',
+  },
 };
 
 export const RECIPE_ORDER: RecipeId[] = [
   'bi_kip_ho_than',
   'bi_kip_huyet_dan',
   'bi_kip_ngam_ruou_am_ty',
+  'bi_kip_giai_doc_hac_thuy',
 ];
 
 export const UPGRADE_MATERIAL_DEFINITIONS: Record<UpgradeMaterialId, UpgradeMaterialDefinition> = {
@@ -508,6 +1142,14 @@ export const UPGRADE_MATERIAL_DEFINITIONS: Record<UpgradeMaterialId, UpgradeMate
       'Tấm thần thiết nguyên vẹn hiếm có bậc nhất tam giới, ngưng kết thiên uy bất diệt. Chỉ một lần dung luyện cũng đủ đưa thanh đao và giáp trụ bước tới đỉnh cao tuyệt đối.',
     accent: '#ffe88a',
   },
+  than_hong_ngan_nam: {
+    id: 'than_hong_ngan_nam',
+    name: 'Than Hồng Ngàn Năm',
+    tierLabel: 'Kỳ Hỏa Thất Lạc',
+    description:
+      'Khối than thiêng cháy âm ỉ suốt nghìn năm trong cổ thư truyền lại, tung tích mờ mịt giữa cõi loạn. Là ngọn lửa thần bí bắt buộc để Lão Tượng Thần luyện hóa Tàn Tro Linh Hồn Trùm thành Thần Binh hoặc Bí Thuật.',
+    accent: '#ff6b35',
+  },
 };
 
 export const UPGRADE_MATERIAL_ORDER: UpgradeMaterialId[] = [
@@ -515,6 +1157,7 @@ export const UPGRADE_MATERIAL_ORDER: UpgradeMaterialId[] = [
   'khoi_than_thiet_lon',
   'manh_than_thiet_co',
   'than_thiet_nguyen_khoi',
+  'than_hong_ngan_nam',
 ];
 
 export const WEAPON_DEFINITIONS: Record<WeaponId, WeaponDefinition> = {
@@ -522,10 +1165,23 @@ export const WEAPON_DEFINITIONS: Record<WeaponId, WeaponDefinition> = {
     id: 'huyet_linh_dao',
     name: 'Huyết Linh Đao',
     weaponClass: 'Huyết Đao Cổ',
-    damageMult: 1.0,
+    damageMult: 0.99,
     postureMult: 1.0,
-    accent: '#e03546',
-    description: 'Thanh cổ đao rỉ sét thấm đẫm chấp niệm, cân bằng giữa tốc độ vung đao và lực chém phá.',
+    reqStr: 10,
+    reqDex: 10,
+    scaleStr: 'E',
+    scaleDex: 'E',
+    maxScaleStr: 'D',
+    maxScaleDex: 'D',
+    reachBonus: 0,
+    speedMult: 1.0,
+    gripStyle: 'one_hand',
+    archetype: 'balanced_blade',
+    archetypeLabel: 'Kiếm & Đao Cân Bằng',
+    origin: 'dai_viet',
+    slashColor: '#ef4444',
+    accent: '#ef4444',
+    description: 'Thanh cổ đao đỏ thẫm thấm đẫm chấp niệm, cân bằng giữa tốc độ vung đao và lực phá nội lực.',
     lore: 'Vốn là thanh đoản đao gắn liền với lời thề dưới đáy Vong Xuyên. Sắc đỏ âm ỉ trên thân sắt không phải sơn son mà là dấu tích của bao linh hồn bất khuất từng chém xuyên màn sương Địa Phủ.',
   },
   muoi_dong_vong_tinh: {
@@ -533,10 +1189,22 @@ export const WEAPON_DEFINITIONS: Record<WeaponId, WeaponDefinition> = {
     name: 'Muôi Đồng Vong Tình',
     weaponClass: 'Trọng Chùy Cổ Đồng',
     damageMult: 1.18,
-    postureMult: 1.48,
-    accent: '#4ade80',
-    description: 'Trọng binh đúc từ Tàn Tro Mạnh Bà, mỗi cú giáng xuống nghiền nát thế thủ và nội lực kẻ địch.',
-    lore: 'Lão Tượng Thần dùng lửa thiêng Tản Viên nung chảy chiếc muôi đồng bên vạc canh Vong Tình rồi trui cùng oán niệm bờ sông Quên. Mỗi nhịp vung nặng trịch đều vang lên âm thanh trầm đục làm tiêu tan khí thế đối phương.',
+    postureMult: 1.52,
+    reqStr: 16,
+    reqDex: 10,
+    scaleStr: 'A',
+    scaleDex: 'D',
+    reachBonus: 6,
+    speedMult: 0.9,
+    gripStyle: 'two_hand_heavy',
+    archetype: 'blunt_flurry',
+    archetypeLabel: 'Côn & Song Chùy',
+    origin: 'boss',
+    slowOnHitSec: 2.5,
+    slashColor: '#10b981',
+    accent: '#10b981',
+    description: 'Trọng binh đúc từ Tàn Tro Mạnh Bà: phá mạnh Nội Lực và gieo chướng khí Vong Tình khiến bước chân cùng nhịp vung đao của địch hóa nên trì trệ nặng nề.',
+    lore: 'Lão Tượng Thần dùng lửa thiêng Tản Viên nung chảy chiếc muôi đồng bên vạc canh Vong Tình rồi trui cùng oán niệm bờ sông Quên. Mỗi nhịp vung tỏa ánh lục bích làm rã rời gân cốt và khí thế đối phương.',
   },
   huyet_nha_dao: {
     id: 'huyet_nha_dao',
@@ -544,9 +1212,20 @@ export const WEAPON_DEFINITIONS: Record<WeaponId, WeaponDefinition> = {
     weaponClass: 'Huyết Nhận Loan Đao',
     damageMult: 1.12,
     postureMult: 1.05,
-    lifestealPerHit: 5,
-    accent: '#f43f5e',
-    description: 'Loan đao răng cưa luyện từ Tàn Tro Huyết Mã, hấp thụ sinh lực từ mỗi nhát chém trúng đích.',
+    reqStr: 12,
+    reqDex: 15,
+    scaleStr: 'C',
+    scaleDex: 'A',
+    reachBonus: 4,
+    speedMult: 1.08,
+    gripStyle: 'one_hand',
+    archetype: 'balanced_blade',
+    archetypeLabel: 'Kiếm & Đao Cân Bằng',
+    origin: 'boss',
+    lifestealPerHit: 6,
+    slashColor: '#dc2626',
+    accent: '#dc2626',
+    description: 'Loan đao răng cưa luyện từ Tàn Tro Huyết Mã: lưỡi cong bén ngọt hút ngược tinh huyết đối thủ về bồi đắp sinh cơ cho người cầm đao mỗi nhát chém trúng đích.',
     lore: 'Lưỡi đao cong uốn tựa răng nanh của chiến mã địa ngục, dọc sống thép luôn rỉ ra làn sương đỏ rực. Người cầm đao càng chém sâu vào trận địch, huyết khí càng trào ngược về nuôi dưỡng sinh mệnh bản thân.',
   },
   song_phu_loi_nguc: {
@@ -555,18 +1234,889 @@ export const WEAPON_DEFINITIONS: Record<WeaponId, WeaponDefinition> = {
     weaponClass: 'Trọng Phủ Thiên Lôi',
     damageMult: 1.28,
     postureMult: 1.38,
+    reqStr: 18,
+    reqDex: 12,
+    scaleStr: 'A',
+    scaleDex: 'C',
+    reachBonus: 8,
+    speedMult: 0.88,
+    gripStyle: 'two_hand_heavy',
+    archetype: 'greatsword',
+    archetypeLabel: 'Trọng Kiếm & Đại Đao',
+    origin: 'boss',
     lightningBonus: 14,
-    accent: '#c084fc',
-    description: 'Đại phủ song nhận rèn từ Tàn Tro Song Hộ Pháp, giáng kèm tia hắc kim thiên lôi xé gió.',
-    lore: 'Búa sắt Ngưu Đầu và trường thương Mã Diện được Lão Tượng Thần hợp nhất dưới búa thần Tản Viên. Hai lưỡi phủ nặng nề rít lên tiếng sấm u minh, mỗi cú bổ xuống đều phóng ra dòng điện tử kim chấn động sơn lâm.',
+    heavyLightningBurst: true,
+    slashColor: '#a855f7',
+    accent: '#a855f7',
+    description: 'Đại phủ song nhận rèn từ Tàn Tro Song Hộ Pháp: Đánh Mạnh [U] giáng luồng Thiên Lôi Chấn Động gây sát thương lôi phụ và choáng nặng.',
+    lore: 'Búa sắt Ngưu Đầu và trường thương Mã Diện được Lão Tượng Thần hợp nhất dưới búa thần Tản Viên. Hai lưỡi phủ nặng nề rít lên tiếng sấm u minh, mỗi cú bổ mạnh đều triệu gọi cột điện tử kim chấn động sơn lâm.',
+  },
+
+  // =====================================================================
+  // A. BINH KHÍ CẬN CHIẾN CỔ TRUYỀN ĐẠI VIỆT (10 MÓN TẠI LÒ RÈN LÃO TƯỢNG THẦN)
+  // =====================================================================
+  truong_con_go_lim: {
+    id: 'truong_con_go_lim',
+    name: 'Trường Côn Gỗ Lim',
+    weaponClass: 'Trường Côn Hai Tay',
+    damageMult: 0.92,
+    postureMult: 1.28,
+    reqStr: 11,
+    reqDex: 11,
+    scaleStr: 'C',
+    scaleDex: 'D',
+    maxScaleStr: 'B',
+    maxScaleDex: 'C',
+    reachBonus: 14,
+    speedMult: 1.06,
+    gripStyle: 'two_hand_staff',
+    archetype: 'blunt_flurry',
+    archetypeLabel: 'Côn & Song Chùy',
+    origin: 'dai_viet',
+    price: 950,
+    slashColor: '#d99a4e',
+    accent: '#d99a4e',
+    description: 'Côn dài tiện từ lõi gỗ lim trăm năm khắc vòng đồng, tầm quét rộng và lực chấn phá nội lực dẻo dai.',
+    lore: 'Lõi gỗ lim xanh khai thác trên sườn núi Ba Vì, ngâm dầu trẩu ba mùa rồi tiện gọt tỉ mỉ. Tuy không mang lưỡi sắt bén nhưng một cú vụt ngang đủ làm vỡ thế phòng thủ của kẻ địch mặc giáp nặng.',
+  },
+  te_mi_con_boc_dong: {
+    id: 'te_mi_con_boc_dong',
+    name: 'Tề Mi Côn Bọc Đồng',
+    weaponClass: 'Tề Mi Côn Hai Tay',
+    damageMult: 1.02,
+    postureMult: 1.22,
+    reqStr: 10,
+    reqDex: 15,
+    scaleStr: 'D',
+    scaleDex: 'B',
+    reachBonus: 12,
+    speedMult: 1.18,
+    gripStyle: 'two_hand_staff',
+    archetype: 'blunt_flurry',
+    archetypeLabel: 'Côn & Song Chùy',
+    origin: 'dai_viet',
+    price: 1350,
+    slashColor: '#f5c762',
+    accent: '#f5c762',
+    description: 'Côn gỗ cứng thon gọn bọc hai đầu bịt đồng vàng óng, liên hoàn xoay côn cực nhanh và linh hoạt.',
+    lore: 'Thứ binh khí chuẩn mực của võ sinh đất Kinh Kỳ, chiều dài vừa ngang chân mày. Hai đầu bịt đồng đúc nguyên khối giúp mỗi nhịp xoay côn tạo ra lực văng sắc gọn tựa gió cuốn.',
+  },
+  truong_kiem_thang_long: {
+    id: 'truong_kiem_thang_long',
+    name: 'Trường Kiếm Thăng Long',
+    weaponClass: 'Trường Kiếm Cổ Truyền',
+    damageMult: 1.08,
+    postureMult: 1.08,
+    reqStr: 13,
+    reqDex: 13,
+    scaleStr: 'C',
+    scaleDex: 'C',
+    reachBonus: 7,
+    speedMult: 1.04,
+    gripStyle: 'one_hand',
+    archetype: 'balanced_blade',
+    archetypeLabel: 'Kiếm & Đao Cân Bằng',
+    origin: 'dai_viet',
+    price: 1400,
+    slashColor: '#e2e8f0',
+    accent: '#e2c278',
+    description: 'Kiếm thẳng hai lưỡi rèn theo kiểu quan quân Thăng Long, hộ thủ chạm rồng mạ vàng và tua chỉ đỏ.',
+    lore: 'Đúc tại phường rèn cổ phía Nam thành Thăng Long, thân kiếm thẳng tắp sáng ánh bạc lạnh. Ngọn kiếm cân bằng hoàn hảo cho cả đâm lẫn chém, mang khí độ đường hoàng của võ tướng Đại Việt.',
+  },
+  sieu_truong_kiem_tran_quoc: {
+    id: 'sieu_truong_kiem_tran_quoc',
+    name: 'Siêu Trường Kiếm Trấn Quốc',
+    weaponClass: 'Siêu Trọng Kiếm Hai Tay',
+    damageMult: 1.44,
+    postureMult: 1.62,
+    reqStr: 21,
+    reqDex: 12,
+    scaleStr: 'A',
+    scaleDex: 'D',
+    reachBonus: 20,
+    speedMult: 0.76,
+    gripStyle: 'two_hand_heavy',
+    archetype: 'greatsword',
+    archetypeLabel: 'Trọng Kiếm & Đại Đao',
+    origin: 'dai_viet',
+    price: 2800,
+    slashColor: '#fbbf24',
+    accent: '#fbbf24',
+    description: 'Đại kiếm bản cực rộng và dài đồ sộ cầm hai tay, rãnh máu khắc đồng cổ và lực bổ nứt đá long trời.',
+    lore: 'Thanh trọng kiếm khổng lồ vốn đặt trước miếu thờ Trấn Quốc để trấn áp yêu ma biên ải. Chỉ những võ giả mang sức mạnh phi phàm mới vác nổi sống thép nặng như đá tảng này lên vai.',
+  },
+  dao_cong_hau_le: {
+    id: 'dao_cong_hau_le',
+    name: 'Đao Cong Hậu Lê',
+    weaponClass: 'Đơn Đao Cong',
+    damageMult: 1.06,
+    postureMult: 1.02,
+    reqStr: 11,
+    reqDex: 14,
+    scaleStr: 'D',
+    scaleDex: 'B',
+    reachBonus: 5,
+    speedMult: 1.12,
+    gripStyle: 'one_hand',
+    archetype: 'balanced_blade',
+    archetypeLabel: 'Kiếm & Đao Cân Bằng',
+    origin: 'dai_viet',
+    price: 1300,
+    slashColor: '#f87171',
+    accent: '#e59866',
+    description: 'Chiến đao một lưỡi uốn cong chuẩn mực thời Hậu Lê, chắn tay hình đĩa đồng và chuôi quấn dây đỏ.',
+    lore: 'Binh khí phổ biến nhất của kỵ binh và bộ binh thời Lê sơ. Độ cong mềm mại gần mũi đao giúp nhát chém lướt ngọt qua giáp da, rút đao và thu đao chỉ trong chớp mắt.',
+  },
+  dai_dao_cong_lam_son: {
+    id: 'dai_dao_cong_lam_son',
+    name: 'Đại Đao Cong Lam Sơn',
+    weaponClass: 'Đại Đao Chiến Trận',
+    damageMult: 1.34,
+    postureMult: 1.48,
+    reqStr: 18,
+    reqDex: 13,
+    scaleStr: 'B',
+    scaleDex: 'C',
+    reachBonus: 14,
+    speedMult: 0.85,
+    gripStyle: 'two_hand_heavy',
+    archetype: 'greatsword',
+    archetypeLabel: 'Trọng Kiếm & Đại Đao',
+    origin: 'dai_viet',
+    price: 2400,
+    slashColor: '#f97316',
+    accent: '#f97316',
+    description: 'Đại đao bản rộng bụng cong khắc khía sống đao cùng vòng đồng sau chuôi, chém quét tàn bạo.',
+    lore: 'Rèn theo mẫu đao phá trận của nghĩa quân núi Lam Sơn năm xưa. Bản thép dày mở rộng ở phần mũi dồn trọn trọng lượng vào điểm va chạm, chém đứt cả cán giáo sắt.',
+  },
+  truong_dao_can_dai: {
+    id: 'truong_dao_can_dai',
+    name: 'Trường Đao Cán Dài',
+    weaponClass: 'Trường Đao Cán Dài',
+    damageMult: 1.22,
+    postureMult: 1.32,
+    reqStr: 15,
+    reqDex: 14,
+    scaleStr: 'C',
+    scaleDex: 'C',
+    reachBonus: 18,
+    speedMult: 0.92,
+    gripStyle: 'two_hand_polearm',
+    archetype: 'polearm',
+    archetypeLabel: 'Trường Binh',
+    origin: 'dai_viet',
+    price: 1850,
+    slashColor: '#ef4444',
+    accent: '#e07a5f',
+    description: 'Cán gỗ sơn then dài nối lưỡi đao thép cong rộng kèm chùm lông ngựa đỏ thẫm, khống chế tầm trung vượt trội.',
+    lore: 'Binh khí trứ danh của đội cận vệ cấm quân. Chùm tua đỏ dưới cổ đao không chỉ để nhận diện giữa khói lửa mà còn che khuất hướng ra đòn khiến địch thủ khó lòng đỡ gạt.',
+  },
+  dai_phu_son_cuoc: {
+    id: 'dai_phu_son_cuoc',
+    name: 'Đại Phủ Sơn Cước',
+    weaponClass: 'Chiến Phủ Hai Tay',
+    damageMult: 1.38,
+    postureMult: 1.65,
+    reqStr: 19,
+    reqDex: 9,
+    scaleStr: 'A',
+    scaleDex: 'D',
+    reachBonus: 10,
+    speedMult: 0.8,
+    gripStyle: 'two_hand_heavy',
+    archetype: 'greatsword',
+    archetypeLabel: 'Trọng Kiếm & Đại Đao',
+    origin: 'dai_viet',
+    price: 2200,
+    slashColor: '#cbd5e1',
+    accent: '#94a3b8',
+    description: 'Rìu chiến bán nguyệt đầu sắt đen dày đặc gắn cán gỗ tần bì gia cố đai sắt, chuyên nghiền nát nội lực.',
+    lore: 'Lưỡi phủ nặng trịch rèn từ sắt núi vùng Tây Bắc, vốn dùng để đốn hạ cổ mộc hóa tinh trong rừng sâu. Một cú bổ từ trên cao đủ khiến yêu ma khổng lồ phải quỵ gối.',
+  },
+  truong_thuong_bach_dang: {
+    id: 'truong_thuong_bach_dang',
+    name: 'Trường Thương Bạch Đằng',
+    weaponClass: 'Trường Thương Hai Tay',
+    damageMult: 1.12,
+    postureMult: 1.14,
+    reqStr: 11,
+    reqDex: 16,
+    scaleStr: 'D',
+    scaleDex: 'B',
+    reachBonus: 24,
+    speedMult: 1.08,
+    gripStyle: 'two_hand_polearm',
+    archetype: 'polearm',
+    archetypeLabel: 'Trường Binh',
+    origin: 'dai_viet',
+    price: 1650,
+    slashColor: '#fca5a5',
+    accent: '#f87171',
+    description: 'Ngọn thương siêu dài mũi lá liễu thép sáng, cổ bọc đồng vàng và tua đỏ rực, đâm xuyên từ khoảng cách cực xa.',
+    lore: 'Phỏng theo binh khí thủy quân trên dòng Bạch Đằng giang. Thân thương dài thẳng tắp và dẻo dai, cho phép võ giả tung mũi đâm chí mạng trước khi đối thủ kịp áp sát.',
+  },
+  song_chuy_dong_co: {
+    id: 'song_chuy_dong_co',
+    name: 'Song Chùy Đồng Cổ',
+    weaponClass: 'Song Chùy Hai Tay',
+    damageMult: 1.18,
+    postureMult: 1.56,
+    reqStr: 16,
+    reqDex: 11,
+    scaleStr: 'B',
+    scaleDex: 'D',
+    reachBonus: 2,
+    speedMult: 1.06,
+    gripStyle: 'dual_wield',
+    archetype: 'blunt_flurry',
+    archetypeLabel: 'Côn & Song Chùy',
+    origin: 'dai_viet',
+    price: 1900,
+    slashColor: '#eab308',
+    accent: '#eab308',
+    description: 'Cặp chùy đồng cổ có múi khía cầm đủ cả hai tay trái và phải, dồn dập đập nát giáp trụ và thế phòng thủ.',
+    lore: 'Đúc từ đồng thau pha thiếc theo cổ pháp Đông Sơn, trên đầu chùy còn hằn hoa văn tia mặt trời. Khi vung cả song chùy liên tiếp, từng hồi va đập vang rền tựa trống trận.',
+  },
+
+  // =====================================================================
+  // B. BINH KHÍ NGOẠI BANG DU NHẬP (4 MÓN TẠI LÒ RÈN LÃO TƯỢNG THẦN)
+  // =====================================================================
+  trong_kiem_claymore: {
+    id: 'trong_kiem_claymore',
+    name: 'Trọng Kiếm Claymore',
+    weaponClass: 'Trọng Kiếm Âu Châu',
+    damageMult: 1.32,
+    postureMult: 1.44,
+    reqStr: 18,
+    reqDex: 12,
+    scaleStr: 'B',
+    scaleDex: 'C',
+    reachBonus: 16,
+    speedMult: 0.86,
+    gripStyle: 'two_hand_heavy',
+    archetype: 'greatsword',
+    archetypeLabel: 'Trọng Kiếm & Đại Đao',
+    origin: 'ngoai_bang',
+    price: 2500,
+    slashColor: '#cbd5e1',
+    accent: '#93c5fd',
+    description: 'Đại kiếm hai tay xứ Bắc Âu với chắn tay chữ V chếch xuống kết thúc bằng bốn lá sắt và đốc quấn da.',
+    lore: 'Trôi dạt vào thương cảng Phố Hiến theo một chiến thuyền gặp bão phương Tây rồi được Lão Tượng Thần phục chế. Tầm chém quét rộng và đòn đâm thẳng đều uy mãnh phi thường.',
+  },
+  doan_kiem_rapier: {
+    id: 'doan_kiem_rapier',
+    name: 'Đoản Kiếm Rapier',
+    weaponClass: 'Thích Kiếm Âu Châu',
+    damageMult: 1.04,
+    postureMult: 0.94,
+    reqStr: 9,
+    reqDex: 17,
+    scaleStr: 'D',
+    scaleDex: 'A',
+    reachBonus: 11,
+    speedMult: 1.24,
+    gripStyle: 'rapier',
+    archetype: 'rapier',
+    archetypeLabel: 'Đoản Kiếm',
+    origin: 'ngoai_bang',
+    price: 1950,
+    slashColor: '#e0f2fe',
+    accent: '#7dd3fc',
+    description: 'Lưỡi thích kiếm mảnh như kim cùng hộ thủ lồng sắt uốn lượn tinh xảo, tung loạt đâm xuyên chớp nhoáng.',
+    lore: 'Bảo kiếm hộ thân của một kiếm khách Tây Dương lưu lạc đất Nam. Thân thép mảnh khảnh nhưng đàn hồi lạ thường, chuyên tìm kẽ hở giáp trụ mà đâm xuyên trong tích tắc.',
+  },
+  thai_dao_uchigatana: {
+    id: 'thai_dao_uchigatana',
+    name: 'Thái Đao Uchigatana',
+    weaponClass: 'Thái Đao Đông Doanh',
+    damageMult: 1.14,
+    postureMult: 1.08,
+    reqStr: 11,
+    reqDex: 16,
+    scaleStr: 'D',
+    scaleDex: 'B',
+    reachBonus: 10,
+    speedMult: 1.16,
+    gripStyle: 'one_hand',
+    archetype: 'katana',
+    archetypeLabel: 'Thái Đao',
+    origin: 'ngoai_bang',
+    price: 2100,
+    slashColor: '#f1f5f9',
+    accent: '#e2e8f0',
+    description: 'Thái đao Đông Doanh lưỡi thon cong sắc lạnh, chuôi quấn dây đen hình trám và chắn tay tròn bằng sắt.',
+    lore: 'Được rèn gấp thép nhiều lớp theo bí pháp xứ Phù Tang, đường vân tôi lửa chạy dọc lưỡi đao sắc như nước thu. Nhịp chém nhanh gọn, lạnh lùng và đầy chuẩn xác.',
+  },
+  truong_thai_dao_washing_pole: {
+    id: 'truong_thai_dao_washing_pole',
+    name: 'Trường Thái Đao Washing Pole',
+    weaponClass: 'Trường Thái Đao (Nodachi)',
+    damageMult: 1.22,
+    postureMult: 1.18,
+    reqStr: 14,
+    reqDex: 19,
+    scaleStr: 'D',
+    scaleDex: 'A',
+    reachBonus: 26,
+    speedMult: 1.04,
+    gripStyle: 'long_katana',
+    archetype: 'katana',
+    archetypeLabel: 'Thái Đao',
+    origin: 'ngoai_bang',
+    price: 2900,
+    slashColor: '#f8fafc',
+    accent: '#fde68a',
+    description: 'Thanh Trường Thái Đao dài dị thường tựa cây sào phơi, lưỡi mảnh vươn xa vượt trội mọi đao kiếm thông thường.',
+    lore: 'Kỳ binh huyền thoại đến từ phương Đông, dài quá thân người đến mức tưởng chừng không thể vung nổi. Nhưng trong tay bậc thầy Khéo Léo, mỗi nhát chém kéo dài quét sạch kẻ thù từ xa tít.',
+  },
+  than_kich_tran_thuy: {
+    id: 'than_kich_tran_thuy',
+    name: 'Thần Kích Trấn Thủy',
+    weaponClass: 'Thần Kích Đinh Ba · Đúc Linh Hồn',
+    damageMult: 1.32,
+    postureMult: 1.26,
+    reqStr: 15,
+    reqDex: 17,
+    scaleStr: 'B',
+    scaleDex: 'A',
+    reachBonus: 22,
+    speedMult: 1.08,
+    gripStyle: 'two_hand_polearm',
+    archetype: 'polearm',
+    archetypeLabel: 'Trường Binh',
+    origin: 'dai_viet',
+    slashColor: '#22d3ee',
+    accent: '#67e8f9',
+    description:
+      'Thần kích đinh ba đúc từ Tàn Tro Thủy Tinh, ba mũi thương đồng ngọc bích cuộn trào thủy khí thâm trầm có thể xẻ đôi cuồng lưu và chấn vỡ thế thủ kẻ địch từ tầm xa.',
+    lore: 'Tương truyền là binh khí trấn hải của vị Long Vương vùng cửa biển trước khi sa vào hắc ám. Qua tay Lão Tượng Thần tôi luyện cùng Than Hồng Ngàn Năm, tà khí đã lắng xuống chỉ còn lại uy lực khuấy biển dời sông.',
   },
 };
+
+export function getWeaponArchetype(weaponId: WeaponId): WeaponArchetype {
+  return WEAPON_DEFINITIONS[weaponId]?.archetype ?? 'balanced_blade';
+}
+
+// 6 Distinct Weapon Archetype Movesets (Combo J1->J2->J3 + Heavy [U])
+export function getWeaponAttackMoveSpec(
+  weaponId: WeaponId,
+  comboStep: 1 | 2 | 3,
+  isHeavy: boolean,
+): WeaponAttackMoveSpec {
+  const archetype = getWeaponArchetype(weaponId);
+  const isWashingPole = weaponId === 'truong_thai_dao_washing_pole';
+  const isSpear = weaponId === 'truong_thuong_bach_dang' || weaponId === 'than_kich_tran_thuy';
+
+  switch (archetype) {
+    case 'katana': {
+      const washingPoleReach = isWashingPole ? 1.45 : 1.08;
+      if (isHeavy) {
+        return {
+          archetype,
+          moveKind: 'dash_horizontal',
+          moveLabel: 'Lướt Chém Ngang Tầm Xa',
+          slashStyle: 'horizontal_ellipse',
+          stepImpulseX: isWashingPole ? 255 : 235,
+          staminaCost: 30,
+          reachMult: washingPoleReach,
+          damageMult: 1.12,
+          postureMult: 1.1,
+          knockbackX: 115,
+          spawnAfterimage: true,
+          windupDurationSec: 0.46,
+          strikeDurationSec: 0.36,
+        };
+      }
+      if (comboStep === 1) {
+        return {
+          archetype,
+          moveKind: 'iaijutsu_draw',
+          moveLabel: 'Cư Hợp Trảm',
+          slashStyle: 'horizontal_ellipse',
+          stepImpulseX: 98,
+          staminaCost: 12,
+          reachMult: isWashingPole ? 1.38 : 1.05,
+          damageMult: 1.04,
+          postureMult: 1.0,
+        };
+      }
+      if (comboStep === 2) {
+        return {
+          archetype,
+          moveKind: 'vertical_down',
+          moveLabel: 'Trực Trảm Bổ Dọc',
+          slashStyle: 'vertical_arc',
+          stepImpulseX: 60,
+          staminaCost: 13,
+          reachMult: isWashingPole ? 1.32 : 1.0,
+          damageMult: 1.06,
+          postureMult: 1.05,
+        };
+      }
+      return {
+        archetype,
+        moveKind: 'double_cross',
+        moveLabel: 'Song Trảm Chéo Ngang',
+        slashStyle: 'horizontal_double',
+        stepImpulseX: 92,
+        staminaCost: 17,
+        reachMult: isWashingPole ? 1.42 : 1.08,
+        damageMult: 0.62, // Hits TWICE for 1.24x total rapid double cross-slash!
+        postureMult: 0.68,
+        doubleHit: true,
+      };
+    }
+
+    case 'greatsword': {
+      if (isHeavy) {
+        return {
+          archetype,
+          moveKind: 'earth_smash',
+          moveLabel: 'Bổ Chấn Địa Long Trời',
+          slashStyle: 'vertical_arc',
+          stepImpulseX: 118,
+          staminaCost: 38,
+          reachMult: 1.22,
+          damageMult: 1.18,
+          postureMult: 1.55,
+          knockbackX: 165,
+          groundSlamDust: true,
+          windupDurationSec: 0.68,
+          strikeDurationSec: 0.44,
+        };
+      }
+      if (comboStep === 1) {
+        return {
+          archetype,
+          moveKind: 'horizontal_slash',
+          moveLabel: 'Quét Ngang Trọng Lực',
+          slashStyle: 'horizontal_ellipse',
+          stepImpulseX: 56,
+          staminaCost: 16,
+          reachMult: 1.16,
+          damageMult: 1.05,
+          postureMult: 1.18,
+        };
+      }
+      if (comboStep === 2) {
+        return {
+          archetype,
+          moveKind: 'horizontal_reverse',
+          moveLabel: 'Quét Ngang Nghịch Đao',
+          slashStyle: 'horizontal_ellipse',
+          stepImpulseX: 64,
+          staminaCost: 17,
+          reachMult: 1.18,
+          damageMult: 1.08,
+          postureMult: 1.22,
+        };
+      }
+      return {
+        archetype,
+        moveKind: 'overhead_slam',
+        moveLabel: 'Bổ Dọc Nghiền Nát',
+        slashStyle: 'vertical_arc',
+        stepImpulseX: 88,
+        staminaCost: 22,
+        reachMult: 1.14,
+        damageMult: 1.14,
+        postureMult: 1.38,
+        groundSlamDust: true,
+      };
+    }
+
+    case 'polearm': {
+      if (isHeavy) {
+        return {
+          archetype,
+          moveKind: 'spin_360_sweep',
+          moveLabel: 'Quét Ngang 360° Toàn Vòng',
+          slashStyle: 'spin_360',
+          stepImpulseX: 55,
+          staminaCost: 34,
+          reachMult: 1.24,
+          damageMult: 1.08,
+          postureMult: 1.28,
+          is360: true,
+          knockbackX: 215,
+          windupDurationSec: 0.52,
+          strikeDurationSec: 0.42,
+        };
+      }
+      if (isSpear) {
+        // Trường Thương Bạch Đằng: 3 Long-Range Horizontal Thrusts!
+        return {
+          archetype,
+          moveKind: 'thrust',
+          moveLabel:
+            comboStep === 1
+              ? 'Trường Thương Đâm Thẳng'
+              : comboStep === 2
+                ? 'Liên Hoàn Đâm Xuyên'
+                : 'Độc Long Phá Trận',
+          slashStyle: 'thrust_cone',
+          stepImpulseX: comboStep === 3 ? 112 : 68,
+          staminaCost: comboStep === 3 ? 18 : 12,
+          reachMult: comboStep === 3 ? 1.34 : 1.22,
+          damageMult: comboStep === 3 ? 1.1 : 1.0,
+          postureMult: 1.06,
+        };
+      }
+      // Trường Đao Cán Dài: Wide Horizontal Pole-Sweeps & Thrusts!
+      if (comboStep === 2) {
+        return {
+          archetype,
+          moveKind: 'thrust',
+          moveLabel: 'Trường Đao Đâm Xuyên',
+          slashStyle: 'thrust_cone',
+          stepImpulseX: 84,
+          staminaCost: 14,
+          reachMult: 1.25,
+          damageMult: 1.06,
+          postureMult: 1.08,
+        };
+      }
+      return {
+        archetype,
+        moveKind: comboStep === 1 ? 'horizontal_slash' : 'horizontal_reverse',
+        moveLabel: comboStep === 1 ? 'Quét Ngang Cán Dài' : 'Hồi Mã Quét Ngang',
+        slashStyle: 'horizontal_ellipse',
+        stepImpulseX: comboStep === 3 ? 96 : 64,
+        staminaCost: comboStep === 3 ? 19 : 14,
+        reachMult: 1.2,
+        damageMult: 1.05,
+        postureMult: 1.15,
+      };
+    }
+
+    case 'blunt_flurry': {
+      if (isHeavy) {
+        return {
+          archetype,
+          moveKind: 'leap_blunt_slam',
+          moveLabel: 'Nhảy Bổ Đập Choáng',
+          slashStyle: 'vertical_arc',
+          stepImpulseX: 158,
+          leapVy: -178,
+          staminaCost: 34,
+          reachMult: 1.12,
+          damageMult: 1.1,
+          postureMult: 1.52,
+          knockbackX: 135,
+          stunSec: 0.95,
+          groundSlamDust: true,
+          windupDurationSec: 0.44,
+          strikeDurationSec: 0.46,
+        };
+      }
+      if (comboStep === 1) {
+        return {
+          archetype,
+          moveKind: 'horizontal_slash',
+          moveLabel: 'Vụt Ngang Phá Thế',
+          slashStyle: 'horizontal_ellipse',
+          stepImpulseX: 66,
+          staminaCost: 12,
+          reachMult: 1.06,
+          damageMult: 0.98,
+          postureMult: 1.35,
+        };
+      }
+      if (comboStep === 2) {
+        return {
+          archetype,
+          moveKind: 'horizontal_reverse',
+          moveLabel: 'Vụt Ngược Chấn Lực',
+          slashStyle: 'horizontal_ellipse',
+          stepImpulseX: 74,
+          staminaCost: 12,
+          reachMult: 1.08,
+          damageMult: 1.0,
+          postureMult: 1.38,
+        };
+      }
+      return {
+        archetype,
+        moveKind: 'double_cross',
+        moveLabel: 'Liên Hoàn Vụt Ngang',
+        slashStyle: 'horizontal_double',
+        stepImpulseX: 92,
+        staminaCost: 16,
+        reachMult: 1.1,
+        damageMult: 0.62, // 2 rapid blunt strikes draining massive posture!
+        postureMult: 0.88,
+        doubleHit: true,
+      };
+    }
+
+    case 'rapier': {
+      if (isHeavy) {
+        return {
+          archetype,
+          moveKind: 'counter_piercing_lunge',
+          moveLabel: 'Đột Kích Xuyên Phá',
+          slashStyle: 'thrust_cone',
+          stepImpulseX: 252,
+          staminaCost: 24,
+          reachMult: 1.34,
+          damageMult: 1.12,
+          postureMult: 1.05,
+          guardPierceBonus: 0.3,
+          counterDamageMult: 1.45,
+          spawnAfterimage: true,
+          windupDurationSec: 0.38,
+          strikeDurationSec: 0.34,
+        };
+      }
+      return {
+        archetype,
+        moveKind: 'needle_thrust',
+        moveLabel:
+          comboStep === 1
+            ? 'Nhất Châm Xuyên Giáp'
+            : comboStep === 2
+              ? 'Nhị Châm Liên Kích'
+              : 'Tam Châm Phá Tuyệt',
+        slashStyle: 'thrust_cone',
+        stepImpulseX: comboStep === 3 ? 98 : 66,
+        staminaCost: comboStep === 3 ? 11 : 8, // Ultra-low stamina cost!
+        reachMult: comboStep === 3 ? 1.24 : 1.14,
+        damageMult: comboStep === 3 ? 1.06 : 0.96,
+        postureMult: 0.92,
+      };
+    }
+
+    case 'balanced_blade':
+    default: {
+      if (isHeavy) {
+        return {
+          archetype: 'balanced_blade',
+          moveKind: 'armor_piercing_thrust',
+          moveLabel: 'Đâm Xuyên Phá Giáp',
+          slashStyle: 'thrust_cone',
+          stepImpulseX: 198,
+          staminaCost: 32,
+          reachMult: 1.22,
+          damageMult: 1.14,
+          postureMult: 1.22,
+          guardPierceBonus: 0.32,
+          knockbackX: 130,
+          windupDurationSec: 0.54,
+          strikeDurationSec: 0.38,
+        };
+      }
+      if (comboStep === 1) {
+        return {
+          archetype: 'balanced_blade',
+          moveKind: 'horizontal_slash',
+          moveLabel: 'Hoành Trảm (Chém Ngang)',
+          slashStyle: 'horizontal_ellipse',
+          stepImpulseX: 64,
+          staminaCost: 13,
+          reachMult: 1.06,
+          damageMult: 1.0,
+          postureMult: 1.0,
+        };
+      }
+      if (comboStep === 2) {
+        return {
+          archetype: 'balanced_blade',
+          moveKind: 'diagonal_up',
+          moveLabel: 'Chém Chéo Hất Ngược',
+          slashStyle: 'diagonal_up',
+          stepImpulseX: 58,
+          staminaCost: 13,
+          reachMult: 1.02,
+          damageMult: 1.02,
+          postureMult: 1.04,
+        };
+      }
+      return {
+        archetype: 'balanced_blade',
+        moveKind: 'spin_horizontal',
+        moveLabel: 'Xoay Người Chém Ngang',
+        slashStyle: 'spin_360',
+        stepImpulseX: 112,
+        staminaCost: 19,
+        reachMult: 1.18,
+        damageMult: 1.08,
+        postureMult: 1.16,
+      };
+    }
+  }
+}
 
 export const WEAPON_ORDER: WeaponId[] = [
   'huyet_linh_dao',
   'muoi_dong_vong_tinh',
   'huyet_nha_dao',
   'song_phu_loi_nguc',
+  'truong_con_go_lim',
+  'te_mi_con_boc_dong',
+  'truong_kiem_thang_long',
+  'sieu_truong_kiem_tran_quoc',
+  'dao_cong_hau_le',
+  'dai_dao_cong_lam_son',
+  'truong_dao_can_dai',
+  'dai_phu_son_cuoc',
+  'truong_thuong_bach_dang',
+  'song_chuy_dong_co',
+  'trong_kiem_claymore',
+  'doan_kiem_rapier',
+  'thai_dao_uchigatana',
+  'truong_thai_dao_washing_pole',
+  'than_kich_tran_thuy',
+];
+
+export const SHOP_WEAPON_ORDER: WeaponId[] = [
+  'truong_con_go_lim',
+  'te_mi_con_boc_dong',
+  'truong_kiem_thang_long',
+  'sieu_truong_kiem_tran_quoc',
+  'dao_cong_hau_le',
+  'dai_dao_cong_lam_son',
+  'truong_dao_can_dai',
+  'dai_phu_son_cuoc',
+  'truong_thuong_bach_dang',
+  'song_chuy_dong_co',
+  'trong_kiem_claymore',
+  'doan_kiem_rapier',
+  'thai_dao_uchigatana',
+  'truong_thai_dao_washing_pole',
+];
+
+export const RANGED_WEAPON_DEFINITIONS: Record<RangedWeaponId, RangedWeaponDefinition> = {
+  sung_hoa_mai: {
+    id: 'sung_hoa_mai',
+    name: 'Súng Hỏa Mai',
+    weaponClass: 'Hỏa Khí Nhẹ · Phản Đòn',
+    rangedKind: 'flintlock',
+    canGunParry: true,
+    manaCost: GUN_MANA_COST,
+    cooldown: GUN_COOLDOWN_SEC,
+    baseDamage: GUN_BASE_DAMAGE,
+    postureDamage: 12,
+    projectileKind: 'flintlock_bullet',
+    projectileSpeed: 560,
+    reqStr: 10,
+    reqDex: 10,
+    scaleStr: '-',
+    scaleDex: 'D',
+    accent: '#ffd27d',
+    description:
+      'Binh khí viễn chiến duy nhất có thể khai hỏa Phản Đòn trong chớp mắt, đánh choáng tức thì kẻ địch đang vung đòn; lực bắn thường khiêm nhường.',
+    lore: 'Khẩu hỏa mai nòng sắt ngắn rèn theo kiểu Đại Việt do Linh Hồn Kỵ Sĩ Vô Danh trao lại. Phát đạn nhẹ nhanh như chớp sinh ra không để kết liễu mà để cắt đứt thế tấn công hung hãn của yêu tà.',
+  },
+  cung_sung_trau: {
+    id: 'cung_sung_trau',
+    name: 'Cung Sừng Trâu Đại Việt',
+    weaponClass: 'Chiến Cung · Không Phản Đòn',
+    rangedKind: 'bow',
+    canGunParry: false,
+    manaCost: 20,
+    cooldown: 0.68,
+    baseDamage: 66,
+    postureDamage: 26,
+    projectileKind: 'player_arrow',
+    projectileSpeed: 420,
+    projectileGravity: 280,
+    reqStr: 11,
+    reqDex: 14,
+    scaleStr: 'D',
+    scaleDex: 'B',
+    price: 1450,
+    accent: '#f5b041',
+    description:
+      'Không Thể Phản Đòn · Phóng mũi tên gỗ bọc thép theo đường cong sắc bén, uy lực vượt xa hỏa mai thông thường và đặc biệt tương hợp với bậc cao thủ Khéo Léo.',
+    lore: 'Cánh cung ghép từ sừng trâu nước đàn hồi kết hợp gân hươu rừng Tản Viên. Từng tiếng dây cung bật lên gọn ghẽ, phóng mũi tên bay vút xé gió xuyên thủng giáp địch.',
+  },
+  truong_cung_san_yeu: {
+    id: 'truong_cung_san_yeu',
+    name: 'Trường Cung Săn Yêu',
+    weaponClass: 'Trọng Cung Xuyên Thấu · Không Phản Đòn',
+    rangedKind: 'bow',
+    canGunParry: false,
+    manaCost: 24,
+    cooldown: 0.86,
+    baseDamage: 88,
+    postureDamage: 40,
+    projectileKind: 'player_heavy_arrow',
+    projectileSpeed: 490,
+    projectileGravity: 210,
+    piercing: true,
+    knockback: 45,
+    reqStr: 16,
+    reqDex: 16,
+    scaleStr: 'C',
+    scaleDex: 'B',
+    price: 2250,
+    accent: '#6ee7b7',
+    description:
+      'Không Thể Phản Đòn · Bắn tiễn thép lớn xuyên thấu nhiều kẻ địch liên tiếp theo quỹ đạo vòng cung căng mạnh, sức xuyên phá kinh người.',
+    lore: 'Cây trường cung cao quá đầu người của thợ săn yêu thú núi Ba Vì. Lực kéo nặng nề đòi hỏi cả Sức Mạnh lẫn Khéo Léo, nhưng mũi tên rèn thép phóng ra có thể xuyên liền hai thân giáp.',
+  },
+  sung_hoa_mai_nong_dai: {
+    id: 'sung_hoa_mai_nong_dai',
+    name: 'Súng Hỏa Mai Nòng Dài (Thần Công Cá Nhân)',
+    weaponClass: 'Trọng Hỏa Mai · Không Phản Đòn',
+    rangedKind: 'arquebus',
+    canGunParry: false,
+    manaCost: 26,
+    cooldown: 1.05,
+    baseDamage: 102,
+    postureDamage: 54,
+    projectileKind: 'heavy_slug',
+    projectileSpeed: 540,
+    knockback: 95,
+    reqStr: 15,
+    reqDex: 14,
+    scaleStr: 'C',
+    scaleDex: 'B',
+    price: 2600,
+    accent: '#fb923c',
+    description:
+      'Không Thể Phản Đòn · Nòng hỏa mai siêu dài bắn viên đạn chì hạng nặng kéo vệt khói dày, đẩy lùi mãnh liệt và mang sức công phá kinh thiên động địa.',
+    lore: 'Cải tiến từ thần cơ hỏa sang thời Hồ – Lê, nòng đồng dài gần sáu thước nén gấp đôi thuốc súng. Mỗi phát nổ rung chuyển mặt đất, thổi bay hàng phòng ngự của tà binh từ tầm xa.',
+  },
+  sung_hai_nong_tay_duong: {
+    id: 'sung_hai_nong_tay_duong',
+    name: 'Súng Hỏa Mai Hai Nòng Tây Dương',
+    weaponClass: 'Song Nòng Hạng Nặng · Không Phản Đòn',
+    rangedKind: 'arquebus',
+    canGunParry: false,
+    manaCost: 30,
+    cooldown: 1.25,
+    baseDamage: 62,
+    postureDamage: 38,
+    projectileKind: 'heavy_slug',
+    projectileSpeed: 510,
+    projectileCount: 2,
+    knockback: 115,
+    reqStr: 17,
+    reqDex: 15,
+    scaleStr: 'C',
+    scaleDex: 'B',
+    price: 3200,
+    accent: '#f87171',
+    description:
+      'Không Thể Phản Đòn · Song nòng đồng thời khai hỏa loạt đạn chì hạng nặng cùng luồng khói lửa cuồng bạo, sức công phá hủy diệt kèm lực hất văng kinh hồn.',
+    lore: 'Khẩu súng hai nòng hạng nặng chế tác bởi thợ súng Bồ Đào Nha từng ghé thương cảng Đại Việt, được Lão Tượng Thần gia cố thêm nòng thép thần thiết để bắn đạn chì phá giáp yêu ma.',
+  },
+};
+
+export const RANGED_WEAPON_ORDER: RangedWeaponId[] = [
+  'sung_hoa_mai',
+  'cung_sung_trau',
+  'truong_cung_san_yeu',
+  'sung_hoa_mai_nong_dai',
+  'sung_hai_nong_tay_duong',
+];
+
+export const SHOP_RANGED_ORDER: RangedWeaponId[] = [
+  'cung_sung_trau',
+  'truong_cung_san_yeu',
+  'sung_hoa_mai_nong_dai',
+  'sung_hai_nong_tay_duong',
 ];
 
 export const SPELL_DEFINITIONS: Record<SpellId, SpellDefinition> = {
@@ -579,8 +2129,9 @@ export const SPELL_DEFINITIONS: Record<SpellId, SpellDefinition> = {
     baseDamage: 38,
     postureDamage: 28,
     accent: '#ff6a2b',
-    description: 'Phóng lá phù chu sa rực cháy xuyên qua đội hình tà linh, thiêu đốt sinh lực lẫn nội lực.',
-    lore: 'Lá bùa giấy vàng vẽ bằng chu sa cổ do Ông Lão Quét Lá bí ẩn trao lại nơi bậc thềm Nam Thiên Môn. Chỉ cần dẫn linh lực vào đầu ngón tay, ngọn lửa âm phủ lập tức bùng cháy không gì cản nổi.',
+    description:
+      'Phóng lá phù chu sa rực cháy xuyên qua hàng ngũ yêu tà, tất yếu gieo ngọn lửa Thiêu Đốt cháy rụi dai dẳng — đặc biệt mãnh liệt trước loài thảo mộc và huyết nhục.',
+    lore: 'Lá bùa giấy vàng vẽ bằng chu sa cổ do Ông Lão Quét Lá bí ẩn trao lại nơi bậc thềm Nam Thiên Môn. Chỉ cần dẫn linh lực vào đầu ngón tay, ngọn lửa âm phủ lập tức bùng cháy bám riết thiêu rụi mọi sinh vật bằng xương thịt hay cành khô.',
   },
   bua_vong_tinh: {
     id: 'bua_vong_tinh',
@@ -618,13 +2169,69 @@ export const SPELL_DEFINITIONS: Record<SpellId, SpellDefinition> = {
     description: 'Triệu gọi cột hắc kim thiên lôi từ tầng mây giáng thẳng xuống đầu kẻ địch phía trước.',
     lore: 'Thần lôi từng trấn giữ Nam Thiên Môn nay bị phong ấn vào phù ấn hắc kim bởi bàn tay Lão Tượng Thần. Khi niệm chú, tầng không lập tức rền vang và một tia sét đen vàng xé mây bổ xuống.',
   },
+  thuy_long_cuong_no: {
+    id: 'thuy_long_cuong_no',
+    name: 'Thủy Long Cuồng Nộ',
+    school: 'Hải Triều Long Pháp',
+    manaCost: 34,
+    cooldown: 1.25,
+    baseDamage: 76,
+    postureDamage: 60,
+    accent: '#22d3ee',
+    description:
+      'Triệu gọi thủy long ngọc bích cuộn trào lao vút về phía trước, càn quét yêu tà và đánh tan thế thủ trong luồng sóng dữ.',
+    lore: 'Đạo pháp cổ xưa kết tụ từ Tàn Tro Thủy Tinh dưới lòng đầm Bạch Đằng. Dòng linh thủy mang theo cơn thịnh nộ nghìn năm của Long Vương, hóa thành đầu rồng nước nuốt chửng kẻ cản đường.',
+  },
+  loi_quang_chu: {
+    id: 'loi_quang_chu',
+    name: 'Lôi Quang Chú',
+    school: 'Thiên Lôi Phù Lục',
+    manaCost: 24,
+    cooldown: 0.78,
+    baseDamage: 46,
+    postureDamage: 34,
+    accent: '#38bdf8',
+    description:
+      'Phóng ngọn thương lôi điện thanh kim xé gió lao vút, dẫn truyền sấm sét lan tỏa qua mặt nước Hắc Thủy làm tê liệt mọi thủy quái ngâm mình quanh đó.',
+    lore: 'Cuộn lôi phù cháy xém tìm thấy trên mái đình cổ bị sét đánh giữa Cánh Đồng Trầm Thủy. Người xưa khắc đạo chú cầu trời giáng điện vào nước lũ để trấn áp loài giao long và thủy quỷ ẩn nấp dưới làn sóng đen.',
+  },
+  han_suong_tran: {
+    id: 'han_suong_tran',
+    name: 'Hàn Sương Trận',
+    school: 'Hàn Băng Phù Lục',
+    manaCost: 26,
+    cooldown: 0.92,
+    baseDamage: 28,
+    postureDamage: 22,
+    accent: '#7dd3fc',
+    description:
+      'Quét ra dải mảnh băng sương sắc lẹm thành hình quạt rộng lớn, làm kẻ địch giá buốt chậm chạp và tích tụ hàn khí dẫn tới Tê Cóng vỡ băng.',
+    lore: 'Phù trận cất giấu trong khoang chiến thuyền đắm giữa Đầm Lầy Bạch Đằng. Tương truyền thủy sư triều trước dùng mật chú này đông đặc mặt sông trong đêm sương giá để cầm chân hạm đội địch.',
+  },
+  huyet_tien_thuat: {
+    id: 'huyet_tien_thuat',
+    name: 'Huyết Tiễn Thuật',
+    school: 'Huyết Đạo Bí Thuật',
+    manaCost: 25,
+    cooldown: 0.85,
+    baseDamage: 22,
+    postureDamage: 16,
+    accent: '#f43f5e',
+    description:
+      'Ngưng tụ chùm châm huyết đỏ thẫm tự truy tìm sinh khí kẻ thù, nhanh chóng gây Xuất Huyết bạo phát nặng nề trên thân xác bằng xương thịt.',
+    lore: 'Bí lục nhuốm đỏ ẩn sâu nơi hang rễ đước Bạch Đằng, ghi lại cấm thuật tụ huyết thành kim của thích khách cổ xưa. Hễ kẻ địch còn mang dòng máu nóng trong người, mũi huyết châm sẽ lần theo hơi thở mà đâm thấu.',
+  },
 };
 
 export const SPELL_ORDER: SpellId[] = [
   'bua_hoa_nguc',
+  'loi_quang_chu',
+  'han_suong_tran',
+  'huyet_tien_thuat',
   'bua_vong_tinh',
   'hoa_nguc_xung_kich',
   'thien_loi_giang_the',
+  'thuy_long_cuong_no',
 ];
 
 export const BOSS_ASH_DEFINITIONS: Record<BossAshId, BossAshDefinition> = {
@@ -661,12 +2268,25 @@ export const BOSS_ASH_DEFINITIONS: Record<BossAshId, BossAshDefinition> = {
     description: 'Khối tàn tro uy nghiêm cuộn xoáy hắc tử lôi hỏa, mang tới bễ rèn Lão Tượng Thần sẽ hóa thành Song Phủ Lôi Ngục hoặc Thiên Lôi Giáng Thế.',
     lore: 'Hai luồng oán khí mạnh mẽ nhất Hồi đầu giao hòa thành một khối tro đen lấp lánh ánh tím u minh. Chỉ bễ rèn thần bí nơi Đền Tản Viên mới đủ sức khuất phục luồng thiên lôi đang gầm thét bên trong.',
   },
+  tan_tro_thuy_tinh: {
+    id: 'tan_tro_thuy_tinh',
+    name: 'Tàn Tro Thủy Tinh',
+    bossName: 'Thủy Tinh – Long Vương Sa Đọa',
+    flameLabel: 'Hàn Triều Bích Hỏa',
+    flameColor: '#22d3ee',
+    flameCore: '#cffafe',
+    soulValue: 1200,
+    description:
+      'Khối tàn tro ẩm lạnh cuộn sóng ngọc bích giữa màn hắc khí, kết tinh từ chấp niệm ngàn năm của vị Long Vương vùng cửa biển. Có thể bóp nát hấp thụ hồn phách hoặc dâng tới bễ rèn Lão Tượng Thần nơi Đền Tản Viên để đúc thành Thần Kích Trấn Thủy hay bí thuật Thủy Long Cuồng Nộ.',
+    lore: 'Thủy Tinh không hóa điên như lời đồn chốn nhân gian — y đã tỉnh táo chọn lấy hắc ám từ thuở xa xưa để cười nhạo thiên mệnh. Dẫu thân thần đã tan vào dòng Hắc Thủy, nắm tro xanh lạnh buốt này vẫn ngân vang tiếng triều cường bất khuất.',
+  },
 };
 
 export const BOSS_ASH_ORDER: BossAshId[] = [
   'tan_tro_manh_ba',
   'tan_tro_huyet_ma',
   'tan_tro_nguu_ma',
+  'tan_tro_thuy_tinh',
 ];
 
 export const BOSS_ASH_TRANSMUTATIONS: Record<BossAshId, BossAshTransmutation> = {
@@ -687,6 +2307,12 @@ export const BOSS_ASH_TRANSMUTATIONS: Record<BossAshId, BossAshTransmutation> = 
     soulCost: 350,
     weaponId: 'song_phu_loi_nguc',
     spellId: 'thien_loi_giang_the',
+  },
+  tan_tro_thuy_tinh: {
+    ashId: 'tan_tro_thuy_tinh',
+    soulCost: 420,
+    weaponId: 'than_kich_tran_thuy',
+    spellId: 'thuy_long_cuong_no',
   },
 };
 
@@ -744,6 +2370,20 @@ export const SHRINE_LOCATIONS: ShrineLocation[] = [
     actAvailable: true,
   },
   {
+    id: 'suoi_reu',
+    act: 2,
+    mapId: 'act2_tan_vien',
+    name: 'Lư Hương Suối Rêu',
+    zoneLabel: 'Hồi 2 · Thung Lũng Suối Rêu & Phế Tích Cổ Tự',
+    description:
+      'Bát hương cổ mọc đầy rêu xanh bên dòng suối đá giữa thung lũng phế tích, trạm nghỉ an toàn trước khi tiến lên Thánh Địa Đền Tản Viên.',
+    targetX: ACT2_SHRINE_SUOI_REU_X - 24,
+    targetY: GROUND_Y - 26,
+    shrineX: ACT2_SHRINE_SUOI_REU_X,
+    shrineY: GROUND_Y,
+    actAvailable: true,
+  },
+  {
     id: 'den_tan_vien',
     act: 2,
     mapId: 'act2_tan_vien',
@@ -758,17 +2398,74 @@ export const SHRINE_LOCATIONS: ShrineLocation[] = [
     actAvailable: true,
   },
   {
-    id: 'vong_huong_dai',
+    id: 'dau_de',
     act: 2,
-    mapId: 'act2_tan_vien',
-    name: 'Cánh Đồng Trầm Thủy',
-    zoneLabel: 'Hồi 2 · Khu Vực 2 (Sắp Khai Mở)',
-    description: 'Vùng đồng bằng chìm trong hồng thủy độc chướng dưới chân núi Tản Viên.',
-    targetX: ACT2_EXIT_GATE_X - 30,
-    targetY: GROUND_Y - 26,
-    shrineX: ACT2_SHRINE_X,
-    shrineY: GROUND_Y,
-    actAvailable: false,
+    mapId: 'act2_tram_thuy',
+    name: 'Lư Hương Đầu Đê',
+    zoneLabel: 'Hồi 2 · Cánh Đồng Trầm Thủy — Đê Vỡ & Cổng Làng Ngập Lũ',
+    description:
+      'Bát hương cổ đặt nơi mặt đê vỡ đầu Cánh Đồng Trầm Thủy, điểm dừng chân giữa màn mưa giông và dòng Hắc Thủy.',
+    targetX: ACT2_Z2_SHRINE1_X - 24,
+    targetY: ACT2_Z2_DRY_GROUND_Y - 26,
+    shrineX: ACT2_Z2_SHRINE1_X,
+    shrineY: ACT2_Z2_DRY_GROUND_Y,
+    actAvailable: true,
+  },
+  {
+    id: 'dinh_ngap_nuoc',
+    act: 2,
+    mapId: 'act2_tram_thuy',
+    name: 'Lư Hương Đình Ngập Nước',
+    zoneLabel: 'Hồi 2 · Cánh Đồng Trầm Thủy — Quần Thể Đình Cổ & Tháp Chuông',
+    description:
+      'Sàn gỗ tế tự nổi cao giữa biển nước đen, ngay lối vào quần thể ba mái đình cổ và Tháp Chuông Đình Cổ.',
+    targetX: ACT2_Z2_SHRINE2_X - 24,
+    targetY: ACT2_Z2_SHRINE2_Y - 26,
+    shrineX: ACT2_Z2_SHRINE2_X,
+    shrineY: ACT2_Z2_SHRINE2_Y,
+    actAvailable: true,
+  },
+  {
+    id: 'ben_coc_bach_dang',
+    act: 2,
+    mapId: 'act2_bach_dang',
+    name: 'Lư Hương Bến Cọc',
+    zoneLabel: 'Hồi 2 · Đầm Lầy Bạch Đằng — Bến Cọc Cổ',
+    description:
+      'Bến gỗ cổ nhô trên bãi cọc sắt Bạch Đằng, nơi mở ra ba tầng thám hiểm giữa ngọn cọc, chiến thuyền đắm và đáy đầm Hắc Thủy.',
+    targetX: ACT2_Z3_SHRINE1_X - 24,
+    targetY: ACT2_Z3_DRY_DECK_Y - 26,
+    shrineX: ACT2_Z3_SHRINE1_X,
+    shrineY: ACT2_Z3_DRY_DECK_Y,
+    actAvailable: true,
+  },
+  {
+    id: 'rung_duoc',
+    act: 2,
+    mapId: 'act2_bach_dang',
+    name: 'Lư Hương Rừng Đước',
+    zoneLabel: 'Hồi 2 · Đầm Lầy Bạch Đằng — Tán Rừng Đước Chằng Chịt',
+    description:
+      'Chòi gỗ cao treo giữa tán đước cổ thụ chằng chịt rễ đâm xuống đầm lầy, kết nối lối tắt cầu ván hướng về cửa Thủy Cung.',
+    targetX: ACT2_Z3_SHRINE2_X - 24,
+    targetY: ACT2_Z3_SHRINE2_Y - 26,
+    shrineX: ACT2_Z3_SHRINE2_X,
+    shrineY: ACT2_Z3_SHRINE2_Y,
+    actAvailable: true,
+  },
+  {
+    id: 'thuy_cung',
+    act: 2,
+    mapId: 'act2_bach_dang',
+    name: 'Lư Hương Thủy Cung',
+    zoneLabel: 'Hồi 2 · Thủy Cung Sa Đọa — Điện Long Vương',
+    description:
+      'Ngọn lửa chấp niệm bùng lên giữa sân rồng ngập nước sau khi Thủy Tinh – Long Vương Sa Đọa gục ngã, soi lối lên Rừng Thiêng Cháy Rụi.',
+    targetX: ACT2_Z3_SHRINE3_X - 24,
+    targetY: ACT2_Z3_ARENA_FLOOR_Y - 26,
+    shrineX: ACT2_Z3_SHRINE3_X,
+    shrineY: ACT2_Z3_ARENA_FLOOR_Y,
+    actAvailable: true,
   },
 ];
 
@@ -1379,23 +3076,223 @@ export const CRYPT_PLATFORMS: Platform[] = [
   { x: 1890, y: 510, w: 205, h: 12, kind: 'bridge' }, // Archer Balcony #2 (Cung Thủ #2 + Cánh Hoa Bỉ Ngạn)
 ];
 
-// ACT 2 - ZONE 1 PLATFORMS: BÌA RỪNG TẢN VIÊN (0..2000) & THÁNH ĐỊA ĐỀN TẢN VIÊN (2000..4200)
+// ACT 2 - ZONE 1 PLATFORMS: BÌA RỪNG TẢN VIÊN (0..2000), THUNG LŨNG SUỐI RÊU (2000..4400) & THÁNH ĐỊA ĐỀN TẢN VIÊN (4400..6800)
 export const ACT2_PLATFORMS: Platform[] = [
-  // Continuous lush mossy forest earth & stone temple courtyard floor
-  { x: 0, y: GROUND_Y, w: ACT2_WIDTH, h: 64, kind: 'ground' },
-  // Wooden footbridge & elevated moss-covered bamboo ledges in Bìa Rừng Tản Viên
+  // Continuous lush mossy forest earth & stone temple courtyard floor (with sunken mossy stream ravines spanned by suspension bridges!)
+  { x: 0, y: GROUND_Y, w: 2260, h: 64, kind: 'ground' }, // Bìa Rừng Tản Viên + West bank of Ravine #1
+  { x: 2260, y: GROUND_Y + 34, w: 230, h: 42, kind: 'ground' }, // Sunken mossy stream bed #1 (wadeable below suspension bridge)
+  { x: 2490, y: GROUND_Y, w: 1060, h: 64, kind: 'ground' }, // Central Valley & Lư Hương Suối Rêu plateau (2490..3550)
+  { x: 3550, y: GROUND_Y + 36, w: 260, h: 42, kind: 'ground' }, // Sunken mossy stream bed #2 (wadeable below suspension bridge)
+  { x: 3810, y: GROUND_Y, w: ACT2_WIDTH - 3810, h: 64, kind: 'ground' }, // Eastern Ancient Ruins & Đền Tản Viên Sanctuary (3810..6800)
+
+  // --- SECTION 1: BÌA RỪNG TẢN VIÊN (X: 0 - 2000) ---
   { x: 520, y: 182, w: 120, h: 10, kind: 'bridge' }, // Mossy wooden log bridge
-  { x: 760, y: 152, w: 130, h: 10, kind: 'bridge' }, // Elevated bamboo sniper platform #1 (Cung Thủ Lửa Đen #1)
-  { x: 960, y: 184, w: 110, h: 10, kind: 'stone' }, // Ancient moss-draped mossy altar step
+  { x: 760, y: 152, w: 130, h: 10, kind: 'bridge' }, // Elevated sniper platform #1 (Cung Thủ Lửa Đen #1)
+  { x: 960, y: 184, w: 110, h: 10, kind: 'stone' }, // Ancient moss-draped altar step
   { x: 1185, y: 168, w: 125, h: 10, kind: 'bridge' }, // High wooden forest canopy bridge
   { x: 1380, y: 144, w: 185, h: 12, kind: 'stone' }, // Overgrown forest ruin terrace (Chest: Khối Thần Thiết Lớn!)
-  { x: 1620, y: 154, w: 135, h: 10, kind: 'bridge' }, // Elevated bamboo sniper platform #2 (Cung Thủ Lửa Đen #2)
-  { x: 1825, y: 188, w: 105, h: 10, kind: 'stone' }, // Stepping stone toward Đền Tản Viên golden barrier
-  // Đền Tản Viên Sanctuary courtyard stone steps & temple eaves
-  { x: 2470, y: 214, w: 260, h: 10, kind: 'stone' }, // Lư Hương Đền Tản Viên raised stone dais
-  { x: 2880, y: 216, w: 160, h: 8, kind: 'stone' }, // Lão Tượng Thần forge hearth dais
-  { x: 3285, y: 216, w: 140, h: 8, kind: 'stone' }, // Đạo Sĩ Thủ Đền meditation terrace
+  { x: 1620, y: 154, w: 135, h: 10, kind: 'bridge' }, // Elevated sniper platform #2 (Cung Thủ Lửa Đen #2)
+  { x: 1825, y: 188, w: 105, h: 10, kind: 'stone' }, // Stepping stone into Thung Lũng Suối Rêu
+
+  // --- SECTION 2: THUNG LŨNG SUỐI RÊU & PHẾ TÍCH CỔ TỰ (X: 2000 - 4400) ---
+  { x: 2050, y: 182, w: 130, h: 10, kind: 'stone' }, // Mossy gatehouse lower ledge
+  { x: 2255, y: 214, w: 240, h: 8, kind: 'bridge' }, // Wooden Suspension Bridge #1 over Suối Rêu Ravine #1
+  { x: 2330, y: 148, w: 105, h: 10, kind: 'bridge' }, // High canopy archer perch above Ravine #1
+  { x: 2560, y: 178, w: 120, h: 10, kind: 'stone' }, // Multi-tiered Ancient Temple Ruin tier 1
+  { x: 2665, y: 132, w: 165, h: 12, kind: 'stone' }, // Multi-tiered Ancient Temple Ruin tier 2 (Chest: Khối Thần Thiết Lớn #2!)
+  { x: 2865, y: 174, w: 115, h: 10, kind: 'stone' }, // Ruin east descent step
+  { x: 3020, y: 214, w: 160, h: 10, kind: 'stone' }, // Lư Hương Suối Rêu checkpoint stone dais (X: 3100)
+  { x: 3320, y: 176, w: 130, h: 10, kind: 'stone' }, // East ruin watch ledge before Ravine #2
+  { x: 3545, y: 214, w: 270, h: 8, kind: 'bridge' }, // Wooden Suspension Bridge #2 over Suối Rêu Ravine #2
+  { x: 3630, y: 144, w: 120, h: 10, kind: 'bridge' }, // High wooden rope-bridge overlook above Ravine #2
+  { x: 3885, y: 176, w: 115, h: 10, kind: 'stone' }, // Cổ Tự Ruin lower tier
+  { x: 3985, y: 128, w: 175, h: 12, kind: 'stone' }, // Cổ Tự Ruin upper sanctuary roof (Chest: Khối Thần Thiết Lớn #3!)
+  { x: 4210, y: 184, w: 110, h: 10, kind: 'stone' }, // Stepping stone toward Tam Quan Đền Tản Viên
+
+  // --- SECTION 3: THÁNH ĐỊA ĐỀN TẢN VIÊN SANCTUARY (X: 4400 - 6800) ---
+  { x: ACT2_SHRINE_X - 130, y: 214, w: 260, h: 10, kind: 'stone' }, // Lư Hương Đền Tản Viên raised stone dais (X: 5000)
+  { x: ACT2_BLACKSMITH_X - 70, y: 216, w: 160, h: 8, kind: 'stone' }, // Lão Tượng Thần forge hearth dais (X: 5350)
+  { x: ACT2_TAOIST_X - 65, y: 216, w: 140, h: 8, kind: 'stone' }, // Đạo Sĩ Thủ Đền meditation terrace (X: 5750)
 ];
+
+// ACT 2 - ZONE 2 PLATFORMS: CÁNH ĐỒNG TRẦM THỦY (THE SUNKEN FLOODPLAINS, X: 0 - 8400)
+export const ACT2_Z2_DRAWBRIDGE_PLATFORM: Platform = {
+  x: 4285,
+  y: 186,
+  w: 755,
+  h: 10,
+  kind: 'shortcut',
+};
+
+export const ACT2_Z2_PLATFORMS: Platform[] = [
+  // Alternating raised dry embankments (ACT2_Z2_DRY_GROUND_Y = 198, visibly above waterSurfaceY = 212)
+  // and sunken riverbed basins (ACT2_Z2_RIVERBED_Y = 228, below waterSurfaceY = 212 so Hắc Thủy fills the gaps naturally).
+
+  // --- STAGE 1: ĐÊ VỠ & CỔNG LÀNG NGẬP LŨ (X: 0 - 1800) ---
+  { x: 0, y: ACT2_Z2_DRY_GROUND_Y, w: 820, h: 140, kind: 'ground' }, // Raised Western Dike (Spawn & Lư Hương Đầu Đê at X: 250, Corpse at X: 680)
+  { x: 820, y: ACT2_Z2_RIVERBED_Y, w: 420, h: 110, kind: 'ground' }, // Sunken Flooded Dike Breach #1
+  { x: 1240, y: ACT2_Z2_DRY_GROUND_Y, w: 110, h: 140, kind: 'ground' }, // Raised Village Gate Stone Islet
+  { x: 1350, y: ACT2_Z2_RIVERBED_Y, w: 270, h: 110, kind: 'ground' }, // Sunken Channel under Broken Bridge
+  { x: 1620, y: ACT2_Z2_DRY_GROUND_Y, w: 190, h: 140, kind: 'ground' }, // Raised East Bridge Abutment Dike
+  { x: 870, y: 184, w: 115, h: 10, kind: 'bridge' }, // Broken dike plank #1 over Hắc Thủy
+  { x: 1055, y: 174, w: 120, h: 10, kind: 'bridge' }, // Flooded village archway beam
+  { x: 1320, y: 168, w: 300, h: 12, kind: 'bridge' }, // Broken stone bridge upper deck (hidden chest underneath at X: 1480!)
+  { x: 1665, y: 186, w: 100, h: 10, kind: 'stone' }, // Stepped dike parapet
+
+  // --- STAGE 2: XÓM CHÀI NỔI & BẾN ĐÒ SƯƠNG MÙ (X: 1800 - 4000) ---
+  { x: 1810, y: ACT2_Z2_RIVERBED_Y, w: 865, h: 110, kind: 'ground' }, // Sunken Fishing Village Lagoon #1
+  { x: 2675, y: ACT2_Z2_DRY_GROUND_Y, w: 195, h: 140, kind: 'ground' }, // Dry Stone Landing: Bến Đò Sương Mù Phong Ấn (X: 2800)
+  { x: 2870, y: ACT2_Z2_RIVERBED_Y, w: 1120, h: 110, kind: 'ground' }, // Sunken Fishing Village Lagoon #2
+  // Bamboo stilts & overturned wooden boats spanning deep Hắc Thủy (all elevated above waterSurfaceY = 212)
+  { x: 1845, y: 188, w: 120, h: 10, kind: 'bridge' }, // Sunken bamboo stilt pier #1
+  { x: 2020, y: 164, w: 115, h: 10, kind: 'bridge' }, // Floating fisherman hut deck #1
+  { x: 2190, y: 192, w: 130, h: 10, kind: 'bridge' }, // Overturned wooden sampan boat #1
+  { x: 2375, y: 166, w: 125, h: 10, kind: 'bridge' }, // Bamboo stilt roof #2
+  { x: 2540, y: 192, w: 110, h: 10, kind: 'bridge' }, // Boat plank landing before Sealed Dock
+  { x: 2980, y: 188, w: 120, h: 10, kind: 'bridge' }, // Overturned wooden boat #2
+  { x: 3165, y: 162, w: 125, h: 10, kind: 'bridge' }, // Sunken stilt shack #3
+  { x: 3320, y: 160, w: 100, h: 10, kind: 'bridge' }, // Watchtower climb step
+  { x: 3440, y: ACT2_Z2_FERRYMAN_Y, w: 220, h: 12, kind: 'bridge' }, // Flooded Watchtower Roof — Lão Lái Đò Mù (X: 3550, Y: 128)
+  { x: 3710, y: 166, w: 125, h: 10, kind: 'bridge' }, // East stilt landing
+  { x: 3870, y: 192, w: 115, h: 10, kind: 'bridge' }, // Overturned boat leading to Stage 3
+
+  // --- STAGE 3: QUẦN THỂ ĐÌNH CỔ & THÁP CHUÔNG CHÌM (X: 4000 - 6200) ---
+  { x: 3990, y: ACT2_Z2_DRY_GROUND_Y, w: 290, h: 140, kind: 'ground' }, // Raised Shrine Courtyard Bank (X: 3990..4280)
+  { x: 4280, y: ACT2_Z2_RIVERBED_Y, w: 1880, h: 110, kind: 'ground' }, // Sunken Communal House Courtyard & Bell Tower Moat
+  { x: 4015, y: ACT2_Z2_SHRINE2_Y, w: 265, h: 12, kind: 'bridge' }, // Raised wooden shrine deck: Lư Hương Đình Ngập Nước (X: 4150, Y: 188)
+  // Đình Cổ 1 (Multi-tiered curved-roof communal house #1)
+  { x: 4345, y: 160, w: 265, h: 10, kind: 'bridge' }, // Đình Cổ 1 lower eaves
+  { x: 4410, y: 116, w: 155, h: 10, kind: 'bridge' }, // Đình Cổ 1 curved roof ridge (Phù Thủy Sương Mù #1)
+  // Đình Cổ 2 (Multi-tiered curved-roof communal house #2)
+  { x: 4680, y: 156, w: 270, h: 10, kind: 'bridge' }, // Đình Cổ 2 lower eaves
+  { x: 4745, y: 112, w: 160, h: 10, kind: 'bridge' }, // Đình Cổ 2 curved roof ridge
+  // Tháp Chuông Đình Cổ (Sunken Bell Tower — Shortcut Chain at X: 5100, Chest at X: 5185, Y: 74)
+  { x: 5030, y: 156, w: 235, h: 10, kind: 'stone' }, // Bell Tower mid gallery
+  { x: 5045, y: ACT2_Z2_BELL_CHAIN_Y, w: 210, h: 10, kind: 'bridge' }, // Bell Tower chain balcony (X: 5100)
+  { x: 5100, y: ACT2_Z2_BELL_CHEST_Y, w: 145, h: 10, kind: 'bridge' }, // Bell Tower summit chest deck (X: 5185, Y: 74)
+  // Đình Cổ 3 (Multi-tiered curved-roof communal house #3)
+  { x: 5365, y: 158, w: 300, h: 10, kind: 'bridge' }, // Đình Cổ 3 lower eaves
+  { x: 5435, y: 114, w: 170, h: 10, kind: 'bridge' }, // Đình Cổ 3 curved roof ridge (Phù Thủy Sương Mù #2)
+  { x: 5730, y: 174, w: 130, h: 10, kind: 'bridge' }, // Flooded courtyard bridge #1
+  { x: 5930, y: 192, w: 145, h: 10, kind: 'stone' }, // Flooded courtyard step before Ancient Dam
+
+  // --- STAGE 4: ĐẬP TRÀN CỔ & CỬA CỐNG BẠCH ĐẰNG (X: 6200 - 8400) ---
+  { x: 6160, y: ACT2_Z2_DRY_GROUND_Y, w: 265, h: 140, kind: 'ground' }, // Ancient Stone Dam West Apron
+  { x: 6425, y: ACT2_Z2_RIVERBED_Y, w: 295, h: 110, kind: 'ground' }, // Sunken Spillway Channel #1
+  { x: 6720, y: ACT2_Z2_DRY_GROUND_Y, w: 320, h: 140, kind: 'ground' }, // Widened Mid Dam Combat Plaza (Trần Hắc Thủy Mini-Boss Arena, X: 6720-7040)
+  { x: 7040, y: ACT2_Z2_RIVERBED_Y, w: 215, h: 110, kind: 'ground' }, // Sunken Spillway Channel #2
+  { x: 7255, y: ACT2_Z2_DRY_GROUND_Y, w: 380, h: 140, kind: 'ground' }, // Raised Hydraulic Winch Dam Platform (X: 7400)
+  { x: 7635, y: ACT2_Z2_RIVERBED_Y, w: 415, h: 110, kind: 'ground' }, // Sunken Spillway Channel #3
+  { x: 8050, y: ACT2_Z2_DRY_GROUND_Y, w: ACT2_Z2_WIDTH - 8050, h: 140, kind: 'ground' }, // Raised Sluice Gate & Bạch Đằng Portal Causeway
+  { x: 6460, y: 174, w: 145, h: 10, kind: 'stone' }, // Dam spillway arch #1
+  { x: 6665, y: 154, w: 135, h: 10, kind: 'stone' }, // Upper dam buttress (Phù Thủy Sương Mù #3)
+  { x: 7025, y: 174, w: 150, h: 10, kind: 'stone' }, // Dam spillway arch #2
+  { x: 7690, y: 178, w: 145, h: 10, kind: 'stone' }, // East spillway walkway
+  { x: 7895, y: 186, w: 125, h: 10, kind: 'stone' }, // Final pier before Sluice Gate
+];
+
+// =====================================================================
+// ACT 2 - ZONE 3: ĐẦM LẦY BẠCH ĐẰNG & THỦY CUNG SA ĐỌA (X: 0 - 8400)
+// 3 Interconnected Vertical Exploration Tiers across 4 Landmark Stages
+// =====================================================================
+export const ACT2_Z3_SHORTCUT_PLATFORMS: Platform[] = [
+  { x: 4680, y: 100, w: 320, h: 10, kind: 'bridge' },
+  { x: 5000, y: 104, w: 320, h: 10, kind: 'bridge' },
+  { x: 5320, y: 108, w: 325, h: 10, kind: 'bridge' },
+];
+
+export const ACT2_Z3_PLATFORMS: Platform[] = [
+  // --- STAGE 1: BẾN CỌC BẠCH ĐẰNG (X: 0 - 2100) ---
+  // Lower Tier (Tầng Hạ — Đáy Đầm Hắc Thủy) & Dry Entry Pier (Lư Hương Bến Cọc at X: 250)
+  { x: 0, y: ACT2_Z3_DRY_DECK_Y, w: 365, h: 140, kind: 'ground' }, // Wooden Bến Cọc entry pier above waterline
+  { x: 365, y: ACT2_Z3_SWAMP_FLOOR_Y, w: 1735, h: 90, kind: 'ground' }, // Deep flooded Bạch Đằng riverbed
+  // Middle Tier (Tầng Trung — Ván Thuyền Đắm & Cồn Bùn)
+  { x: 485, y: 184, w: 155, h: 12, kind: 'bridge' }, // Sunken hull planks #1
+  { x: 745, y: 178, w: 175, h: 12, kind: 'bridge' }, // Tilted sampan hull
+  { x: 1030, y: 186, w: 190, h: 12, kind: 'stone' }, // Mudbank island with mossy ruins
+  { x: 1320, y: 176, w: 205, h: 12, kind: 'bridge' }, // Shattered warship bow deck
+  { x: 1645, y: 184, w: 180, h: 12, kind: 'bridge' }, // Drifting pontoon
+  { x: 1920, y: 182, w: 190, h: 12, kind: 'stone' }, // Stage 1/2 rocky mudbank boundary
+  // Upper Tier (Tầng Thượng — Ngọn Cọc Bạch Đằng & Tán Đước, max step <= 48px)
+  { x: 400, y: 138, w: 72, h: 9, kind: 'bridge' }, // Notched stake platform #1
+  { x: 505, y: 120, w: 85, h: 9, kind: 'bridge' }, // Notched stake platform #2
+  { x: 755, y: 106, w: 115, h: 9, kind: 'bridge' }, // High stake sniper roost
+  { x: 1140, y: 96, w: 125, h: 9, kind: 'bridge' }, // High stake & branch crossing
+  { x: 1360, y: 124, w: 100, h: 9, kind: 'bridge' }, // Mid-high stake bridge
+  { x: 1580, y: 104, w: 125, h: 9, kind: 'bridge' }, // Upper mangrove limb (Sương Mù Thảo)
+  { x: 1810, y: 136, w: 105, h: 9, kind: 'bridge' }, // Descent onto Stage 2 masts
+
+  // --- STAGE 2: NGHĨA ĐỊA CHIẾN THUYỀN (X: 2100 - 4400) ---
+  // Continuous Deep Swamp Floor (with Đàn Đá Dưới Đáy Đầm at X: 3300)
+  { x: 2100, y: ACT2_Z3_SWAMP_FLOOR_Y, w: 2300, h: 90, kind: 'ground' },
+  // Middle Tier — Massive Tilted 16th-Century Warship Decks & Hollow Cabins
+  { x: 2180, y: 180, w: 265, h: 14, kind: 'bridge' }, // Warship #1 Foredeck (Tướng Đắm Tàu #1)
+  { x: 2530, y: 164, w: 240, h: 14, kind: 'bridge' }, // Warship #1 Raised Quarterdeck
+  { x: 2875, y: 184, w: 225, h: 14, kind: 'bridge' }, // Shattered Stern Floating Planks
+  { x: 3195, y: 194, w: 215, h: 12, kind: 'stone' }, // Sunken stone ring above Đàn Đá (X: 3300)
+  { x: 3495, y: 176, w: 295, h: 14, kind: 'bridge' }, // Flagship Wreck Main Deck (Tướng Đắm Tàu #2)
+  { x: 3865, y: 158, w: 235, h: 14, kind: 'bridge' }, // Flagship Shattered Stern Castle
+  { x: 4165, y: 184, w: 220, h: 12, kind: 'stone' }, // Mangrove Root Bank leading into Stage 3
+  // Upper Tier — Broken Warship Masts, Crow's Nests & Rigging
+  { x: 2345, y: 118, w: 115, h: 9, kind: 'bridge' }, // Warship #1 Broken Mast Crossbeam
+  { x: 2635, y: 92, w: 120, h: 9, kind: 'bridge' }, // Crow's Nest Overlook (Xạ Thủ Ngọn Cọc)
+  { x: 2985, y: 116, w: 110, h: 9, kind: 'bridge' }, // Rigging Spar
+  { x: 3360, y: 108, w: 115, h: 9, kind: 'bridge' }, // Flagship Bowsprit
+  { x: 3695, y: 92, w: 140, h: 9, kind: 'bridge' }, // Flagship High Mast Yardarm (Sương Mù Thảo)
+  { x: 4045, y: 114, w: 125, h: 9, kind: 'bridge' }, // Broken Boom reaching toward Rừng Đước
+
+  // --- STAGE 3: RỪNG ĐƯỚC CHẰNG CHỊT (X: 4400 - 6600) ---
+  // Lower Tier — Deep Flooded Mangrove Floor & Hidden Root Cavern (Secret Iron Chest at X: 6100)
+  { x: 4400, y: ACT2_Z3_SWAMP_FLOOR_Y, w: 2200, h: 90, kind: 'ground' },
+  // Ascent Root Terraces up to Lư Hương Rừng Đước Treehouse (X: 4550, Y: 94)
+  { x: 4380, y: 162, w: 110, h: 10, kind: 'bridge' },
+  { x: 4430, y: 128, w: 115, h: 10, kind: 'bridge' },
+  { x: 4475, y: ACT2_Z3_SHRINE2_Y, w: 215, h: 12, kind: 'bridge' }, // Lư Hương Rừng Đước High Treehouse Platform!
+  // Middle Tier — Interlocking Mangrove Arch-Roots & Mud Islands
+  { x: 4725, y: 184, w: 200, h: 12, kind: 'stone' }, // Root Arch Island #1
+  { x: 5015, y: 176, w: 220, h: 12, kind: 'bridge' }, // Gnarled Root Bridge
+  { x: 5340, y: 184, w: 215, h: 12, kind: 'stone' }, // Root Arch Island #2
+  { x: 5645, y: 176, w: 215, h: 12, kind: 'bridge' }, // Winch Tower Base Deck
+  { x: 5935, y: 188, w: 295, h: 14, kind: 'stone' }, // Overhanging Root Cavern Roof (hides X: 6100 Iron Chest beneath!)
+  { x: 6320, y: 180, w: 245, h: 12, kind: 'stone' }, // East Mangrove Causeway
+  // Upper Tier — Mangrove Canopy & Shortcut Winch Platform (X: 5700, Y: 108)
+  { x: 4840, y: 132, w: 130, h: 9, kind: 'bridge' }, // Mid Canopy Limb #1
+  { x: 5140, y: 126, w: 135, h: 9, kind: 'bridge' }, // Mid Canopy Limb #2
+  { x: 5450, y: 142, w: 135, h: 9, kind: 'bridge' }, // Ascent to Winch
+  { x: 5625, y: ACT2_Z3_SHORTCUT_WINCH_Y, w: 165, h: 10, kind: 'bridge' }, // Rope Winch Platform (X: 5700)
+  { x: 5940, y: 112, w: 155, h: 9, kind: 'bridge' }, // High Canopy above Root Cavern
+  { x: 6250, y: 122, w: 150, h: 9, kind: 'bridge' }, // East Canopy Lookout
+
+  // --- STAGE 4: CỬA THỦY CUNG & ĐẤU TRƯỜNG THỦY TINH (X: 6600 - 8400) ---
+  // Sunken Stone Approach & Dragon Archway (X: 7180)
+  { x: 6600, y: ACT2_Z3_DRY_DECK_Y, w: 255, h: 140, kind: 'ground' }, // Outer Palace Causeway
+  { x: 6855, y: ACT2_Z3_SWAMP_FLOOR_Y, w: 215, h: 90, kind: 'ground' }, // Flooded Moat Gap
+  { x: 6910, y: 174, w: 115, h: 10, kind: 'stone' }, // Broken Dragon Bridge Arch
+  { x: 7070, y: ACT2_Z3_DRY_DECK_Y, w: 225, h: 140, kind: 'ground' }, // Carved-Stone Dragon Archway Threshold (X: 7180)
+  // Boss Arena — Ankle-Deep Flooded Dragon Courtyard (X: 7295 - 8320, Y: 212)
+  { x: 7295, y: ACT2_Z3_ARENA_FLOOR_Y, w: 1025, h: 120, kind: 'ground' },
+  // 2 Elevated Broken Dragon Pillars inside Boss Arena (single-jump reachable 64px above 212!)
+  { x: ACT2_Z3_ARENA_LEFT_PILLAR.x, y: ACT2_Z3_ARENA_LEFT_PILLAR.y, w: ACT2_Z3_ARENA_LEFT_PILLAR.w, h: ACT2_Z3_ARENA_LEFT_PILLAR.h, kind: 'stone' },
+  { x: ACT2_Z3_ARENA_RIGHT_PILLAR.x, y: ACT2_Z3_ARENA_RIGHT_PILLAR.y, w: ACT2_Z3_ARENA_RIGHT_PILLAR.w, h: ACT2_Z3_ARENA_RIGHT_PILLAR.h, kind: 'stone' },
+  // Stone steps ascending to Zone 4 Exit Gate (Rừng Thiêng Cháy Rụi, X: 8350)
+  { x: 8300, y: ACT2_Z3_DRY_DECK_Y, w: 120, h: 140, kind: 'ground' },
+];
+
+export const HAC_THUY_ZONES: MudZone[] = [
+  { x: 820, w: 420, y: ACT2_Z2_WATER_SURFACE_Y },
+  { x: 1350, w: 270, y: ACT2_Z2_WATER_SURFACE_Y },
+  { x: 1810, w: 865, y: ACT2_Z2_WATER_SURFACE_Y },
+  { x: 2870, w: 1120, y: ACT2_Z2_WATER_SURFACE_Y },
+  { x: 4280, w: 1880, y: ACT2_Z2_WATER_SURFACE_Y },
+  { x: 6425, w: 295, y: ACT2_Z2_WATER_SURFACE_Y },
+  { x: 7040, w: 215, y: ACT2_Z2_WATER_SURFACE_Y },
+  { x: 7635, w: 415, y: ACT2_Z2_WATER_SURFACE_Y },
+];
+
+export function getHacThuySurfaceY(_x: number, mapId: MapId = 'act2_tram_thuy'): number {
+  if (mapId === 'act2_bach_dang') return ACT2_Z3_WATER_SURFACE_Y;
+  return ACT2_Z2_WATER_SURFACE_Y;
+}
 
 // Floating Spirit Lanterns (Đèn Hồn) for Grappling Hook [F] / [Q] — uncluttered, generously spaced open-air chains
 export const SPIRIT_LANTERNS: SpiritLantern[] = [
@@ -1462,10 +3359,49 @@ export const SPIRIT_LANTERNS: SpiritLantern[] = [
   { id: 'inferno_lantern_7', x: 10175, y: 2135, label: 'Đèn Hồn Đáy Hỏa Vực', mapId: 'main', kind: 'red' },
   { id: 'inferno_lantern_8', x: 10960, y: 2125, label: 'Đèn Hồn Huyết Mã Đài', mapId: 'main', kind: 'red' },
 
-  // ACT 2 — Bìa Rừng Tản Viên high bamboo canopy lanterns
-  { id: 'act2_lantern_1', x: 685, y: 88, label: 'Đèn Lồng Rừng Trúc I', mapId: 'act2_tan_vien', kind: 'red' },
+  // ACT 2 — Bìa Rừng Tản Viên & Thung Lũng Suối Rêu Đèn Hồn grapple chains ([F])
+  { id: 'act2_lantern_1', x: 685, y: 88, label: 'Đèn Lồng Rừng Cổ Thụ I', mapId: 'act2_tan_vien', kind: 'red' },
   { id: 'act2_lantern_2', x: 1320, y: 78, label: 'Đèn Lồng Phế Tích', mapId: 'act2_tan_vien', kind: 'red' },
-  { id: 'act2_lantern_3', x: 1765, y: 92, label: 'Đèn Lồng Cửa Đền', mapId: 'act2_tan_vien', kind: 'bell' },
+  { id: 'act2_lantern_3', x: 1765, y: 92, label: 'Đèn Lồng Đầu Thung Lũng', mapId: 'act2_tan_vien', kind: 'bell' },
+  // Thung Lũng Suối Rêu & Phế Tích Cổ Tự grapple chains spanning ravines & multi-tiered ruins
+  { id: 'act2_valley_lantern_1', x: 2210, y: 86, label: 'Đèn Hồn Cầu Treo I', mapId: 'act2_tan_vien', kind: 'red' },
+  { id: 'act2_valley_lantern_2', x: 2465, y: 76, label: 'Đèn Hồn Suối Rêu I', mapId: 'act2_tan_vien', kind: 'ghost' },
+  { id: 'act2_valley_lantern_3', x: 2745, y: 66, label: 'Đèn Hồn Cổ Tự I', mapId: 'act2_tan_vien', kind: 'bell' },
+  { id: 'act2_valley_lantern_4', x: 3485, y: 82, label: 'Đèn Hồn Cầu Treo II', mapId: 'act2_tan_vien', kind: 'red' },
+  { id: 'act2_valley_lantern_5', x: 3745, y: 72, label: 'Đèn Hồn Suối Rêu II', mapId: 'act2_tan_vien', kind: 'ghost' },
+  { id: 'act2_valley_lantern_6', x: 4160, y: 80, label: 'Đèn Hồn Cửa Đền Tản Viên', mapId: 'act2_tan_vien', kind: 'bell' },
+
+  // ACT 2 - ZONE 2: CÁNH ĐỒNG TRẦM THỦY Đèn Hồn Grapple Chains ([F]) over Hắc Thủy & Flooded Roofs
+  { id: 'tram_thuy_lantern_1', x: 990, y: 98, label: 'Đèn Hồn Cổng Đê Vỡ', mapId: 'act2_tram_thuy', kind: 'red' },
+  { id: 'tram_thuy_lantern_2', x: 1960, y: 92, label: 'Đèn Hồn Xóm Chài I', mapId: 'act2_tram_thuy', kind: 'red' },
+  { id: 'tram_thuy_lantern_3', x: 2305, y: 86, label: 'Đèn Hồn Xóm Chài II', mapId: 'act2_tram_thuy', kind: 'ghost' },
+  { id: 'tram_thuy_lantern_4', x: 2610, y: 92, label: 'Đèn Hồn Bến Đò Sương', mapId: 'act2_tram_thuy', kind: 'red' },
+  { id: 'tram_thuy_lantern_5', x: 3095, y: 86, label: 'Đèn Hồn Đò Chìm', mapId: 'act2_tram_thuy', kind: 'ghost' },
+  { id: 'tram_thuy_lantern_6', x: 3385, y: 66, label: 'Đèn Hồn Chòi Canh Ngập', mapId: 'act2_tram_thuy', kind: 'red' },
+  { id: 'tram_thuy_lantern_7', x: 3825, y: 94, label: 'Đèn Hồn Bến Đình Cổ', mapId: 'act2_tram_thuy', kind: 'red' },
+  { id: 'tram_thuy_lantern_8', x: 4620, y: 66, label: 'Đèn Hồn Mái Đình I', mapId: 'act2_tram_thuy', kind: 'bell' },
+  { id: 'tram_thuy_lantern_9', x: 4990, y: 58, label: 'Đèn Hồn Tháp Chuông Chìm', mapId: 'act2_tram_thuy', kind: 'bell' },
+  { id: 'tram_thuy_lantern_10', x: 5315, y: 68, label: 'Đèn Hồn Mái Đình III', mapId: 'act2_tram_thuy', kind: 'red' },
+  { id: 'tram_thuy_lantern_11', x: 6585, y: 86, label: 'Đèn Hồn Đập Tràn I', mapId: 'act2_tram_thuy', kind: 'red' },
+  { id: 'tram_thuy_lantern_12', x: 7135, y: 88, label: 'Đèn Hồn Đập Tràn II', mapId: 'act2_tram_thuy', kind: 'ghost' },
+  { id: 'tram_thuy_lantern_13', x: 7815, y: 92, label: 'Đèn Hồn Cửa Cống Bạch Đằng', mapId: 'act2_tram_thuy', kind: 'bell' },
+
+  // ACT 2 - ZONE 3: ĐẦM LẦY BẠCH ĐẰNG & THỦY CUNG SA ĐỌA Đèn Hồn Grapple Chains ([F])
+  { id: 'bach_dang_lantern_1', x: 655, y: 66, label: 'Đèn Hồn Bãi Cọc I', mapId: 'act2_bach_dang', kind: 'red' },
+  { id: 'bach_dang_lantern_2', x: 1015, y: 58, label: 'Đèn Hồn Bãi Cọc II', mapId: 'act2_bach_dang', kind: 'ghost' },
+  { id: 'bach_dang_lantern_3', x: 1490, y: 64, label: 'Đèn Hồn Ngọn Cọc Cổ', mapId: 'act2_bach_dang', kind: 'red' },
+  { id: 'bach_dang_lantern_4', x: 2080, y: 74, label: 'Đèn Hồn Mũi Chiến Thuyền', mapId: 'act2_bach_dang', kind: 'bell' },
+  { id: 'bach_dang_lantern_5', x: 2515, y: 52, label: 'Đèn Hồn Cột Buồm I', mapId: 'act2_bach_dang', kind: 'red' },
+  { id: 'bach_dang_lantern_6', x: 3180, y: 64, label: 'Đèn Hồn Đàn Đá Đáy Đầm', mapId: 'act2_bach_dang', kind: 'ghost' },
+  { id: 'bach_dang_lantern_7', x: 3580, y: 52, label: 'Đèn Hồn Soái Hạm Đắm', mapId: 'act2_bach_dang', kind: 'bell' },
+  { id: 'bach_dang_lantern_8', x: 4285, y: 58, label: 'Đèn Hồn Cửa Rừng Đước', mapId: 'act2_bach_dang', kind: 'red' },
+  { id: 'bach_dang_lantern_9', x: 4990, y: 62, label: 'Đèn Hồn Tán Đước I', mapId: 'act2_bach_dang', kind: 'ghost' },
+  { id: 'bach_dang_lantern_10', x: 5510, y: 56, label: 'Đèn Hồn Tời Gỗ Lối Tắt', mapId: 'act2_bach_dang', kind: 'red' },
+  { id: 'bach_dang_lantern_11', x: 6120, y: 58, label: 'Đèn Hồn Vòm Rễ Cổ', mapId: 'act2_bach_dang', kind: 'ghost' },
+  { id: 'bach_dang_lantern_12', x: 6960, y: 74, label: 'Đèn Hồn Cổng Rồng Chìm', mapId: 'act2_bach_dang', kind: 'bell' },
+  // 2 Overhead Đèn Hồn Grapple Lanterns inside Thủy Tinh Boss Arena (dodge Tsunami / Lightning!)
+  { id: 'bach_dang_arena_lantern_l', x: 7620, y: 62, label: 'Đèn Hồn Thủy Cung Tây', mapId: 'act2_bach_dang', kind: 'bell' },
+  { id: 'bach_dang_arena_lantern_r', x: 8000, y: 62, label: 'Đèn Hồn Thủy Cung Đông', mapId: 'act2_bach_dang', kind: 'bell' },
 ];
 
 // Bubbling Sông Lửa Âm Ti (Underworld River of Fire Lava Zones) in Huyết Hỏa Địa Ngục
@@ -1484,10 +3420,24 @@ export const LIGHTNING_HAZARDS: LightningHazard[] = [
   { id: 'lh_sky_3', x: 10190, yTop: -640, yBottom: -40, period: 3.5, phaseOffset: 0.9, strikeWidth: 28 },
 ];
 
-export function getPlatformsForMap(mapId: MapId): Platform[] {
+export function getPlatformsForMap(
+  mapId: MapId,
+  drawbridgeDropped = false,
+  bachDangShortcutDropped = false,
+): Platform[] {
   if (mapId === 'watchtower') return WATCHTOWER_PLATFORMS;
   if (mapId === 'crypt') return CRYPT_PLATFORMS;
   if (mapId === 'act2_tan_vien') return ACT2_PLATFORMS;
+  if (mapId === 'act2_tram_thuy') {
+    return drawbridgeDropped
+      ? [...ACT2_Z2_PLATFORMS, ACT2_Z2_DRAWBRIDGE_PLATFORM]
+      : ACT2_Z2_PLATFORMS;
+  }
+  if (mapId === 'act2_bach_dang') {
+    return bachDangShortcutDropped
+      ? [...ACT2_Z3_PLATFORMS, ...ACT2_Z3_SHORTCUT_PLATFORMS]
+      : ACT2_Z3_PLATFORMS;
+  }
   return PLATFORMS;
 }
 
@@ -1499,6 +3449,8 @@ export function getMapWidth(mapId: MapId): number {
   if (mapId === 'watchtower') return WATCHTOWER_WIDTH;
   if (mapId === 'crypt') return CRYPT_WIDTH;
   if (mapId === 'act2_tan_vien') return ACT2_WIDTH;
+  if (mapId === 'act2_tram_thuy') return ACT2_Z2_WIDTH;
+  if (mapId === 'act2_bach_dang') return ACT2_Z3_WIDTH;
   return WORLD_WIDTH;
 }
 
@@ -1572,9 +3524,50 @@ export const ACT2_EXIT_GATE_DIALOGUE = {
   speaker: 'CỔNG ĐÁ ĐÔNG SƠN',
   lines: [
     '“Bên dưới bậc đá cổ là Cánh Đồng Trầm Thủy — nơi dòng nước lũ đen kịt của Thủy Tinh đang nuốt chửng từng mái đình cổ.”',
-    '“Hành trình sang Khu Vực 2 của Hồi II đã sẵn sàng khai mở ở chương tiếp theo. Hiện tại ngươi có thể rèn binh khí tại Lão Tượng Thần hoặc chu du giữa Hồi I và Đền Tản Viên.”',
   ],
 };
+
+export const SEALED_DOCK_DIALOGUE = {
+  speaker: 'BIA ĐÁ PHONG ẤN BẾN ĐÒ',
+  lines: [
+    '“Phong ấn bến đò cổ — linh hồn còn vương vấn nơi đây.”',
+    '“Con đò mục neo lặng lẽ giữa màn sương đặc quánh, dường như đang đợi một tín vật bị chôn vùi nơi vùng nước sâu.”',
+  ],
+};
+
+export const BACH_DANG_EXIT_DIALOGUE = {
+  speaker: 'CỬA CỐNG ĐẦM LẦY BẠCH ĐẰNG',
+  lines: [
+    '“Cánh cổng sắt nặng nề đã được kéo lên khỏi mặt Hắc Thủy. Bên dưới cửa cống là Đầm Lầy Bạch Đằng mịt mù cọc sắt cổ và sương độc.”',
+  ],
+};
+
+export const DAN_DA_SEALED_DIALOGUE = {
+  speaker: 'ĐÀN ĐÁ DƯỚI ĐÁY ĐẦM',
+  lines: [
+    '“Tiếng đàn đá vọng lên từ đáy đầm bị phong ấn.”',
+    '“Những vòng sóng lam u huyền rung nhẹ theo nhịp cổ nhạc dưới lòng Hắc Thủy, tựa hồ đang chờ một khóa âm từ thế gian đánh thức.”',
+  ],
+};
+
+export const ZONE4_EXIT_DIALOGUE = {
+  speaker: 'LỐI LÊN RỪNG THIÊNG CHÁY RỤI',
+  lines: [
+    '“Phía trên bậc đá rồng là Rừng Thiêng Cháy Rụi — nơi sườn núi Tản Viên rực cháy tro lửa và dư uy Sơn Tinh vẫn còn vang vọng.”',
+    '“Khu Vực 4 của Hồi II sẽ mở lối ở chương kế tiếp. Ngươi có thể trở về Lư Hương Đền Tản Viên để đúc Tàn Tro Thủy Tinh thành thần binh hoặc bí thuật trước khi tiến bước.”',
+  ],
+};
+
+export const THUY_TINH_INTRO_LINES = [
+  {
+    speaker: 'THỦY TINH – LONG VƯƠNG SA ĐỌA',
+    text: '“Ha ha ha... Lại thêm một con rối tro tàn đi thu gom Ngũ Linh Ấn cho lũ thần linh mục nát trên đỉnh Tản Viên kia sao?”',
+  },
+  {
+    speaker: 'THỦY TINH – LONG VƯƠNG SA ĐỌA',
+    text: '“Ngàn năm trước ta đã sớm chọn hắc ám để nhìn thấu trò hề này rồi. Lại đây, để bản vương dìm tắt thứ tàn hỏa đáng thương của ngươi!”',
+  },
+] as const;
 
 export function createInitialWorldItems(): WorldItem[] {
   return [
@@ -1813,7 +3806,7 @@ export function createInitialWorldItems(): WorldItem[] {
       kind: 'ruong_khoi_than_thiet_lon',
       x: ACT2_CHEST_KHOI_LON_X,
       y: 144 - 14,
-      label: 'Rương Phế Tích Rừng Trúc (Khối Thần Thiết Lớn)',
+      label: 'Rương Phế Tích Rừng Tản Viên (Khối Thần Thiết Lớn)',
       collected: false,
     },
     {
@@ -1838,6 +3831,575 @@ export function createInitialWorldItems(): WorldItem[] {
       herbId: 'hoa_u_lan',
       quantity: 1,
     },
+    // Thung Lũng Suối Rêu & Phế Tích Cổ Tự chests (Khối Thần Thiết Lớn) & herbs
+    {
+      id: 'ruong_khoi_than_thiet_lon_suoi_reu_1',
+      mapId: 'act2_tan_vien',
+      kind: 'ruong_khoi_than_thiet_lon',
+      x: ACT2_CHEST_KHOI_LON_VALLEY1_X,
+      y: 132 - 14,
+      label: 'Rương Cổ Tự Suối Rêu I (Khối Thần Thiết Lớn)',
+      collected: false,
+    },
+    {
+      id: 'ruong_khoi_than_thiet_lon_suoi_reu_2',
+      mapId: 'act2_tan_vien',
+      kind: 'ruong_khoi_than_thiet_lon',
+      x: ACT2_CHEST_KHOI_LON_VALLEY2_X,
+      y: 128 - 14,
+      label: 'Rương Cổ Tự Suối Rêu II (Khối Thần Thiết Lớn)',
+      collected: false,
+    },
+    {
+      id: 'act2_herb_bi_ngan_valley',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 2925,
+      y: 174 - 10,
+      label: 'Cánh Hoa Bỉ Ngạn',
+      collected: false,
+      herbId: 'bi_ngan',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_hoa_u_lan_valley',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 3685,
+      y: 144 - 10,
+      label: 'Hoa U Lan',
+      collected: false,
+      herbId: 'hoa_u_lan',
+      quantity: 1,
+    },
+    // 4 New Act 2 Herbs across Zone 1 (Rễ Đa Ngàn Năm, Sương Mù Thảo, Huyết Dương Xỉ)
+    {
+      id: 'act2_herb_re_da_1',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 320,
+      y: GROUND_Y - 10,
+      label: 'Rễ Đa Ngàn Năm',
+      collected: false,
+      herbId: 're_da_ngan_nam',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_re_da_2',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 990,
+      y: 184 - 10,
+      label: 'Rễ Đa Ngàn Năm',
+      collected: false,
+      herbId: 're_da_ngan_nam',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_re_da_3',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 2600,
+      y: 178 - 10,
+      label: 'Rễ Đa Ngàn Năm',
+      collected: false,
+      herbId: 're_da_ngan_nam',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_re_da_4',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 3920,
+      y: 176 - 10,
+      label: 'Rễ Đa Ngàn Năm',
+      collected: false,
+      herbId: 're_da_ngan_nam',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_suong_mu_1',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 1460,
+      y: 144 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_suong_mu_2',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 2730,
+      y: 132 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_suong_mu_3',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 4055,
+      y: 128 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_huyet_duong_xi_1',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 2375,
+      y: GROUND_Y + 34 - 10,
+      label: 'Huyết Dương Xỉ',
+      collected: false,
+      herbId: 'huyet_duong_xi',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_huyet_duong_xi_2',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 3675,
+      y: GROUND_Y + 36 - 10,
+      label: 'Huyết Dương Xỉ',
+      collected: false,
+      herbId: 'huyet_duong_xi',
+      quantity: 1,
+    },
+    {
+      id: 'act2_herb_huyet_duong_xi_3',
+      mapId: 'act2_tan_vien',
+      kind: 'herb_drop',
+      x: 4945,
+      y: 214 - 10,
+      label: 'Huyết Dương Xỉ',
+      collected: false,
+      herbId: 'huyet_duong_xi',
+      quantity: 1,
+    },
+
+    // =====================================================================
+    // ACT 2 - ZONE 2: CÁNH ĐỒNG TRẦM THỦY LOOT (CORPSE, CHESTS, HERBS)
+    // =====================================================================
+    {
+      id: 'tram_thuy_corpse_giai_doc',
+      mapId: 'act2_tram_thuy',
+      kind: 'corpse_giai_doc',
+      x: ACT2_Z2_CORPSE_X,
+      y: ACT2_Z2_DRY_GROUND_Y - 10,
+      label: 'Thi Hài Quân Sĩ Thủ Đê (Cuộn Công Thức & 3x Đan Giải Độc Hắc Thủy)',
+      collected: false,
+    },
+    {
+      id: 'tram_thuy_chest_bridge',
+      mapId: 'act2_tram_thuy',
+      kind: 'ruong_khoi_than_thiet_lon',
+      x: ACT2_Z2_BRIDGE_CHEST_X,
+      y: ACT2_Z2_RIVERBED_Y - 14,
+      label: 'Rương Ẩn Gầm Cầu Vỡ (1x Khối Thần Thiết Lớn)',
+      collected: false,
+    },
+    {
+      id: 'tram_thuy_chest_bell_tower',
+      mapId: 'act2_tram_thuy',
+      kind: 'ruong_thuy_hanh_phu',
+      x: ACT2_Z2_BELL_CHEST_X,
+      y: ACT2_Z2_BELL_CHEST_Y - 14,
+      label: 'Rương Tháp Chuông Đình Cổ (2x Khối Thần Thiết Lớn & Thủy Hành Phù)',
+      collected: false,
+    },
+    {
+      id: 'tram_thuy_herb_hoa_u_lan_1',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 2075,
+      y: 164 - 10,
+      label: 'Hoa U Lan',
+      collected: false,
+      herbId: 'hoa_u_lan',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_bun_lanh_1',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 3220,
+      y: 162 - 10,
+      label: 'Bùn Lạnh Vong Xuyên',
+      collected: false,
+      herbId: 'bun_lanh',
+      quantity: 2,
+    },
+    {
+      id: 'tram_thuy_herb_hoa_u_lan_2',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 4820,
+      y: 112 - 10,
+      label: 'Hoa U Lan',
+      collected: false,
+      herbId: 'hoa_u_lan',
+      quantity: 2,
+    },
+    {
+      id: 'tram_thuy_herb_tro_tan_1',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 6865,
+      y: ACT2_Z2_DRY_GROUND_Y - 10,
+      label: 'Tro Tàn Nhân Gian',
+      collected: false,
+      herbId: 'tro_tan',
+      quantity: 1,
+    },
+    // Thủy Liên Đen along shallow edges of Hắc Thủy and sunken boats
+    {
+      id: 'tram_thuy_herb_thuy_lien_1',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 920,
+      y: 184 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_thuy_lien_2',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 1500,
+      y: ACT2_Z2_RIVERBED_Y - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_thuy_lien_3',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 2255,
+      y: 192 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_thuy_lien_4',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 3040,
+      y: 188 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_thuy_lien_5',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 3925,
+      y: 192 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_thuy_lien_6',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 7095,
+      y: 174 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    // Sương Mù Thảo on high temple roofs & bell towers in Zone 2
+    {
+      id: 'tram_thuy_herb_suong_mu_1',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 3510,
+      y: ACT2_Z2_FERRYMAN_Y - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_suong_mu_2',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 4480,
+      y: 116 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_suong_mu_3',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 5170,
+      y: ACT2_Z2_BELL_CHAIN_Y - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_suong_mu_4',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 5510,
+      y: 114 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    // Huyết Dương Xỉ near rocky ravines & scorched shrines in Zone 2
+    {
+      id: 'tram_thuy_herb_huyet_duong_xi_1',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 4085,
+      y: ACT2_Z2_SHRINE2_Y - 10,
+      label: 'Huyết Dương Xỉ',
+      collected: false,
+      herbId: 'huyet_duong_xi',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_huyet_duong_xi_2',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 6730,
+      y: 154 - 10,
+      label: 'Huyết Dương Xỉ',
+      collected: false,
+      herbId: 'huyet_duong_xi',
+      quantity: 1,
+    },
+    {
+      id: 'tram_thuy_herb_huyet_duong_xi_3',
+      mapId: 'act2_tram_thuy',
+      kind: 'herb_drop',
+      x: 7345,
+      y: ACT2_Z2_DRY_GROUND_Y - 10,
+      label: 'Huyết Dương Xỉ',
+      collected: false,
+      herbId: 'huyet_duong_xi',
+      quantity: 1,
+    },
+    // =====================================================================
+    // 4 HEAVY IRON CHESTS (RƯƠNG SẮT CỔ) — STRICTLY 1 MẢNH BẦU RƯỢU & 1 HẠT GIỐNG CỔ THỤ PER ACT
+    // =====================================================================
+    {
+      id: 'iron_chest_act1_manh_bau_ruou',
+      mapId: 'main',
+      kind: 'ruong_manh_bau_ruou',
+      x: 4302,
+      y: 96 - 14,
+      label: 'Rương Sắt Cổ Bờ Hoa Bỉ Ngạn (Mảnh Bầu Rượu)',
+      collected: false,
+    },
+    {
+      id: 'iron_chest_act1_hat_giong_co_thu',
+      mapId: 'main',
+      kind: 'ruong_hat_giong_co_thu',
+      x: 10525,
+      y: -385 - 14,
+      label: 'Rương Sắt Cổ Thành Lũy Chân Cổng Trời (Hạt Giống Cổ Thụ)',
+      collected: false,
+    },
+    {
+      id: 'iron_chest_act2_manh_bau_ruou',
+      mapId: 'act2_tram_thuy',
+      kind: 'ruong_manh_bau_ruou',
+      x: 5215,
+      y: 156 - 14,
+      label: 'Rương Sắt Cổ Tháp Chuông Chìm (Mảnh Bầu Rượu)',
+      collected: false,
+    },
+    {
+      id: 'iron_chest_act2_hat_giong_co_thu',
+      mapId: 'act2_bach_dang',
+      kind: 'ruong_bach_dang_secret',
+      x: ACT2_Z3_SECRET_CHEST_X,
+      y: ACT2_Z3_SWAMP_FLOOR_Y - 14,
+      label: 'Rương Sắt Cổ Hang Ngầm Rễ Đước (Hạt Giống Cổ Thụ, Ngọc Bội Long Vương & Than Lôi Đình)',
+      collected: false,
+    },
+
+    // =====================================================================
+    // ACT 2 DISCOVERABLE SPELL SCROLLS (KHU VỰC 2 & 3)
+    // =====================================================================
+    {
+      id: 'spell_scroll_loi_quang_chu',
+      mapId: 'act2_tram_thuy',
+      kind: 'spell_scroll',
+      spellId: 'loi_quang_chu',
+      x: 4850,
+      y: 112,
+      label: 'Phù Chú Cổ: Lôi Quang Chú',
+      collected: false,
+    },
+    {
+      id: 'spell_scroll_han_suong_tran',
+      mapId: 'act2_bach_dang',
+      kind: 'spell_scroll',
+      spellId: 'han_suong_tran',
+      x: 2950,
+      y: 184,
+      label: 'Phù Chú Cổ: Hàn Sương Trận',
+      collected: false,
+    },
+    {
+      id: 'spell_scroll_huyet_tien_thuat',
+      mapId: 'act2_bach_dang',
+      kind: 'spell_scroll',
+      spellId: 'huyet_tien_thuat',
+      x: 5400,
+      y: 184,
+      label: 'Bí Lục Cổ: Huyết Tiễn Thuật',
+      collected: false,
+    },
+
+    // =====================================================================
+    // ACT 2 - ZONE 3: ĐẦM LẦY BẠCH ĐẰNG HERBS & TREASURES
+    // =====================================================================
+    {
+      id: 'bach_dang_herb_suong_mu_1',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 810,
+      y: 106 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_herb_suong_mu_2',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 1640,
+      y: 104 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_herb_suong_mu_3',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 3765,
+      y: 92 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 2,
+    },
+    {
+      id: 'bach_dang_herb_suong_mu_4',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 6015,
+      y: 112 - 10,
+      label: 'Sương Mù Thảo',
+      collected: false,
+      herbId: 'suong_mu_thao',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_herb_thuy_lien_1',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 1120,
+      y: 186 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_herb_thuy_lien_2',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 2980,
+      y: 184 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_herb_thuy_lien_3',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 4820,
+      y: 184 - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 2,
+    },
+    {
+      id: 'bach_dang_herb_thuy_lien_4',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 6725,
+      y: ACT2_Z3_DRY_DECK_Y - 10,
+      label: 'Thủy Liên Đen',
+      collected: false,
+      herbId: 'thuy_lien_den',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_herb_re_da_1',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 5440,
+      y: 184 - 10,
+      label: 'Rễ Đa Ngàn Năm',
+      collected: false,
+      herbId: 're_da_ngan_nam',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_herb_huyet_duong_xi_1',
+      mapId: 'act2_bach_dang',
+      kind: 'herb_drop',
+      x: 7135,
+      y: ACT2_Z3_DRY_DECK_Y - 10,
+      label: 'Huyết Dương Xỉ',
+      collected: false,
+      herbId: 'huyet_duong_xi',
+      quantity: 1,
+    },
+    {
+      id: 'bach_dang_chest_warship',
+      mapId: 'act2_bach_dang',
+      kind: 'ruong_khoi_than_thiet_lon',
+      x: 3985,
+      y: 158 - 14,
+      label: 'Rương Boong Soái Hạm Đắm (Khối Thần Thiết Lớn)',
+      collected: false,
+    },
   ];
 }
 
@@ -1845,6 +4407,8 @@ export function createInitialEnemies(
   manhBaDefeated = false,
   duoBossDefeated = false,
   huyetMaDefeated = false,
+  tranHacThuyDefeated = false,
+  thuyTinhDefeated = false,
 ): EnemyEntity[] {
   const list: EnemyEntity[] = [
     // =====================================================================
@@ -3132,7 +5696,7 @@ export function createInitialEnemies(
       postureDecayDelay: 0,
       dropHerb: 'tro_tan',
       dropAwarded: false,
-      isElite: true,
+      isElite: false,
       animTime: 1.1,
     },
     {
@@ -3200,22 +5764,1344 @@ export function createInitialEnemies(
       ambushHidden: true,
       animTime: 1.7,
     },
+
+    // =====================================================================
+    // ACT 2 - MIDDLE SECTION: THUNG LŨNG SUỐI RÊU & PHẾ TÍCH CỔ TỰ (X: 2000 - 4320)
+    // Sanctuary (X >= 4400) remains 100% peaceful!
+    // =====================================================================
+    {
+      id: 'tan_binh_valley_1',
+      mapId: 'act2_tan_vien',
+      type: 'tan_binh',
+      name: 'Tàn Binh Nhiễm Hắc Khí',
+      x: 2145,
+      y: GROUND_Y - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 2145,
+      spawnY: GROUND_Y - 28,
+      patrolMinX: 2030,
+      patrolMaxX: 2235,
+      hp: 205,
+      maxHp: 205,
+      posture: 0,
+      maxPosture: 105,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.3,
+    },
+    {
+      id: 'cung_thu_lua_den_valley_1',
+      mapId: 'act2_tan_vien',
+      type: 'cung_thu_lua_den',
+      name: 'Cung Thủ Lửa Đen',
+      x: 2375,
+      y: 148 - 26,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 26,
+      facing: -1,
+      spawnX: 2375,
+      spawnY: 148 - 26,
+      patrolMinX: 2340,
+      patrolMaxX: 2425,
+      hp: 130,
+      maxHp: 130,
+      posture: 0,
+      maxPosture: 65,
+      state: 'idle',
+      stateTimer: 0.5,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.8,
+    },
+    {
+      id: 'moc_tinh_valley_1',
+      mapId: 'act2_tan_vien',
+      type: 'moc_tinh',
+      name: 'Mộc Tinh Ẩn Mình',
+      x: 2645,
+      y: GROUND_Y - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 2645,
+      spawnY: GROUND_Y - 28,
+      patrolMinX: 2525,
+      patrolMaxX: 2830,
+      hp: 165,
+      maxHp: 165,
+      posture: 0,
+      maxPosture: 95,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'bi_ngan',
+      dropAwarded: false,
+      isElite: false,
+      ambushHidden: true,
+      animTime: 0.5,
+    },
+    {
+      id: 'tan_binh_valley_2',
+      mapId: 'act2_tan_vien',
+      type: 'tan_binh',
+      name: 'Tàn Binh Nhiễm Hắc Khí',
+      x: 2860,
+      y: GROUND_Y - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 2860,
+      spawnY: GROUND_Y - 28,
+      patrolMinX: 2740,
+      patrolMaxX: 2965,
+      hp: 215,
+      maxHp: 215,
+      posture: 0,
+      maxPosture: 110,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 1.2,
+    },
+    {
+      id: 'tan_binh_valley_3',
+      mapId: 'act2_tan_vien',
+      type: 'tan_binh',
+      name: 'Tàn Binh Nhiễm Hắc Khí',
+      x: 3395,
+      y: GROUND_Y - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 3395,
+      spawnY: GROUND_Y - 28,
+      patrolMinX: 3255,
+      patrolMaxX: 3525,
+      hp: 220,
+      maxHp: 220,
+      posture: 0,
+      maxPosture: 110,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.9,
+    },
+    {
+      id: 'cung_thu_lua_den_valley_2',
+      mapId: 'act2_tan_vien',
+      type: 'cung_thu_lua_den',
+      name: 'Cung Thủ Lửa Đen',
+      x: 3685,
+      y: 144 - 26,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 26,
+      facing: -1,
+      spawnX: 3685,
+      spawnY: 144 - 26,
+      patrolMinX: 3640,
+      patrolMaxX: 3740,
+      hp: 135,
+      maxHp: 135,
+      posture: 0,
+      maxPosture: 70,
+      state: 'idle',
+      stateTimer: 0.45,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 1.1,
+    },
+    {
+      id: 'moc_tinh_valley_2',
+      mapId: 'act2_tan_vien',
+      type: 'moc_tinh',
+      name: 'Mộc Tinh Ẩn Mình',
+      x: 3930,
+      y: GROUND_Y - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 3930,
+      spawnY: GROUND_Y - 28,
+      patrolMinX: 3830,
+      patrolMaxX: 4085,
+      hp: 175,
+      maxHp: 175,
+      posture: 0,
+      maxPosture: 100,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'bun_lanh',
+      dropAwarded: false,
+      isElite: false,
+      ambushHidden: true,
+      animTime: 1.5,
+    },
+    {
+      id: 'tan_binh_valley_4',
+      mapId: 'act2_tan_vien',
+      type: 'tan_binh',
+      name: 'Tàn Binh Nhiễm Hắc Khí',
+      x: 4225,
+      y: GROUND_Y - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 4225,
+      spawnY: GROUND_Y - 28,
+      patrolMinX: 4100,
+      patrolMaxX: 4340,
+      hp: 230,
+      maxHp: 230,
+      posture: 0,
+      maxPosture: 115,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.6,
+    },
+
+    // =====================================================================
+    // ACT 2 - ZONE 2: CÁNH ĐỒNG TRẦM THỦY (X: 0 - 8400) AQUATIC ENEMIES
+    // =====================================================================
+    // Stage 1: Đê Vỡ & Cổng Làng Ngập Lũ
+    {
+      id: 'z2_linh_thuy_1',
+      mapId: 'act2_tram_thuy',
+      type: 'linh_thuy_binh',
+      name: 'Lính Thủy Binh Đắm Tàu',
+      x: 1120,
+      y: 174 - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 1120,
+      spawnY: 174 - 28,
+      patrolMinX: 1060,
+      patrolMaxX: 1165,
+      hp: 225,
+      maxHp: 225,
+      posture: 0,
+      maxPosture: 115,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'bun_lanh',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.2,
+    },
+    {
+      id: 'z2_thuy_quy_1',
+      mapId: 'act2_tram_thuy',
+      type: 'thuy_quy_phuc_kich',
+      name: 'Thủy Quỷ Phục Kích',
+      x: 1420,
+      y: ACT2_Z2_RIVERBED_Y - 26,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 26,
+      facing: -1,
+      spawnX: 1420,
+      spawnY: ACT2_Z2_RIVERBED_Y - 26,
+      patrolMinX: 1355,
+      patrolMaxX: 1615,
+      hp: 175,
+      maxHp: 175,
+      posture: 0,
+      maxPosture: 95,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      ambushHidden: true,
+      animTime: 0.4,
+    },
+    {
+      id: 'z2_linh_thuy_2',
+      mapId: 'act2_tram_thuy',
+      type: 'linh_thuy_binh',
+      name: 'Lính Thủy Binh Đắm Tàu',
+      x: 1525,
+      y: 168 - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 1525,
+      spawnY: 168 - 28,
+      patrolMinX: 1345,
+      patrolMaxX: 1600,
+      hp: 230,
+      maxHp: 230,
+      posture: 0,
+      maxPosture: 115,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.7,
+    },
+
+    // Stage 2: Xóm Chài Nổi & Bến Đò Sương Mù
+    {
+      id: 'z2_thuy_quy_2',
+      mapId: 'act2_tram_thuy',
+      type: 'thuy_quy_phuc_kich',
+      name: 'Thủy Quỷ Phục Kích',
+      x: 2150,
+      y: ACT2_Z2_RIVERBED_Y - 26,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 26,
+      facing: -1,
+      spawnX: 2150,
+      spawnY: ACT2_Z2_RIVERBED_Y - 26,
+      patrolMinX: 1920,
+      patrolMaxX: 2420,
+      hp: 185,
+      maxHp: 185,
+      posture: 0,
+      maxPosture: 100,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      ambushHidden: true,
+      animTime: 1.0,
+    },
+    {
+      id: 'z2_phu_thuy_1',
+      mapId: 'act2_tram_thuy',
+      type: 'phu_thuy_suong_mu',
+      name: 'Phù Thủy Sương Mù',
+      x: 2435,
+      y: 166 - 30,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 30,
+      facing: -1,
+      spawnX: 2435,
+      spawnY: 166 - 30,
+      patrolMinX: 2385,
+      patrolMaxX: 2490,
+      hp: 160,
+      maxHp: 160,
+      posture: 0,
+      maxPosture: 80,
+      state: 'idle',
+      stateTimer: 0.5,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.3,
+    },
+    {
+      id: 'z2_thuy_quy_3',
+      mapId: 'act2_tram_thuy',
+      type: 'thuy_quy_phuc_kich',
+      name: 'Thủy Quỷ Phục Kích',
+      x: 3120,
+      y: ACT2_Z2_RIVERBED_Y - 26,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 26,
+      facing: -1,
+      spawnX: 3120,
+      spawnY: ACT2_Z2_RIVERBED_Y - 26,
+      patrolMinX: 2950,
+      patrolMaxX: 3360,
+      hp: 190,
+      maxHp: 190,
+      posture: 0,
+      maxPosture: 100,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'bun_lanh',
+      dropAwarded: false,
+      isElite: false,
+      ambushHidden: true,
+      animTime: 1.4,
+    },
+    {
+      id: 'z2_linh_thuy_3',
+      mapId: 'act2_tram_thuy',
+      type: 'linh_thuy_binh',
+      name: 'Lính Thủy Binh Đắm Tàu',
+      x: 3775,
+      y: 166 - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 3775,
+      spawnY: 166 - 28,
+      patrolMinX: 3715,
+      patrolMaxX: 3825,
+      hp: 235,
+      maxHp: 235,
+      posture: 0,
+      maxPosture: 120,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.9,
+    },
+
+    // Stage 3: Quần Thể Đình Cổ & Tháp Chuông Chìm
+    {
+      id: 'z2_linh_thuy_4',
+      mapId: 'act2_tram_thuy',
+      type: 'linh_thuy_binh',
+      name: 'Lính Thủy Binh Đắm Tàu',
+      x: 4510,
+      y: 160 - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 4510,
+      spawnY: 160 - 28,
+      patrolMinX: 4365,
+      patrolMaxX: 4595,
+      hp: 240,
+      maxHp: 240,
+      posture: 0,
+      maxPosture: 120,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'bun_lanh',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.5,
+    },
+    {
+      id: 'z2_phu_thuy_2',
+      mapId: 'act2_tram_thuy',
+      type: 'phu_thuy_suong_mu',
+      name: 'Phù Thủy Sương Mù',
+      x: 4485,
+      y: 116 - 30,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 30,
+      facing: -1,
+      spawnX: 4485,
+      spawnY: 116 - 30,
+      patrolMinX: 4425,
+      patrolMaxX: 4550,
+      hp: 165,
+      maxHp: 165,
+      posture: 0,
+      maxPosture: 82,
+      state: 'idle',
+      stateTimer: 0.4,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 1.1,
+    },
+    {
+      id: 'z2_linh_thuy_5',
+      mapId: 'act2_tram_thuy',
+      type: 'linh_thuy_binh',
+      name: 'Lính Thủy Binh Đắm Tàu',
+      x: 4845,
+      y: 156 - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 4845,
+      spawnY: 156 - 28,
+      patrolMinX: 4700,
+      patrolMaxX: 4935,
+      hp: 245,
+      maxHp: 245,
+      posture: 0,
+      maxPosture: 120,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.2,
+    },
+    {
+      id: 'z2_thuy_quy_4',
+      mapId: 'act2_tram_thuy',
+      type: 'thuy_quy_phuc_kich',
+      name: 'Thủy Quỷ Phục Kích',
+      x: 5290,
+      y: ACT2_Z2_RIVERBED_Y - 26,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 26,
+      facing: -1,
+      spawnX: 5290,
+      spawnY: ACT2_Z2_RIVERBED_Y - 26,
+      patrolMinX: 5060,
+      patrolMaxX: 5580,
+      hp: 195,
+      maxHp: 195,
+      posture: 0,
+      maxPosture: 105,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      ambushHidden: true,
+      animTime: 0.8,
+    },
+    {
+      id: 'z2_phu_thuy_3',
+      mapId: 'act2_tram_thuy',
+      type: 'phu_thuy_suong_mu',
+      name: 'Phù Thủy Sương Mù',
+      x: 5515,
+      y: 114 - 30,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 30,
+      facing: -1,
+      spawnX: 5515,
+      spawnY: 114 - 30,
+      patrolMinX: 5450,
+      patrolMaxX: 5590,
+      hp: 175,
+      maxHp: 175,
+      posture: 0,
+      maxPosture: 85,
+      state: 'idle',
+      stateTimer: 0.5,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.6,
+    },
+
+    // Stage 4: Đập Tràn Cổ & Cửa Cống Bạch Đằng
+    {
+      id: 'z2_linh_thuy_6',
+      mapId: 'act2_tram_thuy',
+      type: 'linh_thuy_binh',
+      name: 'Lính Thủy Binh Đắm Tàu',
+      x: 6295,
+      y: ACT2_Z2_DRY_GROUND_Y - 28,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 28,
+      facing: -1,
+      spawnX: 6295,
+      spawnY: ACT2_Z2_DRY_GROUND_Y - 28,
+      patrolMinX: 6185,
+      patrolMaxX: 6405,
+      hp: 255,
+      maxHp: 255,
+      posture: 0,
+      maxPosture: 125,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.4,
+    },
+    {
+      id: 'z2_phu_thuy_4',
+      mapId: 'act2_tram_thuy',
+      type: 'phu_thuy_suong_mu',
+      name: 'Phù Thủy Sương Mù',
+      x: 6725,
+      y: 154 - 30,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 30,
+      facing: -1,
+      spawnX: 6725,
+      spawnY: 154 - 30,
+      patrolMinX: 6675,
+      patrolMaxX: 6785,
+      hp: 180,
+      maxHp: 180,
+      posture: 0,
+      maxPosture: 88,
+      state: 'idle',
+      stateTimer: 0.4,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 1.2,
+    },
+    {
+      id: 'z2_thuy_quy_5',
+      mapId: 'act2_tram_thuy',
+      type: 'thuy_quy_phuc_kich',
+      name: 'Thủy Quỷ Phục Kích',
+      x: 7815,
+      y: ACT2_Z2_RIVERBED_Y - 26,
+      vx: 0,
+      vy: 0,
+      w: 18,
+      h: 26,
+      facing: -1,
+      spawnX: 7815,
+      spawnY: ACT2_Z2_RIVERBED_Y - 26,
+      patrolMinX: 7650,
+      patrolMaxX: 8010,
+      hp: 205,
+      maxHp: 205,
+      posture: 0,
+      maxPosture: 105,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'suong_mu_thao',
+      dropAwarded: false,
+      isElite: false,
+      ambushHidden: true,
+      animTime: 0.5,
+    },
   );
+
+  if (!tranHacThuyDefeated) {
+    list.push({
+      id: 'boss_tran_hac_thuy',
+      mapId: 'act2_tram_thuy',
+      type: 'tran_hac_thuy',
+      name: 'Đô Đốc Sa Ngã – Trần Hắc Thủy',
+      x: ACT2_Z2_MINIBOSS_X,
+      y: ACT2_Z2_DRY_GROUND_Y - 42,
+      vx: 0,
+      vy: 0,
+      w: 22,
+      h: 42,
+      facing: -1,
+      spawnX: ACT2_Z2_MINIBOSS_X,
+      spawnY: ACT2_Z2_DRY_GROUND_Y - 42,
+      patrolMinX: 6735,
+      patrolMaxX: 7025,
+      hp: 780,
+      maxHp: 780,
+      posture: 0,
+      maxPosture: 180,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      comboSwingIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: true,
+      isBoss: true,
+      bossMove: 'duelist_combo',
+      phase2Triggered: false,
+      perilousWarning: false,
+      animTime: 0,
+    });
+  }
+
+  // =====================================================================
+  // ACT 2 - ZONE 3: ĐẦM LẦY BẠCH ĐẰNG & THỦY CUNG SA ĐỌA ENEMIES
+  // =====================================================================
+  list.push(
+    // Stage 1: Bến Cọc Bạch Đằng
+    {
+      id: 'z3_xa_thu_1',
+      mapId: 'act2_bach_dang',
+      type: 'xa_thu_ngon_coc',
+      name: 'Xạ Thủ Ngọn Cọc',
+      x: 810,
+      y: 106 - 26,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 26,
+      facing: -1,
+      spawnX: 810,
+      spawnY: 106 - 26,
+      patrolMinX: 765,
+      patrolMaxX: 860,
+      hp: 155,
+      maxHp: 155,
+      posture: 0,
+      maxPosture: 72,
+      state: 'idle',
+      stateTimer: 0.4,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'suong_mu_thao',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.2,
+    },
+    {
+      id: 'z3_giao_long_1',
+      mapId: 'act2_bach_dang',
+      type: 'giao_long_con',
+      name: 'Giao Long Con',
+      x: 1120,
+      y: 186 - 26,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 26,
+      facing: -1,
+      spawnX: 1120,
+      spawnY: 186 - 26,
+      patrolMinX: 1040,
+      patrolMaxX: 1205,
+      hp: 210,
+      maxHp: 210,
+      posture: 0,
+      maxPosture: 105,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.6,
+    },
+    {
+      id: 'z3_tuong_dam_tau_1',
+      mapId: 'act2_bach_dang',
+      type: 'tuong_dam_tau',
+      name: 'Tướng Đắm Tàu Bạch Đằng',
+      x: 1430,
+      y: 176 - 36,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 36,
+      facing: -1,
+      spawnX: 1430,
+      spawnY: 176 - 36,
+      patrolMinX: 1335,
+      patrolMaxX: 1510,
+      hp: 320,
+      maxHp: 320,
+      posture: 0,
+      maxPosture: 145,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: true,
+      animTime: 0.3,
+    },
+    {
+      id: 'z3_xa_thu_2',
+      mapId: 'act2_bach_dang',
+      type: 'xa_thu_ngon_coc',
+      name: 'Xạ Thủ Ngọn Cọc',
+      x: 1640,
+      y: 104 - 26,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 26,
+      facing: -1,
+      spawnX: 1640,
+      spawnY: 104 - 26,
+      patrolMinX: 1590,
+      patrolMaxX: 1690,
+      hp: 160,
+      maxHp: 160,
+      posture: 0,
+      maxPosture: 72,
+      state: 'idle',
+      stateTimer: 0.5,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'suong_mu_thao',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.9,
+    },
+
+    // Stage 2: Nghĩa Địa Chiến Thuyền
+    {
+      id: 'z3_tuong_dam_tau_2',
+      mapId: 'act2_bach_dang',
+      type: 'tuong_dam_tau',
+      name: 'Tướng Đắm Tàu Bạch Đằng',
+      x: 2330,
+      y: 180 - 36,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 36,
+      facing: -1,
+      spawnX: 2330,
+      spawnY: 180 - 36,
+      patrolMinX: 2200,
+      patrolMaxX: 2430,
+      hp: 340,
+      maxHp: 340,
+      posture: 0,
+      maxPosture: 150,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: true,
+      animTime: 0.5,
+    },
+    {
+      id: 'z3_xa_thu_3',
+      mapId: 'act2_bach_dang',
+      type: 'xa_thu_ngon_coc',
+      name: 'Xạ Thủ Ngọn Cọc',
+      x: 2690,
+      y: 92 - 26,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 26,
+      facing: -1,
+      spawnX: 2690,
+      spawnY: 92 - 26,
+      patrolMinX: 2645,
+      patrolMaxX: 2745,
+      hp: 165,
+      maxHp: 165,
+      posture: 0,
+      maxPosture: 75,
+      state: 'idle',
+      stateTimer: 0.5,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'suong_mu_thao',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 1.1,
+    },
+    {
+      id: 'z3_giao_long_2',
+      mapId: 'act2_bach_dang',
+      type: 'giao_long_con',
+      name: 'Giao Long Con',
+      x: 2980,
+      y: 184 - 26,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 26,
+      facing: -1,
+      spawnX: 2980,
+      spawnY: 184 - 26,
+      patrolMinX: 2890,
+      patrolMaxX: 3085,
+      hp: 225,
+      maxHp: 225,
+      posture: 0,
+      maxPosture: 110,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.4,
+    },
+    {
+      id: 'z3_tuong_dam_tau_3',
+      mapId: 'act2_bach_dang',
+      type: 'tuong_dam_tau',
+      name: 'Tướng Đắm Tàu Bạch Đằng',
+      x: 3660,
+      y: 176 - 36,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 36,
+      facing: -1,
+      spawnX: 3660,
+      spawnY: 176 - 36,
+      patrolMinX: 3515,
+      patrolMaxX: 3775,
+      hp: 355,
+      maxHp: 355,
+      posture: 0,
+      maxPosture: 155,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: true,
+      animTime: 0.8,
+    },
+    {
+      id: 'z3_xa_thu_4',
+      mapId: 'act2_bach_dang',
+      type: 'xa_thu_ngon_coc',
+      name: 'Xạ Thủ Ngọn Cọc',
+      x: 3760,
+      y: 92 - 26,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 26,
+      facing: -1,
+      spawnX: 3760,
+      spawnY: 92 - 26,
+      patrolMinX: 3705,
+      patrolMaxX: 3825,
+      hp: 170,
+      maxHp: 170,
+      posture: 0,
+      maxPosture: 76,
+      state: 'idle',
+      stateTimer: 0.4,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'suong_mu_thao',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.3,
+    },
+
+    // Stage 3: Rừng Đước Chằng Chịt
+    {
+      id: 'z3_giao_long_3',
+      mapId: 'act2_bach_dang',
+      type: 'giao_long_con',
+      name: 'Giao Long Con',
+      x: 5130,
+      y: 176 - 26,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 26,
+      facing: -1,
+      spawnX: 5130,
+      spawnY: 176 - 26,
+      patrolMinX: 5030,
+      patrolMaxX: 5220,
+      hp: 235,
+      maxHp: 235,
+      posture: 0,
+      maxPosture: 112,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.7,
+    },
+    {
+      id: 'z3_xa_thu_5',
+      mapId: 'act2_bach_dang',
+      type: 'xa_thu_ngon_coc',
+      name: 'Xạ Thủ Ngọn Cọc',
+      x: 5720,
+      y: ACT2_Z3_SHORTCUT_WINCH_Y - 26,
+      vx: 0,
+      vy: 0,
+      w: 16,
+      h: 26,
+      facing: -1,
+      spawnX: 5720,
+      spawnY: ACT2_Z3_SHORTCUT_WINCH_Y - 26,
+      patrolMinX: 5640,
+      patrolMaxX: 5775,
+      hp: 175,
+      maxHp: 175,
+      posture: 0,
+      maxPosture: 78,
+      state: 'idle',
+      stateTimer: 0.5,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'suong_mu_thao',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 0.2,
+    },
+    {
+      id: 'z3_giao_long_cavern',
+      mapId: 'act2_bach_dang',
+      type: 'giao_long_con',
+      name: 'Giao Long Con',
+      x: 5980,
+      y: ACT2_Z3_SWAMP_FLOOR_Y - 26,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 26,
+      facing: -1,
+      spawnX: 5980,
+      spawnY: ACT2_Z3_SWAMP_FLOOR_Y - 26,
+      patrolMinX: 5830,
+      patrolMaxX: 6180,
+      hp: 245,
+      maxHp: 245,
+      posture: 0,
+      maxPosture: 115,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: false,
+      animTime: 1.0,
+    },
+    {
+      id: 'z3_tuong_dam_tau_4',
+      mapId: 'act2_bach_dang',
+      type: 'tuong_dam_tau',
+      name: 'Tướng Đắm Tàu Bạch Đằng',
+      x: 6440,
+      y: 180 - 36,
+      vx: 0,
+      vy: 0,
+      w: 24,
+      h: 36,
+      facing: -1,
+      spawnX: 6440,
+      spawnY: 180 - 36,
+      patrolMinX: 6335,
+      patrolMaxX: 6545,
+      hp: 365,
+      maxHp: 365,
+      posture: 0,
+      maxPosture: 160,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: true,
+      animTime: 0.4,
+    },
+  );
+
+  // Stage 4 Boss: THỦY TINH – LONG VƯƠNG SA ĐỌA
+  if (!thuyTinhDefeated) {
+    list.push({
+      id: 'boss_thuy_tinh',
+      mapId: 'act2_bach_dang',
+      type: 'thuy_tinh',
+      name: 'Thủy Tinh – Long Vương Sa Đọa',
+      x: ACT2_Z3_BOSS_THRONE_X,
+      y: ACT2_Z3_ARENA_FLOOR_Y - 52,
+      vx: 0,
+      vy: 0,
+      w: 26,
+      h: 48,
+      facing: -1,
+      spawnX: ACT2_Z3_BOSS_THRONE_X,
+      spawnY: ACT2_Z3_ARENA_FLOOR_Y - 52,
+      patrolMinX: ACT2_Z3_ARENA_LEFT_X + 36,
+      patrolMaxX: ACT2_Z3_ARENA_RIGHT_X - 42,
+      hp: 1650,
+      maxHp: 1650,
+      posture: 0,
+      maxPosture: 260,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      comboSwingIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'thuy_lien_den',
+      dropAwarded: false,
+      isElite: true,
+      isBoss: true,
+      bossMove: 'thuy_tinh_combo',
+      phase2Triggered: false,
+      perilousWarning: false,
+      introPose: 'throne_idle',
+      animTime: 0,
+    });
+  }
 
   return list;
 }
 
 export function getZoneForMapAndX(mapId: MapId, x: number, y?: number) {
   if (mapId === 'act2_tan_vien') {
-    if (x < ACT2_SANCTUARY_START_X) {
+    if (x < ACT2_VALLEY_START_X) {
       return {
         name: 'Bìa Rừng Tản Viên',
-        subtitle: 'Hồi II · Rừng Trúc Sương Vàng & Rễ Hắc Linh',
+        subtitle: 'Hồi II · Rừng Già Cổ Thụ Ba Vì & Dây Leo Hắc Linh',
+      };
+    }
+    if (x < ACT2_SANCTUARY_START_X) {
+      return {
+        name: 'Thung Lũng Suối Rêu & Phế Tích Cổ Tự',
+        subtitle: 'Hồi II · Cầu Treo Qua Khe Suối, Cổ Tự Rêu Phong & Lư Hương Suối Rêu',
       };
     }
     return {
       name: 'Thánh Địa Đền Tản Viên',
       subtitle: 'Hồi II · Kết Giới Kim Quang · Lão Tượng Thần & Đạo Sĩ Thủ Đền',
+    };
+  }
+  if (mapId === 'act2_tram_thuy') {
+    if (x < ACT2_Z2_STAGE2_X) {
+      return {
+        name: 'Cánh Đồng Trầm Thủy — Đê Vỡ & Cổng Làng Ngập Lũ',
+        subtitle: 'Hồi II · Lư Hương Đầu Đê & Vũng Hắc Thủy Ăn Mòn',
+      };
+    }
+    if (x < ACT2_Z2_STAGE3_X) {
+      return {
+        name: 'Cánh Đồng Trầm Thủy — Xóm Chài Nổi & Bến Đò Sương Mù',
+        subtitle: 'Hồi II · Bến Đò Phong Ấn & Chòi Canh Lão Lái Đò Mù',
+      };
+    }
+    if (x < ACT2_Z2_STAGE4_X) {
+      return {
+        name: 'Cánh Đồng Trầm Thủy — Quần Thể Đình Cổ & Tháp Chuông Chìm',
+        subtitle: 'Hồi II · Ba Mái Đình Cổ, Lối Tắt Cầu Rút & Thủy Hành Phù',
+      };
+    }
+    return {
+      name: 'Cánh Đồng Trầm Thủy — Đập Tràn Cổ & Cửa Cống Bạch Đằng',
+      subtitle: 'Hồi II · Trục Tời Thủy Lực & Lối Xuống Đầm Lầy Bạch Đằng',
+    };
+  }
+  if (mapId === 'act2_bach_dang') {
+    if (x < ACT2_Z3_STAGE2_X) {
+      return {
+        name: 'Đầm Lầy Bạch Đằng — Bến Cọc Bạch Đằng',
+        subtitle: 'Hồi II · Lư Hương Bến Cọc, Cọc Gỗ Mũi Sắt & Ba Tầng Đầm Lầy',
+      };
+    }
+    if (x < ACT2_Z3_STAGE3_X) {
+      return {
+        name: 'Đầm Lầy Bạch Đằng — Nghĩa Địa Chiến Thuyền',
+        subtitle: 'Hồi II · Chiến Thuyền Cổ Đắm Nghiêng & Đàn Đá Dưới Đáy Đầm',
+      };
+    }
+    if (x < ACT2_Z3_STAGE4_X) {
+      return {
+        name: 'Đầm Lầy Bạch Đằng — Rừng Đước Chằng Chịt',
+        subtitle: 'Hồi II · Lư Hương Rừng Đước, Tời Gỗ Lối Tắt & Hang Ngầm Rễ Đước',
+      };
+    }
+    return {
+      name: 'Thủy Cung Sa Đọa — Điện Long Vương',
+      subtitle: 'Hồi II · Cổng Rồng Chìm & Đấu Trường Thủy Tinh – Long Vương Sa Đọa',
     };
   }
   if (mapId === 'watchtower') {

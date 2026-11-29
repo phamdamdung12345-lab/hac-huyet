@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { BlacksmithModal } from './components/BlacksmithModal';
+import { FerrymanModal } from './components/FerrymanModal';
 import { GameHud } from './components/GameHud';
 import { InventoryModal } from './components/InventoryModal';
 import {
@@ -13,17 +14,22 @@ import { ShrineModal } from './components/ShrineModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TutorialCardModal } from './components/TutorialCardModal';
 import { GameEngine } from './game/engine';
+import { FerrymanGoodId } from './game/rules';
 import {
   ArmorId,
   BossAshId,
   ConsumableId,
   HerbId,
   HudSnapshot,
+  InfusionEmberId,
   MapId,
+  RangedWeaponId,
+  RingId,
   ShrineLocationId,
   SpellId,
   StatKey,
   WeaponId,
+  WeaponInfusionId,
 } from './game/types';
 
 declare global {
@@ -36,14 +42,29 @@ declare global {
     restAtShrine: (shrineId?: ShrineLocationId) => void;
     closeShrine: () => void;
     brewPotion: (selectedHerbs?: HerbId[]) => boolean;
+    upgradeGourdCharges: () => boolean;
+    upgradeGourdPotency: () => boolean;
     forgeWeapon: (weaponId?: WeaponId) => boolean;
     forgeArmor: (armorId?: ArmorId) => boolean;
     levelUpStat: (stat: StatKey) => boolean;
     equipWeapon: (weaponId: WeaponId) => boolean;
+    equipRangedWeapon: (rangedId: RangedWeaponId) => boolean;
+    buyWeapon: (weaponId: WeaponId) => boolean;
+    buyRangedWeapon: (rangedId: RangedWeaponId) => boolean;
+    buyArmor: (armorId: ArmorId) => boolean;
+    buyRing: (ringId: RingId) => boolean;
+    talkToBlacksmith: () => { unlockedJustNow: boolean };
+    buyFerrymanGoods: (goodId: FerrymanGoodId) => boolean;
     equipArmor: (armorId: ArmorId) => boolean;
+    equipRing: (ringId: RingId, slotIndex: 0 | 1) => boolean;
+    unequipRing: (slotIndex: 0 | 1) => boolean;
     equipSpell: (spellId: SpellId) => boolean;
+    unequipSpell: (spellId: SpellId) => boolean;
+    cycleSpell: () => boolean;
     consumeBossAsh: (ashId: BossAshId) => boolean;
     transmuteBossAsh: (ashId: BossAshId, targetKind: 'weapon' | 'spell') => boolean;
+    handInEmber: (emberId: InfusionEmberId) => boolean;
+    infuseWeapon: (weaponId: WeaponId, infusionId: WeaponInfusionId) => boolean;
     forgeWeaponAtBlacksmith: (weaponId?: WeaponId) => boolean;
     forgeArmorAtBlacksmith: (armorId?: ArmorId) => boolean;
     beginAct2SkyFallCutscene: () => void;
@@ -85,15 +106,31 @@ export default function App() {
       const herbs = selectedHerbs ?? engine.getHudSnapshot().inventory.steepedHerbs;
       return engine.brewPotion(herbs);
     };
+    window.upgradeGourdCharges = () => engine.upgradeGourdCharges();
+    window.upgradeGourdPotency = () => engine.upgradeGourdPotency();
     window.forgeWeapon = (weaponId?: WeaponId) => engine.forgeWeapon(weaponId);
     window.forgeArmor = (armorId?: ArmorId) => engine.forgeArmor(armorId);
     window.levelUpStat = (stat: StatKey) => engine.levelUpStat(stat);
     window.equipWeapon = (weaponId: WeaponId) => engine.equipWeapon(weaponId);
+    window.equipRangedWeapon = (rangedId: RangedWeaponId) => engine.equipRangedWeapon(rangedId);
+    window.buyWeapon = (weaponId: WeaponId) => engine.buyWeapon(weaponId);
+    window.buyRangedWeapon = (rangedId: RangedWeaponId) => engine.buyRangedWeapon(rangedId);
+    window.buyArmor = (armorId: ArmorId) => engine.buyArmor(armorId);
+    window.buyRing = (ringId: RingId) => engine.buyRing(ringId);
+    window.talkToBlacksmith = () => engine.talkToBlacksmith();
+    window.buyFerrymanGoods = (goodId: FerrymanGoodId) => engine.buyFerrymanGoods(goodId);
     window.equipArmor = (armorId: ArmorId) => engine.equipArmor(armorId);
+    window.equipRing = (ringId: RingId, slotIndex: 0 | 1) => engine.equipRing(ringId, slotIndex);
+    window.unequipRing = (slotIndex: 0 | 1) => engine.unequipRing(slotIndex);
     window.equipSpell = (spellId: SpellId) => engine.equipSpell(spellId);
+    window.unequipSpell = (spellId: SpellId) => engine.unequipSpell(spellId);
+    window.cycleSpell = () => engine.cycleSpell();
     window.consumeBossAsh = (ashId: BossAshId) => engine.consumeBossAsh(ashId);
     window.transmuteBossAsh = (ashId: BossAshId, targetKind: 'weapon' | 'spell') =>
       engine.transmuteBossAsh(ashId, targetKind);
+    window.handInEmber = (emberId: InfusionEmberId) => engine.handInEmber(emberId);
+    window.infuseWeapon = (weaponId: WeaponId, infusionId: WeaponInfusionId) =>
+      engine.infuseWeapon(weaponId, infusionId);
     window.forgeWeaponAtBlacksmith = (weaponId?: WeaponId) =>
       engine.forgeWeaponAtBlacksmith(weaponId);
     window.forgeArmorAtBlacksmith = (armorId?: ArmorId) =>
@@ -121,7 +158,9 @@ export default function App() {
         rawMap === 'main' ||
         rawMap === 'watchtower' ||
         rawMap === 'crypt' ||
-        rawMap === 'act2_tan_vien'
+        rawMap === 'act2_tan_vien' ||
+        rawMap === 'act2_tram_thuy' ||
+        rawMap === 'act2_bach_dang'
           ? rawMap
           : undefined;
       if (rawX !== null || parsedMap !== undefined) {
@@ -185,8 +224,10 @@ export default function App() {
           >
             <div className="font-display text-xs tracking-[0.26em] text-[#c7a163] uppercase">
               {hud.cutscene.kind === 'act2_sky_fall'
-                ? 'HỒI II · RỪNG TRÚC TẢN VIÊN'
-                : 'HỒI I · ĐÀI PHÁN XÉT ĐỔ NÁT'}
+                ? 'HỒI II · BÌA RỪNG TẢN VIÊN'
+                : hud.cutscene.kind === 'thuy_tinh_intro'
+                  ? 'HỒI II · THỦY CUNG SA ĐỌA'
+                  : 'HỒI I · ĐÀI PHÁN XÉT ĐỔ NÁT'}
             </div>
             <button
               type="button"
@@ -197,24 +238,29 @@ export default function App() {
             </button>
           </div>
 
-          {/* Center Dramatic Blade-Draw / Sky-Rift Caption */}
+          {/* Center Dramatic Blade-Draw / Sky-Rift / Thủy Tinh Leap Caption */}
           {(hud.cutscene.stage === 'draw_blade' ||
             hud.cutscene.stage === 'sky_rift' ||
             hud.cutscene.stage === 'falling' ||
-            hud.cutscene.stage === 'impact') && (
+            hud.cutscene.stage === 'impact' ||
+            hud.cutscene.stage === 'thuy_tinh_leap') && (
             <div className="flex-1 flex items-end justify-center pb-8">
               <div
                 className={`px-6 py-2 bg-[#14090b]/85 border-y text-center shadow-[0_8px_28px_rgba(0,0,0,0.9)] ${
                   hud.cutscene.kind === 'act2_sky_fall'
                     ? 'border-[#e6b355]'
-                    : 'border-[#c9343e]'
+                    : hud.cutscene.kind === 'thuy_tinh_intro'
+                      ? 'border-[#22d3ee]'
+                      : 'border-[#c9343e]'
                 }`}
               >
                 <div
                   className={`font-display font-bold text-sm md:text-base tracking-[0.24em] ${
                     hud.cutscene.kind === 'act2_sky_fall'
                       ? 'text-[#ffe49e]'
-                      : 'text-[#ff8787]'
+                      : hud.cutscene.kind === 'thuy_tinh_intro'
+                        ? 'text-[#a5f3fc]'
+                        : 'text-[#ff8787]'
                   }`}
                 >
                   {hud.cutscene.stage === 'draw_blade'
@@ -223,7 +269,9 @@ export default function App() {
                       ? 'VẾT NỨT THIÊN KHÔNG KHAI MỞ'
                       : hud.cutscene.stage === 'falling'
                         ? 'RỜI CÕI ÂM TI · GIÁNG TRẦN TẢN VIÊN'
-                        : 'ĐẶT CHÂN TỚI BÌA RỪNG TẢN VIÊN'}
+                        : hud.cutscene.stage === 'thuy_tinh_leap'
+                          ? 'THỦY TINH · THẦN NƯỚC BỊ THA HÓA'
+                          : 'ĐẶT CHÂN TỚI BÌA RỪNG TẢN VIÊN'}
                 </div>
               </div>
             </div>
@@ -239,11 +287,25 @@ export default function App() {
             {(hud.cutscene.stage === 'dialogue_1' || hud.cutscene.stage === 'dialogue_2') && (
               <div className="max-w-3xl w-full flex flex-col items-center text-center gap-1.5">
                 <div className="flex items-center gap-3">
-                  <span className="h-[1px] w-8 bg-[#8c6438]" aria-hidden="true" />
-                  <span className="font-display font-bold text-xs tracking-[0.24em] text-[#f0be5b]">
+                  <span
+                    className={`h-[1px] w-8 ${
+                      hud.cutscene.kind === 'thuy_tinh_intro' ? 'bg-[#0891b2]' : 'bg-[#8c6438]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span
+                    className={`font-display font-bold text-xs tracking-[0.24em] ${
+                      hud.cutscene.kind === 'thuy_tinh_intro' ? 'text-[#67e8f9]' : 'text-[#f0be5b]'
+                    }`}
+                  >
                     {hud.cutscene.speaker}
                   </span>
-                  <span className="h-[1px] w-8 bg-[#8c6438]" aria-hidden="true" />
+                  <span
+                    className={`h-[1px] w-8 ${
+                      hud.cutscene.kind === 'thuy_tinh_intro' ? 'bg-[#0891b2]' : 'bg-[#8c6438]'
+                    }`}
+                    aria-hidden="true"
+                  />
                 </div>
                 <p className="text-sm sm:text-base md:text-lg text-[#f7ebd9] leading-relaxed font-medium min-h-[2.8rem]">
                   {hud.cutscene.visibleText}
@@ -259,7 +321,9 @@ export default function App() {
                   >
                     {hud.cutscene.lineIndex + 1 < hud.cutscene.totalLines
                       ? '[E] Tiếp Tục'
-                      : '[E] Rút Huyết Linh Đao'}
+                      : hud.cutscene.kind === 'thuy_tinh_intro'
+                        ? '[E] Ứng Chiến Thủy Tinh'
+                        : '[E] Rút Huyết Linh Đao'}
                   </button>
                 </div>
               </div>
@@ -268,11 +332,12 @@ export default function App() {
         </div>
       )}
 
-      {/* Active Gameplay HUD (hidden during Title, Cutscene, Dying, Shrine, and Blacksmith) */}
+      {/* Active Gameplay HUD (hidden during Title, Cutscene, Dying, Shrine, Blacksmith, and Ferryman) */}
       {hud &&
         hud.phase !== 'title' &&
         hud.phase !== 'shrine' &&
         hud.phase !== 'blacksmith' &&
+        hud.phase !== 'ferryman' &&
         hud.phase !== 'cutscene' &&
         hud.phase !== 'dying' && (
         <GameHud
@@ -287,6 +352,7 @@ export default function App() {
           onCycleQuickItem={() => window.cycleQuickItem()}
           onFireFlintlock={() => engineRef.current?.fireFlintlock()}
           onCastSpell={() => engineRef.current?.castSpell()}
+          onCycleSpell={() => window.cycleSpell()}
         />
       )}
 
@@ -295,8 +361,12 @@ export default function App() {
         <InventoryModal
           inventory={hud.inventory}
           onEquipWeapon={(weaponId) => window.equipWeapon(weaponId)}
+          onEquipRanged={(rangedId) => window.equipRangedWeapon(rangedId)}
           onEquipArmor={(armorId) => window.equipArmor(armorId)}
+          onEquipRing={(ringId, slotIndex) => window.equipRing(ringId, slotIndex)}
+          onUnequipRing={(slotIndex) => window.unequipRing(slotIndex)}
           onEquipSpell={(spellId) => window.equipSpell(spellId)}
+          onUnequipSpell={(spellId) => window.unequipSpell(spellId)}
           onConsumeBossAsh={(ashId) => window.consumeBossAsh(ashId)}
           onClose={() => window.toggleInventory()}
         />
@@ -311,11 +381,14 @@ export default function App() {
           onLevelUpStat={(stat) => window.levelUpStat(stat)}
           onTravel={(locId) => window.travelToShrine(locId)}
           onEquipSpell={(spellId) => window.equipSpell(spellId)}
+          onUnequipSpell={(spellId) => window.unequipSpell(spellId)}
           onLockedMagic={() => engineRef.current?.playLockedNotice()}
           onForgeWeapon={(weaponId) => window.forgeWeapon(weaponId)}
           onForgeArmor={(armorId) => window.forgeArmor(armorId)}
           onCraftConsumable={(id) => window.craftConsumable(id)}
           onBrew={(herbs) => window.brewPotion(herbs)}
+          onUpgradeGourdCharges={() => window.upgradeGourdCharges()}
+          onUpgradeGourdPotency={() => window.upgradeGourdPotency()}
           onResetAct1={() => window.resetAct1(true)}
           onHardReset={() => window.hardResetSave(false)}
           onLeave={() => window.closeShrine()}
@@ -326,17 +399,41 @@ export default function App() {
       {hud?.phase === 'blacksmith' && (
         <BlacksmithModal
           inventory={hud.inventory}
+          blacksmithTalked={Boolean(hud.blacksmithTalked)}
+          onTalkBlacksmith={() => window.talkToBlacksmith()}
           onForgeWeapon={(weaponId) => window.forgeWeaponAtBlacksmith(weaponId)}
           onForgeArmor={(armorId) => window.forgeArmorAtBlacksmith(armorId)}
+          onBuyWeapon={(weaponId) => window.buyWeapon(weaponId)}
+          onBuyRangedWeapon={(rangedId) => window.buyRangedWeapon(rangedId)}
+          onBuyArmor={(armorId) => window.buyArmor(armorId)}
+          onBuyRing={(ringId) => window.buyRing(ringId)}
           onTransmuteBossAsh={(ashId, targetKind) => window.transmuteBossAsh(ashId, targetKind)}
+          onHandInEmber={(emberId) => window.handInEmber(emberId)}
+          onInfuseWeapon={(weaponId, infusionId) => window.infuseWeapon(weaponId, infusionId)}
           onEquipWeapon={(weaponId) => window.equipWeapon(weaponId)}
+          onEquipRanged={(rangedId) => window.equipRangedWeapon(rangedId)}
+          onEquipArmor={(armorId) => window.equipArmor(armorId)}
           onEquipSpell={(spellId) => window.equipSpell(spellId)}
           onClose={() => engineRef.current?.closeBlacksmith()}
         />
       )}
 
-      {/* Subtle Toast during Shrine rest, Blacksmith forge, or Inventory equip feedback */}
-      {(hud?.phase === 'shrine' || hud?.phase === 'inventory' || hud?.phase === 'blacksmith') && hud.toast && (
+      {/* Mạn Thuyền Lão Lái Đò Mù — Bến Đò Sương Mù Merchant Modal */}
+      {hud?.phase === 'ferryman' && (
+        <FerrymanModal
+          inventory={hud.inventory}
+          onBuyGood={(goodId) => window.buyFerrymanGoods(goodId)}
+          onEquipArmor={(armorId) => window.equipArmor(armorId)}
+          onClose={() => engineRef.current?.closeFerryman()}
+        />
+      )}
+
+      {/* Subtle Toast during Shrine rest, Blacksmith forge, Ferryman trade, or Inventory equip feedback */}
+      {(hud?.phase === 'shrine' ||
+        hud?.phase === 'inventory' ||
+        hud?.phase === 'blacksmith' ||
+        hud?.phase === 'ferryman') &&
+        hud.toast && (
         <div
           key={hud.toast.id}
           className="fixed top-6 right-8 z-40 pointer-events-none px-4 py-2 bg-[#140f0e]/95 border-y-2 border-[#9e733b] text-right shadow-[0_8px_24px_rgba(0,0,0,0.85)] max-w-sm"

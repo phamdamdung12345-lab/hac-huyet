@@ -61,13 +61,14 @@ const TUTORIAL_CONTENT: Record<TutorialId, TutorialMeta> = {
   },
   spell: {
     eyebrow: 'BÍ KÍP ĐẠO THUẬT',
-    title: 'Đạo Thuật & Bùa Chú',
+    title: 'Đạo Thuật & Ô Ký Ức Phép Thuật',
     subtitle: 'Ngọn lửa địa ngục ẩn trong lá Bùa Hỏa Ngục đã khai ấn',
     controls: [
-      { key: 'C', desc: 'Phóng Bùa Hỏa Ngục thiêu rụi âm hồn trên đường bay' },
-      { key: 'Trí Tuệ', desc: 'Tu luyện Trí Tuệ tại Lư Hương để gia tăng Linh Lực và uy lực phép' },
+      { key: '3 / C', desc: 'Thi triển phép thuật đang chọn' },
+      { key: '4', desc: 'Đổi nhanh phép thuật giữa các Ô Phép đang gắn' },
+      { key: 'Trí Tuệ (INT)', desc: 'Tăng Linh Lực, uy lực phép & mở thêm Ô Phép (14→2 · 18→3 · 22→4)' },
     ],
-    tip: 'Lá bùa lửa có thể xuyên qua nhiều tà linh đứng cùng một hàng.',
+    tip: 'Gắn nhiều phép trong Hành Trang [I] hoặc Lư Hương [E], rồi nhấn [4] để chuyển đổi tức thì giữa chiến trận.',
   },
 };
 

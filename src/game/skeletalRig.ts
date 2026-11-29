@@ -1,5 +1,11 @@
-import { ENEMY_DEATH_COLLAPSE_SEC, ENEMY_DEATH_DURATION_SEC } from './constants';
-import { EnemyEntity, PlayerState } from './types';
+import {
+  ENEMY_DEATH_COLLAPSE_SEC,
+  ENEMY_DEATH_DURATION_SEC,
+  RANGED_WEAPON_DEFINITIONS,
+  WEAPON_DEFINITIONS,
+  getWeaponAttackMoveSpec,
+} from './constants';
+import { EnemyEntity, PlayerState, SlashRenderStyle } from './types';
 
 function getDeathCollapseProgress(stateTimer: number): number {
   const elapsed = Math.max(0, ENEMY_DEATH_DURATION_SEC - stateTimer);
@@ -30,6 +36,7 @@ export interface WeaponSocket {
   y: number;
   angle: number; // radians, 0 = pointing right (+X), +PI/2 = pointing down (+Y), -PI/2 = pointing up (-Y)
   visible: boolean;
+  scaleX?: number; // True 2D horizontal perspective projection cos(sweepTheta) during horizontal cuts & kinetic thrust stretch
 }
 
 export interface PlayerRigPose {
@@ -48,7 +55,9 @@ export interface PlayerRigPose {
   frontLeg: LegJoints;
   backArm: ArmJoints;
   frontArm: ArmJoints;
-  rightHandSocket: WeaponSocket; // Primary weapon mount (Huyết Linh Đao)
+  rightHandSocket: WeaponSocket; // Primary weapon mount
+  offHandWeaponSocket: WeaponSocket | null; // Dual-wield left-hand weapon (e.g. Song Chùy Đồng Cổ)
+  rangedSocket: WeaponSocket | null; // Active ranged weapon mount during rangedAimTimer (Bows / Arquebuses / Flintlock)
   leftHandSocket: WeaponSocket; // Off-hand mount (Bình Hồ Lô during drink)
   incenseSocket: WeaponSocket; // 3 glowing incense sticks held in right hand during 1.2s shrine offering
   plantedBlade: WeaponSocket | null; // Huyết Linh Đao planted upright in ground during incense offering
@@ -61,9 +70,15 @@ export interface PlayerRigPose {
   somersaultAngle: number; // 0..2*PI forward rotation during 0.32s mid-air double jump somersault
   slashArc: {
     active: boolean;
+    style: SlashRenderStyle;
     centerX: number;
     centerY: number;
     radius: number;
+    radiusX?: number;
+    radiusY?: number;
+    tilt?: number;
+    thrustLength?: number;
+    progress?: number;
     startAngle: number;
     endAngle: number;
     anticlockwise: boolean;
@@ -220,7 +235,16 @@ export function solvePlayerPose(
     | 'deflectTimer'
     | 'hasDrawnBlade'
   > &
-    Partial<Pick<PlayerState, 'somersaultTimer' | 'somersaultDuration'>>,
+    Partial<
+      Pick<
+        PlayerState,
+        | 'somersaultTimer'
+        | 'somersaultDuration'
+        | 'equippedWeapon'
+        | 'equippedRanged'
+        | 'rangedAimTimer'
+      >
+    >,
   time: number,
 ): PlayerRigPose {
   const thighLen = 8.5;
@@ -269,6 +293,9 @@ export function solvePlayerPose(
   let rightUpper = 84 * DEG;
   let rightFore = 76 * DEG;
   let swordAngle = 35 * DEG; // +35° downward in front of warrior!
+  let swordScaleX = 1.0; // Dynamic horizontal perspective projection cos(sweepTheta)
+  let offHandScaleX = 1.0;
+  let shoulderTwist = 0; // Positive = front shoulder lunges forward while back shoulder twists behind
   let swordVisible = p.hasDrawnBlade;
 
   let leftUpper = 96 * DEG;
@@ -286,6 +313,9 @@ export function solvePlayerPose(
   let isDead = false;
   let showDeflectGlint = false;
   let somersaultAngle = 0;
+  const activeWeaponId = p.equippedWeapon ?? 'huyet_linh_dao';
+  const activeWeaponDef = WEAPON_DEFINITIONS[activeWeaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
+  const weaponReachBonus = activeWeaponDef.reachBonus ?? 0;
   let slashArc: PlayerRigPose['slashArc'] = null;
 
   if (p.action === 'dead') {
@@ -568,129 +598,416 @@ export function solvePlayerPose(
       incenseAngle = lerp(-68 * DEG, -18 * DEG, t);
     }
   } else if (p.action === 'heavy_windup') {
-    // 0.65s Heavy Attack Wind-Up: planted low stance, both hands pull glowing Huyết Linh Đao behind shoulder, vibrating with power!
+    // Archetype-specific Heavy Attack Wind-Up with vibrating energy!
     const rawProg = 1 - p.actionTimer / Math.max(0.01, p.actionDuration);
     const prog = Math.max(0, Math.min(1, rawProg));
     const charge = smoothstep(Math.min(1, prog / 0.78));
     const tremble = Math.sin(time * 58) * (0.35 + prog * 0.95);
+    const moveSpec = getWeaponAttackMoveSpec(activeWeaponId, 3, true);
 
-    hipX = -1.5 + tremble * 0.35;
-    hipY = -14.2;
-    torsoAngle = lerp(4 * DEG, -16 * DEG, charge);
-    headAngle = lerp(0, 12 * DEG, charge);
-
-    // Wide planted combat footing (locked in place)
+    hipX = -1.8 + tremble * 0.35;
+    hipY = -14.0;
     frontHipOffset = 2.4;
     backHipOffset = -2.4;
     frontThigh = 28 * DEG;
     frontKnee = 30 * DEG;
     backThigh = -26 * DEG;
     backKnee = 20 * DEG;
-
-    // Both hands hoisted back behind shoulder gripping Huyết Linh Đao!
-    rightUpper = lerp(-62 * DEG, -142 * DEG, charge) + tremble * 0.025;
-    rightFore = lerp(-82 * DEG, -158 * DEG, charge) + tremble * 0.02;
-    leftUpper = lerp(-42 * DEG, -124 * DEG, charge) + tremble * 0.02;
-    leftFore = lerp(-70 * DEG, -148 * DEG, charge);
-    swordAngle = lerp(-96 * DEG, -152 * DEG, charge) + tremble * 0.045;
-    heavyChargeGlow = 0.25 + prog * 0.75;
+    heavyChargeGlow = 0.28 + prog * 0.72;
     cloakLift = -0.18;
     ribbonLift = -0.15;
-  } else if (p.action === 'heavy_attack') {
-    // Heavy Downward Cleave: front foot steps powerfully forward, slamming Huyết Linh Đao down with double-size dark-crimson slash arc!
-    const rawProg = 1 - p.actionTimer / Math.max(0.01, p.actionDuration);
-    const prog = Math.max(0, Math.min(1, rawProg));
-    const swing = smoothstep(Math.min(1, prog / 0.54));
 
-    hipX = lerp(-1, 5.5, swing);
-    hipY = -13.8;
-    torsoAngle = lerp(-16 * DEG, 34 * DEG, swing);
-    headAngle = lerp(8 * DEG, -10 * DEG, swing);
-
-    frontHipOffset = 2.8;
-    backHipOffset = -2.8;
-    frontThigh = lerp(24 * DEG, 46 * DEG, swing);
-    frontKnee = lerp(26 * DEG, 44 * DEG, swing);
-    backThigh = lerp(-24 * DEG, -42 * DEG, swing);
-    backKnee = lerp(18 * DEG, 14 * DEG, swing);
-
-    // Massive two-handed overhead downward slam (-152° -> +72°)
-    rightUpper = lerp(-142 * DEG, 48 * DEG, swing);
-    rightFore = lerp(-158 * DEG, 64 * DEG, swing);
-    leftUpper = lerp(-124 * DEG, 56 * DEG, swing);
-    leftFore = lerp(-148 * DEG, 70 * DEG, swing);
-    swordAngle = lerp(-152 * DEG, 72 * DEG, swing);
-    heavyChargeGlow = Math.max(0, 1 - prog * 1.4);
-
-    if (prog > 0.08 && prog < 0.88) {
-      const alpha = Math.max(0, 1 - Math.abs(prog - 0.36) * 1.85);
-      slashArc = {
-        active: true,
-        centerX: 8,
-        centerY: -27,
-        radius: 42, // Double-size colossal crimson cleave terminating cleanly on stone floor!
-        startAngle: -2.12,
-        endAngle: 0.56,
-        anticlockwise: false,
-        alpha: Math.min(1, alpha),
-        heavy: true,
-        ultraHeavy: true,
-      };
-    }
-  } else if (p.action === 'attack') {
-    const rawProg = 1 - p.actionTimer / Math.max(0.01, p.actionDuration);
-    const prog = Math.max(0, Math.min(1, rawProg));
-    const swing = smoothstep(Math.min(1, prog / 0.72));
-    const step = p.comboStep || 1;
-
-    hipY = -15.4;
-    frontHipOffset = 2.2;
-    backHipOffset = -2.2;
-    frontThigh = 24 * DEG;
-    frontKnee = 22 * DEG;
-    backThigh = -26 * DEG;
-    backKnee = 14 * DEG;
-
-    if (step === 1) {
-      // Combo 1: Wide diagonal overhead chop (-110° -> +88°)
-      torsoAngle = lerp(-8 * DEG, 22 * DEG, swing);
-      rightUpper = lerp(-120 * DEG, 56 * DEG, swing);
-      rightFore = lerp(-96 * DEG, 72 * DEG, swing);
-      swordAngle = lerp(-112 * DEG, 86 * DEG, swing);
-      leftUpper = lerp(42 * DEG, 136 * DEG, swing);
-      leftFore = lerp(12 * DEG, 118 * DEG, swing);
-    } else if (step === 2) {
-      // Combo 2: Reverse upward rising slash (+115° -> -98°)
-      torsoAngle = lerp(22 * DEG, -10 * DEG, swing);
-      rightUpper = lerp(96 * DEG, -88 * DEG, swing);
-      rightFore = lerp(112 * DEG, -106 * DEG, swing);
-      swordAngle = lerp(116 * DEG, -96 * DEG, swing);
-      leftUpper = lerp(135 * DEG, 34 * DEG, swing);
-      leftFore = lerp(110 * DEG, 10 * DEG, swing);
+    if (
+      moveSpec.moveKind === 'armor_piercing_thrust' ||
+      moveSpec.moveKind === 'counter_piercing_lunge'
+    ) {
+      // Coiled horizontal thrust windup: weapon drawn straight back at hip height!
+      hipY = -13.2;
+      torsoAngle = lerp(8 * DEG, 22 * DEG, charge);
+      headAngle = lerp(0, -10 * DEG, charge);
+      shoulderTwist = -2.4 * charge;
+      rightUpper = lerp(92 * DEG, 152 * DEG, charge) + tremble * 0.02;
+      rightFore = lerp(42 * DEG, 18 * DEG, charge);
+      swordAngle = lerp(12 * DEG, 0, charge) + tremble * 0.02;
+      leftUpper = lerp(42 * DEG, 12 * DEG, charge);
+      leftFore = lerp(14 * DEG, -8 * DEG, charge);
+    } else if (moveSpec.moveKind === 'dash_horizontal') {
+      // Katana Iaijutsu crouched draw stance poised to flash-dash horizontally!
+      hipY = -12.6;
+      torsoAngle = lerp(12 * DEG, 30 * DEG, charge);
+      headAngle = lerp(0, -16 * DEG, charge);
+      shoulderTwist = -2.8 * charge;
+      rightUpper = lerp(96 * DEG, 132 * DEG, charge) + tremble * 0.02;
+      rightFore = lerp(118 * DEG, 146 * DEG, charge);
+      swordAngle = lerp(136 * DEG, 168 * DEG, charge) + tremble * 0.03;
+      leftUpper = 72 * DEG;
+      leftFore = 42 * DEG;
+    } else if (moveSpec.moveKind === 'spin_360_sweep') {
+      // Polearm coiled 360° twist windup
+      torsoAngle = lerp(6 * DEG, -10 * DEG, charge);
+      shoulderTwist = -3.0 * charge;
+      rightUpper = lerp(74 * DEG, 146 * DEG, charge) + tremble * 0.02;
+      rightFore = lerp(46 * DEG, 162 * DEG, charge);
+      swordAngle = lerp(24 * DEG, 174 * DEG, charge);
+      leftUpper = lerp(52 * DEG, 118 * DEG, charge);
+      leftFore = lerp(22 * DEG, 134 * DEG, charge);
+    } else if (moveSpec.moveKind === 'leap_blunt_slam') {
+      // Spring-loaded deep crouch ready to leap overhead!
+      hipY = lerp(-15.2, -11.4, charge);
+      torsoAngle = lerp(10 * DEG, 26 * DEG, charge);
+      headAngle = -14 * DEG;
+      frontThigh = 48 * DEG;
+      frontKnee = 54 * DEG;
+      backThigh = -22 * DEG;
+      backKnee = 42 * DEG;
+      rightUpper = lerp(-52 * DEG, -132 * DEG, charge) + tremble * 0.025;
+      rightFore = lerp(-72 * DEG, -148 * DEG, charge);
+      leftUpper = lerp(-36 * DEG, -116 * DEG, charge);
+      leftFore = lerp(-62 * DEG, -138 * DEG, charge);
+      swordAngle = lerp(-86 * DEG, -142 * DEG, charge) + tremble * 0.04;
     } else {
-      // Combo 3: Powerful lunging horizontal cleave (-110° -> +120°)
-      torsoAngle = lerp(-12 * DEG, 28 * DEG, swing);
-      rightUpper = lerp(-132 * DEG, 26 * DEG, swing);
-      rightFore = lerp(-112 * DEG, 18 * DEG, swing);
-      swordAngle = lerp(-110 * DEG, 120 * DEG, swing);
-      leftUpper = lerp(28 * DEG, 152 * DEG, swing);
-      leftFore = lerp(5 * DEG, 134 * DEG, swing);
+      // Greatsword Earth-Shaking Overhead Smash windup (-152°)
+      torsoAngle = lerp(4 * DEG, -18 * DEG, charge);
+      headAngle = lerp(0, 12 * DEG, charge);
+      rightUpper = lerp(-62 * DEG, -144 * DEG, charge) + tremble * 0.025;
+      rightFore = lerp(-82 * DEG, -160 * DEG, charge) + tremble * 0.02;
+      leftUpper = lerp(-42 * DEG, -126 * DEG, charge) + tremble * 0.02;
+      leftFore = lerp(-70 * DEG, -150 * DEG, charge);
+      swordAngle = lerp(-96 * DEG, -154 * DEG, charge) + tremble * 0.045;
+    }
+  } else if (p.action === 'heavy_attack' || p.action === 'attack') {
+    const isHeavy = p.action === 'heavy_attack';
+    const step = (p.comboStep || 1) as 1 | 2 | 3;
+    const moveSpec = getWeaponAttackMoveSpec(activeWeaponId, step, isHeavy);
+    const rawProg = 1 - p.actionTimer / Math.max(0.01, p.actionDuration);
+    const prog = Math.max(0, Math.min(1, rawProg));
+    const swing = smoothstep(Math.min(1, prog / (isHeavy ? 0.56 : 0.68)));
+    const reachScale = moveSpec.reachMult;
+    const baseRx = (isHeavy ? 46 : step === 3 ? 38 : 32) + weaponReachBonus * 0.72;
+    const scaledRx = Math.round(baseRx * reachScale);
+
+    hipY = isHeavy ? -13.8 : -15.2;
+    frontHipOffset = isHeavy ? 2.8 : 2.3;
+    backHipOffset = isHeavy ? -2.8 : -2.3;
+    frontThigh = lerp(22 * DEG, isHeavy ? 44 * DEG : 34 * DEG, swing);
+    frontKnee = lerp(24 * DEG, isHeavy ? 42 * DEG : 32 * DEG, swing);
+    backThigh = lerp(-22 * DEG, isHeavy ? -42 * DEG : -32 * DEG, swing);
+    backKnee = lerp(16 * DEG, 14 * DEG, swing);
+    if (isHeavy) {
+      heavyChargeGlow = Math.max(0, 1 - prog * 1.45);
     }
 
-    if (prog > 0.14 && prog < 0.84) {
-      const alpha = Math.max(0, 1 - Math.abs(prog - 0.44) * 2.1);
-      const heavy = step === 3;
-      slashArc = {
-        active: true,
-        centerX: 4,
-        centerY: -22,
-        radius: heavy ? 32 : 25,
-        startAngle: step === 2 ? 0.85 : step === 3 ? -1.4 : -1.75,
-        endAngle: step === 2 ? -1.55 : step === 3 ? 0.95 : 0.82,
-        anticlockwise: step === 2,
-        alpha: Math.min(0.96, alpha),
-        heavy,
-      };
+    switch (moveSpec.moveKind) {
+      case 'horizontal_slash':
+      case 'iaijutsu_draw':
+      case 'dash_horizontal': {
+        // True 2D Perspective Horizontal Slash: foreshortened horizontal sweep across torso with cos(theta) blade projection & shoulder twist!
+        const isDraw = moveSpec.moveKind === 'iaijutsu_draw';
+        const isDash = moveSpec.moveKind === 'dash_horizontal';
+        const sweepTheta = lerp(isDraw ? 2.65 : -2.35, isDraw ? -0.35 : 2.15, swing);
+        const rawCos = Math.cos(sweepTheta);
+        swordScaleX = (rawCos >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(rawCos));
+        hipX = lerp(isDash ? -2 : -1, isDash ? 7.5 : 4.2, swing);
+        if (isDraw || isDash) hipY = -13.6;
+        torsoAngle = lerp(isDraw ? 24 * DEG : -10 * DEG, isDash ? 32 * DEG : 22 * DEG, swing);
+        headAngle = lerp(4 * DEG, -10 * DEG, swing);
+        shoulderTwist = lerp(-2.6, 3.0, swing);
+
+        // Front arm sweeps horizontally across chest; back arm counter-balances!
+        rightUpper = lerp(isDraw ? 128 * DEG : 148 * DEG, 12 * DEG, swing);
+        rightFore = lerp(isDraw ? 142 * DEG : 156 * DEG, 4 * DEG, swing);
+        swordAngle = Math.sin(sweepTheta) * 0.14;
+        leftUpper = lerp(26 * DEG, 138 * DEG, swing);
+        leftFore = lerp(8 * DEG, 122 * DEG, swing);
+        offHandScaleX = -swordScaleX;
+
+        if (prog > 0.12 && prog < 0.86) {
+          const alpha = Math.max(0, 1 - Math.abs(prog - 0.42) * 2.0);
+          slashArc = {
+            active: true,
+            style: 'horizontal_ellipse',
+            centerX: isDash ? 12 : 8,
+            centerY: isDraw ? -17 : -19,
+            radius: scaledRx,
+            radiusX: scaledRx,
+            radiusY: isHeavy ? 11.5 : 8.5,
+            tilt: isDraw ? -0.07 : 0.05,
+            progress: prog,
+            startAngle: -2.42,
+            endAngle: 0.72,
+            anticlockwise: false,
+            alpha: Math.min(1, alpha),
+            heavy: isHeavy || step === 3,
+            ultraHeavy: isDash,
+          };
+        }
+        break;
+      }
+
+      case 'horizontal_reverse': {
+        // Heavy Reverse Horizontal Backhand Sweep (front-to-back across torso!)
+        const sweepTheta = lerp(2.25, -2.35, swing);
+        const rawCos = Math.cos(sweepTheta);
+        swordScaleX = (rawCos >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(rawCos));
+        hipX = lerp(0, 4.6, swing);
+        torsoAngle = lerp(22 * DEG, -6 * DEG, swing);
+        headAngle = lerp(-8 * DEG, 6 * DEG, swing);
+        shoulderTwist = lerp(2.8, -2.6, swing);
+
+        rightUpper = lerp(16 * DEG, 146 * DEG, swing);
+        rightFore = lerp(6 * DEG, 152 * DEG, swing);
+        swordAngle = -Math.sin(sweepTheta) * 0.14;
+        leftUpper = lerp(136 * DEG, 22 * DEG, swing);
+        leftFore = lerp(120 * DEG, 4 * DEG, swing);
+        offHandScaleX = -swordScaleX;
+
+        if (prog > 0.12 && prog < 0.86) {
+          const alpha = Math.max(0, 1 - Math.abs(prog - 0.42) * 2.0);
+          slashArc = {
+            active: true,
+            style: 'horizontal_ellipse',
+            centerX: 8,
+            centerY: -20,
+            radius: scaledRx,
+            radiusX: scaledRx,
+            radiusY: 9.2,
+            tilt: -0.09,
+            progress: prog,
+            startAngle: 0.78,
+            endAngle: -2.48,
+            anticlockwise: true,
+            alpha: Math.min(1, alpha),
+            heavy: step === 3,
+          };
+        }
+        break;
+      }
+
+      case 'double_cross': {
+        // Rapid Double Horizontal Cross-Slash (Katana J3 & Blunt Flurry J3): slashes out (0..0.48) then snaps back (0.50..1.0)!
+        const secondHalf = prog >= 0.48;
+        const localT = secondHalf
+          ? smoothstep(Math.min(1, (prog - 0.48) / 0.42))
+          : smoothstep(Math.min(1, prog / 0.44));
+        const sweepTheta = secondHalf
+          ? lerp(2.15, -2.25, localT)
+          : lerp(-2.25, 2.15, localT);
+        const rawCos = Math.cos(sweepTheta);
+        swordScaleX = (rawCos >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(rawCos));
+        offHandScaleX = -swordScaleX;
+        hipX = lerp(1.5, 6.2, prog);
+        torsoAngle = secondHalf ? lerp(24 * DEG, 6 * DEG, localT) : lerp(-6 * DEG, 24 * DEG, localT);
+        shoulderTwist = secondHalf ? lerp(3.0, -2.6, localT) : lerp(-2.6, 3.0, localT);
+
+        rightUpper = secondHalf ? lerp(14 * DEG, 138 * DEG, localT) : lerp(138 * DEG, 14 * DEG, localT);
+        rightFore = secondHalf ? lerp(4 * DEG, 148 * DEG, localT) : lerp(148 * DEG, 4 * DEG, localT);
+        swordAngle = (secondHalf ? -0.16 : 0.16) + Math.sin(sweepTheta) * 0.1;
+        leftUpper = secondHalf ? lerp(132 * DEG, 18 * DEG, localT) : lerp(18 * DEG, 132 * DEG, localT);
+        leftFore = secondHalf ? lerp(116 * DEG, 8 * DEG, localT) : lerp(8 * DEG, 116 * DEG, localT);
+
+        if (prog > 0.1 && prog < 0.92) {
+          const alpha = Math.max(0, 1 - Math.abs(prog - 0.5) * 1.9);
+          slashArc = {
+            active: true,
+            style: 'horizontal_double',
+            centerX: 9,
+            centerY: -19,
+            radius: scaledRx,
+            radiusX: scaledRx,
+            radiusY: 9.5,
+            tilt: 0.16,
+            progress: prog,
+            startAngle: -2.35,
+            endAngle: 0.72,
+            anticlockwise: false,
+            alpha: Math.min(1, alpha),
+            heavy: true,
+          };
+        }
+        break;
+      }
+
+      case 'spin_horizontal':
+      case 'spin_360_sweep': {
+        // Full 360° Spinning Horizontal Step-Slash / Polearm 360° Wide Sweep!
+        const is360Heavy = moveSpec.moveKind === 'spin_360_sweep';
+        const spinTheta = lerp(-Math.PI, Math.PI, swing);
+        const rawCos = Math.cos(spinTheta);
+        swordScaleX = (rawCos >= 0 ? 1 : -1) * Math.max(0.24, Math.abs(rawCos));
+        hipX = lerp(0, is360Heavy ? 3.5 : 6.2, swing);
+        torsoAngle = lerp(12 * DEG, 26 * DEG, Math.sin(swing * Math.PI));
+        shoulderTwist = Math.sin(spinTheta) * 3.4;
+
+        rightUpper = lerp(155 * DEG, 10 * DEG, Math.sin(swing * Math.PI));
+        rightFore = lerp(164 * DEG, 2 * DEG, Math.sin(swing * Math.PI));
+        swordAngle = Math.sin(spinTheta) * 0.12;
+        leftUpper = lerp(24 * DEG, 148 * DEG, swing);
+        leftFore = lerp(12 * DEG, 132 * DEG, swing);
+
+        if (prog > 0.08 && prog < 0.9) {
+          const alpha = Math.max(0, 1 - Math.abs(prog - 0.45) * 1.95);
+          slashArc = {
+            active: true,
+            style: 'spin_360',
+            centerX: is360Heavy ? 0 : 4,
+            centerY: -19,
+            radius: is360Heavy ? Math.round(scaledRx * 1.05) : scaledRx,
+            radiusX: is360Heavy ? Math.round(scaledRx * 1.05) : scaledRx,
+            radiusY: is360Heavy ? 13 : 10,
+            tilt: 0.04,
+            progress: prog,
+            startAngle: -Math.PI,
+            endAngle: Math.PI,
+            anticlockwise: false,
+            alpha: Math.min(1, alpha),
+            heavy: true,
+            ultraHeavy: is360Heavy,
+          };
+        }
+        break;
+      }
+
+      case 'thrust':
+      case 'armor_piercing_thrust':
+      case 'needle_thrust':
+      case 'counter_piercing_lunge': {
+        // Piercing Thrust: weapon extends dead horizontal straight forward along X-axis with sharp conical wind-piercing shockwave!
+        const isNeedle = moveSpec.moveKind === 'needle_thrust';
+        const isCounterLunge = moveSpec.moveKind === 'counter_piercing_lunge';
+        const thrustIn = smoothstep(Math.min(1, prog / 0.34));
+        const retract = prog > 0.62 ? smoothstep((prog - 0.62) / 0.38) : 0;
+        const thrustPeak = thrustIn * (1 - retract * 0.45);
+        const yJitter = isNeedle ? (step === 2 ? -2.5 : step === 3 ? 1.5 : 0) : 0;
+
+        hipX = lerp(-2.0, isHeavy ? 8.2 : 5.4, thrustPeak);
+        hipY = isHeavy ? -13.0 : -14.4;
+        torsoAngle = lerp(6 * DEG, isHeavy ? 32 * DEG : 22 * DEG, thrustPeak);
+        headAngle = lerp(0, -14 * DEG, thrustPeak);
+        shoulderTwist = lerp(-1.5, 3.2, thrustPeak);
+
+        // Front arm punches straight forward along horizontal X-axis; back arm snaps behind for fencing balance!
+        rightUpper = lerp(128 * DEG, 4 * DEG, thrustPeak);
+        rightFore = lerp(74 * DEG, 0, thrustPeak);
+        swordAngle = yJitter * 0.035;
+        swordScaleX = 1.0 + thrustPeak * (isHeavy ? 0.18 : 0.1);
+        leftUpper = lerp(42 * DEG, 148 * DEG, thrustPeak);
+        leftFore = lerp(22 * DEG, 162 * DEG, thrustPeak);
+
+        if (prog > 0.08 && prog < 0.82) {
+          const alpha = Math.max(0, 1 - Math.abs(prog - 0.36) * 2.15);
+          const thrustLen = Math.round(
+            ((isHeavy ? 54 : step === 3 ? 46 : 38) + weaponReachBonus * 0.9) * reachScale,
+          );
+          slashArc = {
+            active: true,
+            style: 'thrust_cone',
+            centerX: 12,
+            centerY: -19 + yJitter,
+            radius: thrustLen,
+            radiusX: thrustLen,
+            radiusY: isHeavy ? 12 : isNeedle ? 7 : 9.5,
+            thrustLength: thrustLen,
+            progress: prog,
+            startAngle: 0,
+            endAngle: 0,
+            anticlockwise: false,
+            alpha: Math.min(1, alpha),
+            heavy: isHeavy || step === 3,
+            ultraHeavy: isHeavy || isCounterLunge,
+          };
+        }
+        break;
+      }
+
+      case 'diagonal_up': {
+        // Diagonal Upward Rising Slash (+114° -> -96°)
+        hipX = lerp(0, 3.8, swing);
+        torsoAngle = lerp(22 * DEG, -10 * DEG, swing);
+        headAngle = lerp(-6 * DEG, 6 * DEG, swing);
+        rightUpper = lerp(96 * DEG, -88 * DEG, swing);
+        rightFore = lerp(112 * DEG, -106 * DEG, swing);
+        swordAngle = lerp(116 * DEG, -96 * DEG, swing);
+        leftUpper = lerp(135 * DEG, 34 * DEG, swing);
+        leftFore = lerp(110 * DEG, 10 * DEG, swing);
+
+        if (prog > 0.12 && prog < 0.84) {
+          const alpha = Math.max(0, 1 - Math.abs(prog - 0.44) * 2.1);
+          const rad = Math.round((26 + weaponReachBonus * 0.52) * reachScale);
+          slashArc = {
+            active: true,
+            style: 'diagonal_up',
+            centerX: 5,
+            centerY: -22,
+            radius: rad,
+            radiusX: rad,
+            radiusY: Math.round(rad * 0.85),
+            tilt: -0.22,
+            progress: prog,
+            startAngle: 0.88,
+            endAngle: -1.58,
+            anticlockwise: true,
+            alpha: Math.min(0.98, alpha),
+            heavy: false,
+          };
+        }
+        break;
+      }
+
+      case 'vertical_down':
+      case 'overhead_slam':
+      case 'earth_smash':
+      case 'leap_blunt_slam':
+      default: {
+        // Overhead / Vertical Downward Slam (-152° -> +72°) — with leaping air arc for leap_blunt_slam!
+        const isLeap = moveSpec.moveKind === 'leap_blunt_slam';
+        const isEarthSmash = moveSpec.moveKind === 'earth_smash';
+        const slamSwing = isLeap
+          ? prog < 0.32
+            ? 0
+            : smoothstep(Math.min(1, (prog - 0.32) / 0.44))
+          : swing;
+
+        if (isLeap && !p.onGround) {
+          groundLegs = false;
+          hipY = -17.0;
+          frontThigh = lerp(52 * DEG, 38 * DEG, slamSwing);
+          frontKnee = lerp(62 * DEG, 40 * DEG, slamSwing);
+          backThigh = lerp(-28 * DEG, -38 * DEG, slamSwing);
+          backKnee = 36 * DEG;
+        } else {
+          hipX = lerp(-1, isHeavy ? 5.5 : 3.8, slamSwing);
+          hipY = isHeavy ? -13.6 : -14.8;
+        }
+        torsoAngle = lerp(-16 * DEG, isHeavy ? 34 * DEG : 24 * DEG, slamSwing);
+        headAngle = lerp(8 * DEG, -10 * DEG, slamSwing);
+
+        rightUpper = lerp(-142 * DEG, 48 * DEG, slamSwing);
+        rightFore = lerp(-158 * DEG, 64 * DEG, slamSwing);
+        leftUpper = lerp(-124 * DEG, 56 * DEG, slamSwing);
+        leftFore = lerp(-148 * DEG, 70 * DEG, slamSwing);
+        swordAngle = lerp(-152 * DEG, 72 * DEG, slamSwing);
+
+        if (prog > (isLeap ? 0.28 : 0.08) && prog < 0.88) {
+          const peakT = isLeap ? 0.56 : 0.36;
+          const alpha = Math.max(0, 1 - Math.abs(prog - peakT) * 1.9);
+          const rad = Math.round(((isHeavy ? 42 : 29) + weaponReachBonus * 0.55) * reachScale);
+          slashArc = {
+            active: true,
+            style: 'vertical_arc',
+            centerX: isHeavy ? 8 : 5,
+            centerY: isHeavy ? -27 : -23,
+            radius: rad,
+            progress: prog,
+            startAngle: -2.14,
+            endAngle: 0.58,
+            anticlockwise: false,
+            alpha: Math.min(1, alpha),
+            heavy: isHeavy || step === 3,
+            ultraHeavy: isEarthSmash || isLeap,
+          };
+        }
+        break;
+      }
     }
   } else if (p.action === 'drink') {
     // 1.0s Gourd Drink: right hand lowers blade near ground, left hand lifts Bình Hồ Lô to tilted-back head, limping slow walk!
@@ -882,6 +1199,100 @@ export function solvePlayerPose(
     leftFore = 84 * DEG;
   }
 
+  // Weapon grip & reach customization for all 18 Arsenal weapons + Ranged aiming pose!
+  const equippedWeaponId = p.equippedWeapon ?? 'huyet_linh_dao';
+  const weaponDef = WEAPON_DEFINITIONS[equippedWeaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
+  const gripStyle = weaponDef.gripStyle;
+  const isRangedAiming =
+    (p.rangedAimTimer ?? 0) > 0 &&
+    Boolean(p.equippedRanged) &&
+    !isDead &&
+    !isKneeling &&
+    !incenseVisible &&
+    p.action !== 'hurt' &&
+    p.action !== 'dash';
+
+  let offHandWeaponSocket: WeaponSocket | null = null;
+  let rangedSocket: WeaponSocket | null = null;
+
+  if (isRangedAiming && p.equippedRanged) {
+    const rDef = RANGED_WEAPON_DEFINITIONS[p.equippedRanged];
+    swordVisible = false;
+    if (rDef?.rangedKind === 'bow') {
+      // Authentic bow-drawing posture: front arm extended holding bow, back arm drawn to cheek!
+      torsoAngle = -4 * DEG;
+      headAngle = 2 * DEG;
+      rightUpper = 2 * DEG;
+      rightFore = -2 * DEG;
+      leftUpper = -112 * DEG;
+      leftFore = -18 * DEG;
+    } else if (rDef?.rangedKind === 'arquebus') {
+      // Heavy two-handed shoulder-braced arquebus recoil/aim stance
+      const recoil = Math.min(1, (p.rangedAimTimer ?? 0) / 0.36);
+      torsoAngle = -8 * DEG * recoil;
+      rightUpper = 18 * DEG - recoil * 8 * DEG;
+      rightFore = -4 * DEG - recoil * 6 * DEG;
+      leftUpper = 12 * DEG;
+      leftFore = -10 * DEG;
+    } else {
+      // Light flintlock snap-aim (Súng Hỏa Mai)
+      rightUpper = 4 * DEG;
+      rightFore = -4 * DEG;
+    }
+  } else if (isStrictlyIdle || isRunning) {
+    if (gripStyle === 'two_hand_heavy') {
+      // Colossal greatswords / greataxes rest heavily across back shoulder with two-hand brace
+      if (isStrictlyIdle) {
+        rightUpper = 112 * DEG;
+        rightFore = 165 * DEG;
+        swordAngle = -142 * DEG;
+        leftUpper = 68 * DEG;
+        leftFore = 42 * DEG;
+      } else {
+        swordAngle = 166 * DEG;
+      }
+    } else if (gripStyle === 'two_hand_staff' || gripStyle === 'two_hand_polearm') {
+      // Long staffs, glaives, and Bạch Đằng spear held diagonally across torso with two hands
+      if (isStrictlyIdle) {
+        rightUpper = 72 * DEG;
+        rightFore = 46 * DEG;
+        swordAngle = -24 * DEG;
+        leftUpper = 48 * DEG;
+        leftFore = 14 * DEG;
+      } else {
+        swordAngle = 12 * DEG;
+      }
+    } else if (gripStyle === 'long_katana') {
+      // Low sweeping nodachi/washing pole stance
+      if (isStrictlyIdle) {
+        rightUpper = 84 * DEG;
+        rightFore = 62 * DEG;
+        swordAngle = 18 * DEG;
+        leftUpper = 62 * DEG;
+        leftFore = 42 * DEG;
+      }
+    } else if (gripStyle === 'rapier') {
+      // Refined side-profile fencing en-garde stance
+      if (isStrictlyIdle) {
+        torsoAngle = -4 * DEG;
+        rightUpper = 38 * DEG;
+        rightFore = 6 * DEG;
+        swordAngle = -4 * DEG;
+        leftUpper = 132 * DEG;
+        leftFore = 158 * DEG;
+      }
+    } else if (gripStyle === 'dual_wield') {
+      // Twin bronze maces ready in both hands!
+      if (isStrictlyIdle) {
+        rightUpper = 72 * DEG;
+        rightFore = 48 * DEG;
+        swordAngle = 22 * DEG;
+        leftUpper = 60 * DEG;
+        leftFore = 26 * DEG;
+      }
+    }
+  }
+
   // Solve legs from hip
   let backLeg = solveLegFK(
     { x: hipX + backHipOffset, y: hipY },
@@ -925,18 +1336,50 @@ export function solvePlayerPose(
     y: neck.y - Math.cos(torsoAngle + headAngle) * 3.8,
   };
 
-  // Side-profile shoulders (back shoulder slightly behind & darker, front shoulder slightly ahead)
+  // Side-profile shoulders with dynamic shoulder-twist offset during horizontal slashes & thrusts!
   const shoulderBack: Vec2 = {
-    x: chest.x - Math.cos(torsoAngle) * 1.4,
+    x: chest.x - Math.cos(torsoAngle) * 1.4 - shoulderTwist * 0.65,
     y: chest.y + 0.8,
   };
   const shoulderFront: Vec2 = {
-    x: chest.x + Math.cos(torsoAngle) * 1.2,
+    x: chest.x + Math.cos(torsoAngle) * 1.2 + shoulderTwist * 0.85,
     y: chest.y + 1.0,
   };
 
   const backArm = solveArmFK(shoulderBack, upperArmLen, foreArmLen, leftUpper, leftFore);
   const frontArm = solveArmFK(shoulderFront, upperArmLen, foreArmLen, rightUpper, rightFore);
+
+  // Populate dual-wield off-hand socket (e.g. Song Chùy Đồng Cổ renders in BOTH hands!)
+  if (gripStyle === 'dual_wield' && swordVisible && !gourdVisible && !incenseVisible && !isRangedAiming) {
+    const offAngle =
+      p.action === 'attack' || p.action === 'heavy_attack'
+        ? -swordAngle * 0.65 + (p.comboStep === 2 ? 0.25 : -0.25)
+        : isRunning
+          ? -32 * DEG
+          : -18 * DEG;
+    offHandWeaponSocket = {
+      x: backArm.hand.x,
+      y: backArm.hand.y,
+      angle: offAngle,
+      visible: true,
+      scaleX: offHandScaleX,
+    };
+  }
+
+  // Populate active ranged weapon socket when firing bow / arquebus / flintlock
+  if (isRangedAiming && p.equippedRanged) {
+    const rDef = RANGED_WEAPON_DEFINITIONS[p.equippedRanged];
+    const recoilPitch =
+      rDef?.rangedKind === 'arquebus'
+        ? -0.14 * Math.min(1, (p.rangedAimTimer ?? 0) / 0.36)
+        : 0;
+    rangedSocket = {
+      x: frontArm.hand.x + (rDef?.rangedKind === 'bow' ? 2 : 0),
+      y: frontArm.hand.y + (rDef?.rangedKind === 'arquebus' ? -1 : 0),
+      angle: recoilPitch,
+      visible: true,
+    };
+  }
 
   return {
     hip,
@@ -957,7 +1400,10 @@ export function solvePlayerPose(
       y: frontArm.hand.y,
       angle: swordAngle,
       visible: swordVisible,
+      scaleX: swordScaleX,
     },
+    offHandWeaponSocket,
+    rangedSocket,
     leftHandSocket: {
       x: backArm.hand.x,
       y: backArm.hand.y,
@@ -1849,5 +2295,1329 @@ export function solveHuyetMaPose(
     fireAngle,
   };
 }
+
+// --- ACT 2 ENEMY 1: TÀN BINH NHIỄM HẮC KHÍ (Vietnamese Lê-era Corrupted Warrior Skeletal Rig) ---
+export interface TanBinhRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backLeg: LegJoints;
+  frontLeg: LegJoints;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  weaponSocket: WeaponSocket;
+  useBroadsword: boolean;
+  isWindup: boolean;
+  isAttacking: boolean;
+  isGuarding: boolean;
+  isStaggered: boolean;
+  isDying: boolean;
+}
+
+export function solveTanBinhPose(
+  e: Pick<EnemyEntity, 'id' | 'state' | 'vx' | 'animTime' | 'stateTimer'>,
+  time: number,
+): TanBinhRigPose {
+  const thighLen = 8.2;
+  const shinLen = 8.2;
+  const torsoLen = 10.6;
+  const useBroadsword = e.id.includes('_2');
+  const isMoving = Math.abs(e.vx) > 4;
+  const cycle = e.animTime * 6.0;
+  const breath = Math.sin(time * 2.8 + e.animTime) * 0.6;
+
+  let torsoAngle = 9 * DEG;
+  let hipY = -16.2;
+  let frontThigh = 10 * DEG;
+  let frontKnee = 12 * DEG;
+  let backThigh = -12 * DEG;
+  let backKnee = 14 * DEG;
+
+  if (isMoving) {
+    const fSin = Math.sin(cycle);
+    const fCos = Math.cos(cycle);
+    const bSin = Math.sin(cycle + Math.PI);
+    const bCos = Math.cos(cycle + Math.PI);
+    torsoAngle = 15 * DEG;
+    hipY = -15.6 - Math.abs(fSin) * 1.1;
+    frontThigh = fSin * 36 * DEG + 6 * DEG;
+    frontKnee = Math.max(6 * DEG, (-fCos * 0.5 + 0.5) * 48 * DEG);
+    backThigh = bSin * 36 * DEG + 6 * DEG;
+    backKnee = Math.max(6 * DEG, (-bCos * 0.5 + 0.5) * 48 * DEG);
+  }
+
+  let rightUpper = useBroadsword ? 72 * DEG : 84 * DEG;
+  let rightFore = useBroadsword ? 34 * DEG : 18 * DEG;
+  let leftUpper = useBroadsword ? 92 * DEG : 54 * DEG;
+  let leftFore = useBroadsword ? 60 * DEG : 22 * DEG;
+  let weaponAngle = useBroadsword ? -28 * DEG : 6 * DEG;
+
+  const isDying = e.state === 'dying';
+  const deathT = isDying ? getDeathCollapseProgress(e.stateTimer) : 0;
+
+  if (isDying) {
+    torsoAngle = (12 + 64 * deathT) * DEG;
+    hipY = -16.2 + 8.5 * deathT;
+    frontThigh = (10 + 58 * deathT) * DEG;
+    frontKnee = (12 + 95 * deathT) * DEG;
+    backThigh = (-12 - 10 * deathT) * DEG;
+    backKnee = (14 + 98 * deathT) * DEG;
+    rightUpper = (76 + 24 * deathT) * DEG;
+    rightFore = (26 + 52 * deathT) * DEG;
+    leftUpper = (80 + 18 * deathT) * DEG;
+    leftFore = (40 + 48 * deathT) * DEG;
+    weaponAngle = (10 + 25 * deathT) * DEG;
+  } else if (e.state === 'guard') {
+    torsoAngle = 6 * DEG;
+    hipY = -15.2;
+    frontThigh = 20 * DEG;
+    frontKnee = 26 * DEG;
+    backThigh = -16 * DEG;
+    backKnee = 20 * DEG;
+    rightUpper = 56 * DEG;
+    rightFore = -22 * DEG;
+    leftUpper = 42 * DEG;
+    leftFore = -12 * DEG;
+    weaponAngle = useBroadsword ? -58 * DEG : -16 * DEG;
+  } else if (e.state === 'windup') {
+    torsoAngle = -8 * DEG;
+    hipY = -15.0;
+    frontThigh = 22 * DEG;
+    frontKnee = 28 * DEG;
+    backThigh = -20 * DEG;
+    backKnee = 22 * DEG;
+    if (useBroadsword) {
+      rightUpper = -118 * DEG;
+      rightFore = -152 * DEG;
+      leftUpper = 40 * DEG;
+      leftFore = -20 * DEG;
+      weaponAngle = -152 * DEG;
+    } else {
+      rightUpper = 148 * DEG;
+      rightFore = 166 * DEG;
+      leftUpper = 40 * DEG;
+      leftFore = 8 * DEG;
+      weaponAngle = -5 * DEG;
+    }
+  } else if (e.state === 'attack') {
+    torsoAngle = 28 * DEG;
+    hipY = -14.8;
+    frontThigh = 34 * DEG;
+    frontKnee = 36 * DEG;
+    backThigh = -28 * DEG;
+    backKnee = 16 * DEG;
+    if (useBroadsword) {
+      rightUpper = 22 * DEG;
+      rightFore = 28 * DEG;
+      leftUpper = 112 * DEG;
+      leftFore = 128 * DEG;
+      weaponAngle = 32 * DEG;
+    } else {
+      rightUpper = 6 * DEG;
+      rightFore = 2 * DEG;
+      leftUpper = 22 * DEG;
+      leftFore = 4 * DEG;
+      weaponAngle = 2 * DEG;
+    }
+  } else if (e.state === 'staggered') {
+    torsoAngle = 38 * DEG;
+    hipY = -14.6;
+    frontThigh = 24 * DEG;
+    frontKnee = 36 * DEG;
+    backThigh = -14 * DEG;
+    backKnee = 30 * DEG;
+    rightUpper = 104 * DEG;
+    rightFore = 76 * DEG;
+    leftUpper = 116 * DEG;
+    leftFore = 88 * DEG;
+    weaponAngle = 54 * DEG;
+  } else if (e.state === 'hurt') {
+    torsoAngle = -14 * DEG;
+    rightUpper = 110 * DEG;
+    rightFore = 68 * DEG;
+    leftUpper = 86 * DEG;
+    leftFore = 42 * DEG;
+  }
+
+  let backLeg = solveLegFK({ x: -1.4, y: hipY }, thighLen, shinLen, backThigh, backKnee, 4.2, 0);
+  let frontLeg = solveLegFK({ x: 1.4, y: hipY }, thighLen, shinLen, frontThigh, frontKnee, 4.2, 0);
+  const dy = groundShiftY(backLeg, frontLeg);
+  backLeg = shiftLeg(backLeg, dy);
+  frontLeg = shiftLeg(frontLeg, dy);
+
+  const hip: Vec2 = { x: 0, y: hipY + dy };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen + (isDying ? 0 : breath),
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 5.2,
+    y: chest.y - Math.cos(torsoAngle) * 5.2,
+  };
+  const backArm = solveArmFK({ x: chest.x - 1.4, y: chest.y + 1.0 }, 6.0, 5.4, leftUpper, leftFore);
+  const frontArm = solveArmFK({ x: chest.x + 1.2, y: chest.y + 1.0 }, 6.0, 5.4, rightUpper, rightFore);
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backLeg,
+    frontLeg,
+    backArm,
+    frontArm,
+    weaponSocket: {
+      x: frontArm.hand.x,
+      y: frontArm.hand.y,
+      angle: weaponAngle,
+      visible: true,
+    },
+    useBroadsword,
+    isWindup: e.state === 'windup',
+    isAttacking: e.state === 'attack',
+    isGuarding: e.state === 'guard',
+    isStaggered: e.state === 'staggered',
+    isDying,
+  };
+}
+
+// --- ACT 2 ENEMY 2: MỘC TINH ẨN MÌNH (Hunched Bark-and-Moss Forest Demon Skeletal Rig) ---
+export interface MocTinhRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backLeg: LegJoints;
+  frontLeg: LegJoints;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  isHidden: boolean;
+  isWindup: boolean;
+  isAttacking: boolean;
+  isStaggered: boolean;
+  isDying: boolean;
+}
+
+export function solveMocTinhPose(
+  e: Pick<EnemyEntity, 'state' | 'vx' | 'animTime' | 'stateTimer' | 'ambushHidden'>,
+  time: number,
+): MocTinhRigPose {
+  const thighLen = 7.4;
+  const shinLen = 7.6;
+  const torsoLen = 9.6;
+  const isHidden = Boolean(e.ambushHidden);
+  const isMoving = Math.abs(e.vx) > 4;
+  const cycle = e.animTime * 7.2;
+  const breath = Math.sin(time * 3.4 + e.animTime) * 0.7;
+
+  let torsoAngle = 32 * DEG;
+  let hipY = -13.6;
+  let frontThigh = 28 * DEG;
+  let frontKnee = 42 * DEG;
+  let backThigh = -16 * DEG;
+  let backKnee = 36 * DEG;
+  let rightUpper = 72 * DEG;
+  let rightFore = 38 * DEG;
+  let leftUpper = 94 * DEG;
+  let leftFore = 52 * DEG;
+
+  const isDying = e.state === 'dying';
+  const deathT = isDying ? getDeathCollapseProgress(e.stateTimer) : 0;
+
+  if (isHidden) {
+    // Coiled low inside mossy undergrowth, claws tucked, violet eyes peering forward!
+    torsoAngle = 62 * DEG;
+    hipY = -9.2;
+    frontThigh = 66 * DEG;
+    frontKnee = 94 * DEG;
+    backThigh = 48 * DEG;
+    backKnee = 88 * DEG;
+    rightUpper = 88 * DEG;
+    rightFore = 22 * DEG;
+    leftUpper = 104 * DEG;
+    leftFore = 42 * DEG;
+  } else if (isDying) {
+    torsoAngle = (32 + 50 * deathT) * DEG;
+    hipY = -13.6 + 6.5 * deathT;
+    frontThigh = (28 + 44 * deathT) * DEG;
+    frontKnee = (42 + 64 * deathT) * DEG;
+    backThigh = (-16 - 12 * deathT) * DEG;
+    backKnee = (36 + 70 * deathT) * DEG;
+    rightUpper = (72 + 28 * deathT) * DEG;
+    rightFore = (38 + 45 * deathT) * DEG;
+  } else if (e.state === 'windup') {
+    // Deep predatory crouch ready to pounce & claw!
+    torsoAngle = 48 * DEG;
+    hipY = -11.4;
+    frontThigh = 46 * DEG;
+    frontKnee = 64 * DEG;
+    backThigh = -26 * DEG;
+    backKnee = 54 * DEG;
+    rightUpper = -115 * DEG;
+    rightFore = -148 * DEG;
+    leftUpper = -86 * DEG;
+    leftFore = -120 * DEG;
+  } else if (e.state === 'attack') {
+    // Lunging slash forward with long bark claws!
+    torsoAngle = 42 * DEG;
+    hipY = -13.2;
+    frontThigh = 42 * DEG;
+    frontKnee = 36 * DEG;
+    backThigh = -38 * DEG;
+    backKnee = 20 * DEG;
+    rightUpper = 12 * DEG;
+    rightFore = 22 * DEG;
+    leftUpper = -18 * DEG;
+    leftFore = 4 * DEG;
+  } else if (e.state === 'staggered') {
+    torsoAngle = 54 * DEG;
+    hipY = -12.0;
+    frontThigh = 34 * DEG;
+    frontKnee = 54 * DEG;
+    backThigh = -12 * DEG;
+    backKnee = 46 * DEG;
+    rightUpper = 112 * DEG;
+    rightFore = 84 * DEG;
+    leftUpper = 124 * DEG;
+    leftFore = 96 * DEG;
+  } else if (isMoving) {
+    const fSin = Math.sin(cycle);
+    const fCos = Math.cos(cycle);
+    const bSin = Math.sin(cycle + Math.PI);
+    const bCos = Math.cos(cycle + Math.PI);
+    torsoAngle = 36 * DEG;
+    hipY = -13.0 - Math.abs(fSin) * 1.4;
+    frontThigh = fSin * 42 * DEG + 18 * DEG;
+    frontKnee = Math.max(18 * DEG, (-fCos * 0.5 + 0.5) * 62 * DEG);
+    backThigh = bSin * 42 * DEG + 18 * DEG;
+    backKnee = Math.max(18 * DEG, (-bCos * 0.5 + 0.5) * 62 * DEG);
+    rightUpper = 64 * DEG + fSin * 28 * DEG;
+    rightFore = 24 * DEG + fSin * 22 * DEG;
+    leftUpper = 82 * DEG - fSin * 28 * DEG;
+    leftFore = 36 * DEG - fSin * 22 * DEG;
+  }
+
+  let backLeg = solveLegFK({ x: -1.6, y: hipY }, thighLen, shinLen, backThigh, backKnee, 4.5, 0);
+  let frontLeg = solveLegFK({ x: 1.6, y: hipY }, thighLen, shinLen, frontThigh, frontKnee, 4.5, 0);
+  const dy = groundShiftY(backLeg, frontLeg);
+  backLeg = shiftLeg(backLeg, dy);
+  frontLeg = shiftLeg(frontLeg, dy);
+
+  const hip: Vec2 = { x: 0, y: hipY + dy };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen + (isDying ? 0 : breath),
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 4.5 + 1.2,
+    y: chest.y - Math.cos(torsoAngle) * 4.5,
+  };
+  const backArm = solveArmFK({ x: chest.x - 1.5, y: chest.y + 1.0 }, 6.8, 7.0, leftUpper, leftFore);
+  const frontArm = solveArmFK({ x: chest.x + 1.4, y: chest.y + 1.2 }, 6.8, 7.0, rightUpper, rightFore);
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backLeg,
+    frontLeg,
+    backArm,
+    frontArm,
+    isHidden,
+    isWindup: e.state === 'windup',
+    isAttacking: e.state === 'attack',
+    isStaggered: e.state === 'staggered',
+    isDying,
+  };
+}
+
+// --- ACT 2 ENEMY 3: CUNG THỦ LỬA ĐEN (Hooded Archer Drawing Curved Warbow with Black-Flame Arrows) ---
+export interface CungThuLuaDenRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backLeg: LegJoints;
+  frontLeg: LegJoints;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  bowSocket: WeaponSocket;
+  drawFactor: number; // 0 idle -> 1 fully drawn black-flame arrow!
+  isStaggered: boolean;
+  isDying: boolean;
+}
+
+export function solveCungThuLuaDenPose(
+  e: Pick<EnemyEntity, 'state' | 'animTime' | 'stateTimer'>,
+  time: number,
+): CungThuLuaDenRigPose {
+  const thighLen = 8.0;
+  const shinLen = 8.0;
+  const torsoLen = 10.2;
+  const breath = Math.sin(time * 2.5 + e.animTime) * 0.55;
+
+  let torsoAngle = 6 * DEG;
+  let hipY = -15.8;
+  let frontThigh = 12 * DEG;
+  let frontKnee = 14 * DEG;
+  let backThigh = -14 * DEG;
+  let backKnee = 16 * DEG;
+  let frontUpper = 64 * DEG;
+  let frontFore = 48 * DEG;
+  let backUpper = 92 * DEG;
+  let backFore = 68 * DEG;
+  let bowAngle = 14 * DEG;
+  let drawFactor = 0;
+
+  const isDying = e.state === 'dying';
+  const deathT = isDying ? getDeathCollapseProgress(e.stateTimer) : 0;
+
+  if (isDying) {
+    torsoAngle = (6 + 66 * deathT) * DEG;
+    hipY = -15.8 + 8.0 * deathT;
+    frontThigh = (12 + 54 * deathT) * DEG;
+    frontKnee = (14 + 92 * deathT) * DEG;
+    backThigh = (-14 - 8 * deathT) * DEG;
+    backKnee = (16 + 96 * deathT) * DEG;
+    frontUpper = (64 + 34 * deathT) * DEG;
+    frontFore = (48 + 42 * deathT) * DEG;
+    bowAngle = (14 + 36 * deathT) * DEG;
+  } else if (e.state === 'windup') {
+    // Progressive full warbow draw as stateTimer counts down from 0.68 -> 0!
+    drawFactor = Math.max(0.18, Math.min(1, 1 - e.stateTimer / 0.68));
+    torsoAngle = -4 * DEG;
+    hipY = -15.2;
+    frontThigh = 18 * DEG;
+    frontKnee = 22 * DEG;
+    backThigh = -18 * DEG;
+    backKnee = 20 * DEG;
+    // Front arm extends bow straight out toward target
+    frontUpper = -4 * DEG;
+    frontFore = -2 * DEG;
+    // Back arm pulls bowstring back to cheek!
+    backUpper = (-10 - drawFactor * 140) * DEG;
+    backFore = (18 + drawFactor * 14) * DEG;
+    bowAngle = 0;
+  } else if (e.state === 'attack') {
+    // Crisp release recoil!
+    torsoAngle = 4 * DEG;
+    frontUpper = -12 * DEG;
+    frontFore = -6 * DEG;
+    backUpper = -162 * DEG;
+    backFore = -140 * DEG;
+    bowAngle = -8 * DEG;
+  } else if (e.state === 'staggered') {
+    torsoAngle = 38 * DEG;
+    hipY = -14.5;
+    frontThigh = 24 * DEG;
+    frontKnee = 36 * DEG;
+    backThigh = -12 * DEG;
+    backKnee = 32 * DEG;
+    frontUpper = 104 * DEG;
+    frontFore = 82 * DEG;
+    backUpper = 114 * DEG;
+    backFore = 92 * DEG;
+    bowAngle = 52 * DEG;
+  }
+
+  let backLeg = solveLegFK({ x: -1.4, y: hipY }, thighLen, shinLen, backThigh, backKnee, 4.0, 0);
+  let frontLeg = solveLegFK({ x: 1.4, y: hipY }, thighLen, shinLen, frontThigh, frontKnee, 4.0, 0);
+  const dy = groundShiftY(backLeg, frontLeg);
+  backLeg = shiftLeg(backLeg, dy);
+  frontLeg = shiftLeg(frontLeg, dy);
+
+  const hip: Vec2 = { x: 0, y: hipY + dy };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen + (isDying ? 0 : breath),
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 5.0,
+    y: chest.y - Math.cos(torsoAngle) * 5.0,
+  };
+  const frontArm = solveArmFK({ x: chest.x + 1.2, y: chest.y + 1.0 }, 5.8, 5.4, frontUpper, frontFore);
+  const backArm = solveArmFK({ x: chest.x - 1.4, y: chest.y + 1.0 }, 5.8, 5.4, backUpper, backFore);
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backLeg,
+    frontLeg,
+    backArm,
+    frontArm,
+    bowSocket: {
+      x: frontArm.hand.x,
+      y: frontArm.hand.y,
+      angle: bowAngle,
+      visible: true,
+    },
+    drawFactor,
+    isStaggered: e.state === 'staggered',
+    isDying,
+  };
+}
+
+// --- ACT 2 NPCS: LÃO TƯỢNG THẦN (BLACKSMITH) & ĐẠO SĨ THỦ ĐỀN (TEMPLE ELDER) SKELETAL RIGS ---
+export interface ElderNpcRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backLeg: LegJoints;
+  frontLeg: LegJoints;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  toolSocket: WeaponSocket;
+  strikeImpact: boolean;
+}
+
+export function solveElderNpcPose(
+  role: 'blacksmith' | 'dao_si' | 'ferryman',
+  time: number,
+): ElderNpcRigPose {
+  const thighLen = 8.0;
+  const shinLen = 8.0;
+  const torsoLen = role === 'blacksmith' ? 10.8 : role === 'ferryman' ? 10.4 : 11.2;
+  const breath = Math.sin(time * 2.2) * 0.6;
+
+  let torsoAngle = role === 'blacksmith' ? 12 * DEG : role === 'ferryman' ? 8 * DEG : 3 * DEG;
+  let hipY = role === 'ferryman' ? -15.4 : -16.0;
+  let frontThigh = role === 'blacksmith' ? 14 * DEG : role === 'ferryman' ? 10 * DEG : 4 * DEG;
+  let frontKnee = role === 'blacksmith' ? 16 * DEG : role === 'ferryman' ? 12 * DEG : 4 * DEG;
+  let backThigh = role === 'blacksmith' ? -14 * DEG : role === 'ferryman' ? -8 * DEG : -4 * DEG;
+  let backKnee = role === 'blacksmith' ? 14 * DEG : role === 'ferryman' ? 10 * DEG : 4 * DEG;
+  let rightUpper = 78 * DEG;
+  let rightFore = 52 * DEG;
+  let leftUpper = 92 * DEG;
+  let leftFore = 62 * DEG;
+  let toolAngle = -30 * DEG;
+  let strikeImpact = false;
+
+  if (role === 'blacksmith') {
+    const phase = (time * 0.72) % 1;
+    if (phase < 0.45) {
+      const u = phase / 0.45;
+      const ease = u * u * (3 - 2 * u);
+      torsoAngle = (10 - ease * 14) * DEG;
+      rightUpper = (36 - ease * 136) * DEG;
+      rightFore = (18 - ease * 158) * DEG;
+      toolAngle = (-10 - ease * 110) * DEG;
+    } else if (phase < 0.62) {
+      const u = (phase - 0.45) / 0.17;
+      torsoAngle = (-4 + u * 22) * DEG;
+      rightUpper = (-100 + u * 138) * DEG;
+      rightFore = (-140 + u * 164) * DEG;
+      toolAngle = (-120 + u * 124) * DEG;
+      if (u > 0.78) strikeImpact = true;
+    } else {
+      const u = (phase - 0.62) / 0.38;
+      torsoAngle = (18 - u * 8) * DEG;
+      rightUpper = (38 - u * 2) * DEG;
+      rightFore = (24 - u * 6) * DEG;
+      toolAngle = (4 - u * 14) * DEG;
+    }
+    leftUpper = 46 * DEG;
+    leftFore = 16 * DEG;
+  } else if (role === 'ferryman') {
+    const sway = Math.sin(time * 1.6) * 4 * DEG;
+    torsoAngle = 10 * DEG + sway * 0.35;
+    rightUpper = 58 * DEG + sway;
+    rightFore = 14 * DEG + sway;
+    leftUpper = 72 * DEG - sway * 0.6;
+    leftFore = 34 * DEG - sway * 0.6;
+    toolAngle = -78 * DEG + sway * 0.4;
+  } else {
+    const sway = Math.sin(time * 1.8) * 3 * DEG;
+    torsoAngle = 3 * DEG + sway * 0.3;
+    rightUpper = 62 * DEG + sway;
+    rightFore = 22 * DEG + sway;
+    leftUpper = 84 * DEG - sway;
+    leftFore = 44 * DEG - sway;
+    toolAngle = -88 * DEG;
+  }
+
+  let backLeg = solveLegFK({ x: -1.4, y: hipY }, thighLen, shinLen, backThigh, backKnee, 4.0, 0);
+  let frontLeg = solveLegFK({ x: 1.4, y: hipY }, thighLen, shinLen, frontThigh, frontKnee, 4.0, 0);
+  const dy = groundShiftY(backLeg, frontLeg);
+  backLeg = shiftLeg(backLeg, dy);
+  frontLeg = shiftLeg(frontLeg, dy);
+
+  const hip: Vec2 = { x: 0, y: hipY + dy };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen + breath,
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 5.2,
+    y: chest.y - Math.cos(torsoAngle) * 5.2,
+  };
+  const backArm = solveArmFK({ x: chest.x - 1.5, y: chest.y + 1.2 }, 6.0, 5.6, leftUpper, leftFore);
+  const frontArm = solveArmFK({ x: chest.x + 1.3, y: chest.y + 1.2 }, 6.0, 5.6, rightUpper, rightFore);
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backLeg,
+    frontLeg,
+    backArm,
+    frontArm,
+    toolSocket: {
+      x: frontArm.hand.x,
+      y: frontArm.hand.y,
+      angle: toolAngle,
+      visible: true,
+    },
+    strikeImpact,
+  };
+}
+
+// --- ACT 2 ZONE 2 ENEMY 1: LÍNH THỦY BINH ĐẮM TÀU (Barnacle-Rusted Naval Halberdier) ---
+export interface LinhThuyBinhRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backLeg: LegJoints;
+  frontLeg: LegJoints;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  halberdSocket: WeaponSocket;
+  isAttacking: boolean;
+  isWindup: boolean;
+  isStaggered: boolean;
+  isDying: boolean;
+}
+
+export function solveLinhThuyBinhPose(
+  e: Pick<EnemyEntity, 'state' | 'vx' | 'animTime' | 'stateTimer'>,
+  time: number,
+): LinhThuyBinhRigPose {
+  const thighLen = 8.4;
+  const shinLen = 8.4;
+  const torsoLen = 11.4;
+  const breath = Math.sin(time * 2.4 + e.animTime) * 0.65;
+  const isMoving = Math.abs(e.vx) > 5 && (e.state === 'patrol' || e.state === 'chase');
+  const cycle = e.animTime * 6.8;
+
+  let torsoAngle = 10 * DEG;
+  let hipY = -16.6;
+  let frontThigh = 12 * DEG;
+  let frontKnee = 14 * DEG;
+  let backThigh = -14 * DEG;
+  let backKnee = 14 * DEG;
+  let rightUpper = 72 * DEG;
+  let rightFore = 36 * DEG;
+  let leftUpper = 56 * DEG;
+  let leftFore = 22 * DEG;
+  let halberdAngle = -38 * DEG;
+
+  const isDying = e.state === 'dying';
+  const deathT = isDying ? getDeathCollapseProgress(e.stateTimer) : 0;
+
+  if (isDying) {
+    torsoAngle = (10 + 70 * deathT) * DEG;
+    hipY = -16.6 + 8.6 * deathT;
+    frontThigh = (12 + 54 * deathT) * DEG;
+    frontKnee = (14 + 92 * deathT) * DEG;
+    backThigh = (-14 - 8 * deathT) * DEG;
+    backKnee = (14 + 96 * deathT) * DEG;
+    rightUpper = (72 + 40 * deathT) * DEG;
+    rightFore = (36 + 50 * deathT) * DEG;
+    halberdAngle = (-38 + 100 * deathT) * DEG;
+  } else if (e.state === 'windup') {
+    torsoAngle = -10 * DEG;
+    hipY = -15.6;
+    frontThigh = 24 * DEG;
+    frontKnee = 28 * DEG;
+    backThigh = -26 * DEG;
+    backKnee = 22 * DEG;
+    rightUpper = 128 * DEG;
+    rightFore = 92 * DEG;
+    leftUpper = 42 * DEG;
+    leftFore = 16 * DEG;
+    halberdAngle = -14 * DEG;
+  } else if (e.state === 'attack') {
+    torsoAngle = 28 * DEG;
+    hipY = -15.0;
+    frontThigh = 36 * DEG;
+    frontKnee = 30 * DEG;
+    backThigh = -34 * DEG;
+    backKnee = 14 * DEG;
+    rightUpper = 4 * DEG;
+    rightFore = -4 * DEG;
+    leftUpper = 14 * DEG;
+    leftFore = 2 * DEG;
+    halberdAngle = 2 * DEG;
+  } else if (e.state === 'staggered') {
+    torsoAngle = 42 * DEG;
+    hipY = -14.8;
+    frontThigh = 26 * DEG;
+    frontKnee = 40 * DEG;
+    backThigh = -16 * DEG;
+    backKnee = 36 * DEG;
+    rightUpper = 108 * DEG;
+    rightFore = 82 * DEG;
+    leftUpper = 116 * DEG;
+    leftFore = 90 * DEG;
+    halberdAngle = 54 * DEG;
+  } else if (isMoving) {
+    const fSin = Math.sin(cycle);
+    const fCos = Math.cos(cycle);
+    const bSin = Math.sin(cycle + Math.PI);
+    const bCos = Math.cos(cycle + Math.PI);
+    torsoAngle = 15 * DEG;
+    hipY = -16.2 - Math.abs(fSin) * 1.1;
+    frontThigh = fSin * 34 * DEG + 5 * DEG;
+    frontKnee = Math.max(6 * DEG, (-fCos * 0.5 + 0.5) * 44 * DEG);
+    backThigh = bSin * 34 * DEG + 5 * DEG;
+    backKnee = Math.max(6 * DEG, (-bCos * 0.5 + 0.5) * 44 * DEG);
+    rightUpper = 68 * DEG + fSin * 12 * DEG;
+    rightFore = 32 * DEG + fSin * 10 * DEG;
+    leftUpper = 50 * DEG - fSin * 10 * DEG;
+    leftFore = 18 * DEG - fSin * 8 * DEG;
+    halberdAngle = -28 * DEG + fSin * 6 * DEG;
+  }
+
+  let backLeg = solveLegFK({ x: -1.6, y: hipY }, thighLen, shinLen, backThigh, backKnee, 4.4, 0);
+  let frontLeg = solveLegFK({ x: 1.6, y: hipY }, thighLen, shinLen, frontThigh, frontKnee, 4.4, 0);
+  const dy = groundShiftY(backLeg, frontLeg);
+  backLeg = shiftLeg(backLeg, dy);
+  frontLeg = shiftLeg(frontLeg, dy);
+
+  const hip: Vec2 = { x: 0, y: hipY + dy };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen + (isDying ? 0 : breath),
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 5.2,
+    y: chest.y - Math.cos(torsoAngle) * 5.2,
+  };
+  const backArm = solveArmFK({ x: chest.x - 1.5, y: chest.y + 1.2 }, 6.2, 6.0, leftUpper, leftFore);
+  const frontArm = solveArmFK({ x: chest.x + 1.4, y: chest.y + 1.3 }, 6.2, 6.0, rightUpper, rightFore);
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backLeg,
+    frontLeg,
+    backArm,
+    frontArm,
+    halberdSocket: {
+      x: frontArm.hand.x,
+      y: frontArm.hand.y,
+      angle: halberdAngle,
+      visible: true,
+    },
+    isAttacking: e.state === 'attack',
+    isWindup: e.state === 'windup',
+    isStaggered: e.state === 'staggered',
+    isDying,
+  };
+}
+
+// --- ACT 2 ZONE 2 ENEMY 2: THỦY QUỶ PHỤC KÍCH (Submerged Amphibious Finned Ambush Demon) ---
+export interface ThuyQuyRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backLeg: LegJoints;
+  frontLeg: LegJoints;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  isHidden: boolean;
+  isWindup: boolean;
+  isAttacking: boolean;
+  isStaggered: boolean;
+  isDying: boolean;
+}
+
+export function solveThuyQuyPose(
+  e: Pick<EnemyEntity, 'state' | 'vx' | 'animTime' | 'stateTimer' | 'ambushHidden'>,
+  time: number,
+): ThuyQuyRigPose {
+  const thighLen = 7.2;
+  const shinLen = 7.4;
+  const torsoLen = 9.4;
+  const breath = Math.sin(time * 3.4 + e.animTime) * 0.7;
+  const isMoving = Math.abs(e.vx) > 5 && (e.state === 'patrol' || e.state === 'chase');
+  const cycle = e.animTime * 9.2;
+  const isHidden = Boolean(e.ambushHidden);
+
+  let torsoAngle = 36 * DEG;
+  let hipY = -12.6;
+  let frontThigh = 34 * DEG;
+  let frontKnee = 48 * DEG;
+  let backThigh = -18 * DEG;
+  let backKnee = 42 * DEG;
+  let rightUpper = 72 * DEG;
+  let rightFore = 26 * DEG;
+  let leftUpper = 92 * DEG;
+  let leftFore = 40 * DEG;
+
+  const isDying = e.state === 'dying';
+  const deathT = isDying ? getDeathCollapseProgress(e.stateTimer) : 0;
+
+  if (isDying) {
+    torsoAngle = (36 + 52 * deathT) * DEG;
+    hipY = -12.6 + 6.5 * deathT;
+    frontThigh = (34 + 44 * deathT) * DEG;
+    frontKnee = (48 + 70 * deathT) * DEG;
+    backThigh = (-18 - 10 * deathT) * DEG;
+    backKnee = (42 + 78 * deathT) * DEG;
+    rightUpper = (72 + 44 * deathT) * DEG;
+    rightFore = (26 + 52 * deathT) * DEG;
+  } else if (isHidden) {
+    torsoAngle = 56 * DEG;
+    hipY = -7.6;
+    frontThigh = 78 * DEG;
+    frontKnee = 104 * DEG;
+    backThigh = 66 * DEG;
+    backKnee = 98 * DEG;
+    rightUpper = 86 * DEG;
+    rightFore = 62 * DEG;
+    leftUpper = 96 * DEG;
+    leftFore = 72 * DEG;
+  } else if (e.state === 'windup') {
+    torsoAngle = 46 * DEG;
+    hipY = -10.8;
+    frontThigh = 48 * DEG;
+    frontKnee = 66 * DEG;
+    backThigh = -26 * DEG;
+    backKnee = 54 * DEG;
+    rightUpper = -112 * DEG;
+    rightFore = -142 * DEG;
+    leftUpper = -84 * DEG;
+    leftFore = -116 * DEG;
+  } else if (e.state === 'attack') {
+    torsoAngle = 40 * DEG;
+    hipY = -14.2;
+    frontThigh = 44 * DEG;
+    frontKnee = 30 * DEG;
+    backThigh = -42 * DEG;
+    backKnee = 18 * DEG;
+    rightUpper = 8 * DEG;
+    rightFore = 16 * DEG;
+    leftUpper = -14 * DEG;
+    leftFore = 6 * DEG;
+  } else if (e.state === 'staggered') {
+    torsoAngle = 52 * DEG;
+    hipY = -11.4;
+    frontThigh = 34 * DEG;
+    frontKnee = 52 * DEG;
+    backThigh = -12 * DEG;
+    backKnee = 46 * DEG;
+    rightUpper = 112 * DEG;
+    rightFore = 84 * DEG;
+    leftUpper = 122 * DEG;
+    leftFore = 94 * DEG;
+  } else if (isMoving) {
+    const fSin = Math.sin(cycle);
+    const fCos = Math.cos(cycle);
+    const bSin = Math.sin(cycle + Math.PI);
+    const bCos = Math.cos(cycle + Math.PI);
+    torsoAngle = 38 * DEG;
+    hipY = -12.4 - Math.abs(fSin) * 1.5;
+    frontThigh = fSin * 44 * DEG + 18 * DEG;
+    frontKnee = Math.max(18 * DEG, (-fCos * 0.5 + 0.5) * 62 * DEG);
+    backThigh = bSin * 44 * DEG + 18 * DEG;
+    backKnee = Math.max(18 * DEG, (-bCos * 0.5 + 0.5) * 62 * DEG);
+    rightUpper = 62 * DEG + fSin * 30 * DEG;
+    rightFore = 22 * DEG + fSin * 24 * DEG;
+    leftUpper = 80 * DEG - fSin * 30 * DEG;
+    leftFore = 34 * DEG - fSin * 24 * DEG;
+  }
+
+  let backLeg = solveLegFK({ x: -1.6, y: hipY }, thighLen, shinLen, backThigh, backKnee, 4.6, 0);
+  let frontLeg = solveLegFK({ x: 1.6, y: hipY }, thighLen, shinLen, frontThigh, frontKnee, 4.6, 0);
+  const dy = groundShiftY(backLeg, frontLeg);
+  backLeg = shiftLeg(backLeg, dy);
+  frontLeg = shiftLeg(frontLeg, dy);
+
+  const hip: Vec2 = { x: 0, y: hipY + dy };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen + (isDying ? 0 : breath),
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 4.4 + 1.4,
+    y: chest.y - Math.cos(torsoAngle) * 4.4,
+  };
+  const backArm = solveArmFK({ x: chest.x - 1.4, y: chest.y + 1.0 }, 6.4, 6.6, leftUpper, leftFore);
+  const frontArm = solveArmFK({ x: chest.x + 1.4, y: chest.y + 1.2 }, 6.4, 6.6, rightUpper, rightFore);
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backLeg,
+    frontLeg,
+    backArm,
+    frontArm,
+    isHidden,
+    isWindup: e.state === 'windup',
+    isAttacking: e.state === 'attack',
+    isStaggered: e.state === 'staggered',
+    isDying,
+  };
+}
+
+// --- ACT 2 ZONE 2 ENEMY 3: PHÙ THỦY SƯƠNG MÙ (Floating Tattered-Robe Spirit Mage) ---
+export interface PhuThuySuongMuRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  orbSocket: Vec2;
+  chargeFactor: number;
+  floatOffset: number;
+  isStaggered: boolean;
+  isDying: boolean;
+}
+
+export function solvePhuThuySuongMuPose(
+  e: Pick<EnemyEntity, 'state' | 'animTime' | 'stateTimer'>,
+  time: number,
+): PhuThuySuongMuRigPose {
+  const torsoLen = 11.4;
+  const isDying = e.state === 'dying';
+  const deathT = isDying ? getDeathCollapseProgress(e.stateTimer) : 0;
+  const floatOffset = isDying ? deathT * 10 : Math.sin(time * 2.8 + e.animTime) * 3.2 - 5.5;
+
+  let torsoAngle = 6 * DEG;
+  const hipY = -17.5 + floatOffset;
+  let frontUpper = 62 * DEG;
+  let frontFore = 26 * DEG;
+  let backUpper = 94 * DEG;
+  let backFore = 52 * DEG;
+  let chargeFactor = 0;
+
+  if (isDying) {
+    torsoAngle = (6 + 56 * deathT) * DEG;
+    frontUpper = (62 + 48 * deathT) * DEG;
+    frontFore = (26 + 56 * deathT) * DEG;
+  } else if (e.state === 'windup') {
+    chargeFactor = Math.max(0.2, Math.min(1, 1 - e.stateTimer / 0.8));
+    torsoAngle = -8 * DEG;
+    frontUpper = (-26 - chargeFactor * 24) * DEG;
+    frontFore = (-42 - chargeFactor * 16) * DEG;
+    backUpper = (-18 - chargeFactor * 20) * DEG;
+    backFore = (-34 - chargeFactor * 14) * DEG;
+  } else if (e.state === 'attack') {
+    torsoAngle = 18 * DEG;
+    frontUpper = 2 * DEG;
+    frontFore = -4 * DEG;
+    backUpper = 12 * DEG;
+    backFore = 6 * DEG;
+  } else if (e.state === 'staggered') {
+    torsoAngle = 36 * DEG;
+    frontUpper = 110 * DEG;
+    frontFore = 86 * DEG;
+    backUpper = 120 * DEG;
+    backFore = 96 * DEG;
+  }
+
+  const hip: Vec2 = { x: 0, y: hipY };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen,
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 5.2,
+    y: chest.y - Math.cos(torsoAngle) * 5.2,
+  };
+  const backArm = solveArmFK({ x: chest.x - 1.5, y: chest.y + 1.2 }, 6.2, 5.8, backUpper, backFore);
+  const frontArm = solveArmFK({ x: chest.x + 1.5, y: chest.y + 1.2 }, 6.2, 5.8, frontUpper, frontFore);
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backArm,
+    frontArm,
+    orbSocket: {
+      x: frontArm.hand.x + 4.5,
+      y: frontArm.hand.y - 1.5,
+    },
+    chargeFactor,
+    floatOffset,
+    isStaggered: e.state === 'staggered',
+    isDying,
+  };
+}
+
+// --- ACT 2 ZONE 2 MINI-BOSS: ĐÔ ĐỐC SA NGÃ – TRẦN HẮC THỦY (Player-Proportioned Human Duelist Rig) ---
+export interface TranHacThuyRigPose {
+  hip: Vec2;
+  chest: Vec2;
+  head: Vec2;
+  torsoAngle: number;
+  backLeg: LegJoints;
+  frontLeg: LegJoints;
+  backArm: ArmJoints;
+  frontArm: ArmJoints;
+  saberSocket: WeaponSocket;
+  flintlockSocket: WeaponSocket;
+  saberScaleX: number;
+  slashStyle: 'none' | 'horizontal' | 'diagonal_up' | 'thrust' | 'spin';
+  isGuarding: boolean;
+  isWindup: boolean;
+  isAttacking: boolean;
+  isFlintlock: boolean;
+  isBackstep: boolean;
+  isDashSlash: boolean;
+  isRiposte: boolean;
+  isStaggered: boolean;
+  isDying: boolean;
+}
+
+export function solveTranHacThuyPose(
+  e: Pick<EnemyEntity, 'state' | 'vx' | 'facing' | 'animTime' | 'stateTimer' | 'bossMove' | 'comboSwingIndex'>,
+  time: number,
+): TranHacThuyRigPose {
+  // Player-proportioned human warrior skeleton (upright, agile, noble duelist posture — NO demon proportions!)
+  const thighLen = 7.4;
+  const shinLen = 7.8;
+  const torsoLen = 10.6;
+  const upperArmLen = 6.2;
+  const foreArmLen = 6.4;
+
+  const breath = Math.sin(time * 2.8 + e.animTime) * 0.45;
+  const speedX = Math.abs(e.vx);
+  const movingBackward = speedX > 6 && Math.sign(e.vx) !== e.facing;
+  const isMoving = speedX > 5 && (e.state === 'patrol' || e.state === 'chase' || e.state === 'recover');
+  const cycle = e.animTime * 6.4 * (movingBackward ? -1 : 1);
+  const move = e.bossMove ?? 'duelist_combo';
+  const combo = e.comboSwingIndex ?? 0;
+
+  // Noble upright fencing/saber duelist ready stance
+  let torsoAngle = 6 * DEG;
+  let hipY = -15.0 + breath;
+  let frontThigh = 16 * DEG;
+  let frontKnee = 16 * DEG;
+  let backThigh = -16 * DEG;
+  let backKnee = 18 * DEG;
+  let frontUpper = 32 * DEG;
+  let frontFore = -12 * DEG;
+  let backUpper = 78 * DEG;
+  let backFore = 48 * DEG;
+  let saberAngle = -18 * DEG;
+  let saberScaleX = 1;
+  let flintlockVisible = false;
+  let flintlockAngle = 0;
+  let slashStyle: TranHacThuyRigPose['slashStyle'] = 'none';
+
+  const isDying = e.state === 'dying';
+  const deathT = isDying ? getDeathCollapseProgress(e.stateTimer) : 0;
+  const isGuarding = e.state === 'guard' || (move === 'duelist_guard' && e.state === 'windup');
+  const isFlintlock = move === 'duelist_flintlock' && (e.state === 'windup' || e.state === 'attack');
+  const isBackstep = move === 'duelist_backstep' && (e.state === 'windup' || e.state === 'attack' || e.state === 'recover');
+  const isDashSlash = move === 'duelist_dash_slash' && (e.state === 'windup' || e.state === 'attack');
+  const isRiposte = move === 'duelist_riposte' && (e.state === 'windup' || e.state === 'attack');
+
+  if (isDying) {
+    // Dignified swordsman kneeling fall
+    torsoAngle = (6 + 52 * deathT) * DEG;
+    hipY = -15.0 + 7.2 * deathT;
+    frontThigh = (16 + 58 * deathT) * DEG;
+    frontKnee = (16 + 88 * deathT) * DEG;
+    backThigh = (-16 - 10 * deathT) * DEG;
+    backKnee = (18 + 86 * deathT) * DEG;
+    frontUpper = (32 + 56 * deathT) * DEG;
+    frontFore = (-12 + 86 * deathT) * DEG;
+    saberAngle = (-18 + 96 * deathT) * DEG;
+  } else if (e.state === 'staggered') {
+    // Guard shattered — reeling backward with chest exposed
+    torsoAngle = -14 * DEG;
+    hipY = -13.8;
+    frontThigh = 24 * DEG;
+    frontKnee = 36 * DEG;
+    backThigh = -22 * DEG;
+    backKnee = 32 * DEG;
+    frontUpper = 86 * DEG;
+    frontFore = 62 * DEG;
+    backUpper = 112 * DEG;
+    backFore = 76 * DEG;
+    saberAngle = 64 * DEG;
+  } else if (e.state === 'guard') {
+    // Deflect & Riposte Stance: blade held crisply upright/diagonal across torso!
+    torsoAngle = -4 * DEG;
+    hipY = -14.4 + breath * 0.5;
+    frontThigh = 22 * DEG;
+    frontKnee = 26 * DEG;
+    backThigh = -20 * DEG;
+    backKnee = 22 * DEG;
+    frontUpper = 14 * DEG;
+    frontFore = -56 * DEG;
+    backUpper = 42 * DEG;
+    backFore = -24 * DEG;
+    saberAngle = -72 * DEG;
+  } else if (move === 'duelist_backstep' && (e.state === 'windup' || e.state === 'attack')) {
+    // Agile tactical backstep hop (nhảy lùi giữ khoảng cách)
+    torsoAngle = 14 * DEG;
+    hipY = -16.8;
+    frontThigh = 32 * DEG;
+    frontKnee = 42 * DEG;
+    backThigh = -28 * DEG;
+    backKnee = 30 * DEG;
+    frontUpper = 46 * DEG;
+    frontFore = 18 * DEG;
+    backUpper = 118 * DEG;
+    backFore = 82 * DEG;
+    saberAngle = 18 * DEG;
+  } else if (e.state === 'windup') {
+    if (move === 'duelist_flintlock') {
+      // Drawing off-hand sidearm flintlock level at shoulder height!
+      torsoAngle = -2 * DEG;
+      hipY = -14.8;
+      frontThigh = 18 * DEG;
+      frontKnee = 18 * DEG;
+      backThigh = -18 * DEG;
+      backKnee = 18 * DEG;
+      // Saber held low at hip while off-hand aims flintlock straight forward
+      frontUpper = 72 * DEG;
+      frontFore = 42 * DEG;
+      saberAngle = 36 * DEG;
+      backUpper = -6 * DEG;
+      backFore = -4 * DEG;
+      flintlockVisible = true;
+      flintlockAngle = 0;
+    } else if (move === 'duelist_riposte') {
+      // Coiled counter-thrust after deflecting player!
+      torsoAngle = 18 * DEG;
+      hipY = -13.6;
+      frontThigh = 30 * DEG;
+      frontKnee = 36 * DEG;
+      backThigh = -28 * DEG;
+      backKnee = 24 * DEG;
+      frontUpper = 128 * DEG;
+      frontFore = 146 * DEG;
+      backUpper = 46 * DEG;
+      backFore = 12 * DEG;
+      saberAngle = 4 * DEG;
+    } else if (move === 'duelist_dash_slash') {
+      // Low iai crouch ready to explode forward into a dash-slash!
+      torsoAngle = 24 * DEG;
+      hipY = -12.6;
+      frontThigh = 38 * DEG;
+      frontKnee = 48 * DEG;
+      backThigh = -34 * DEG;
+      backKnee = 36 * DEG;
+      frontUpper = 118 * DEG;
+      frontFore = 136 * DEG;
+      backUpper = 74 * DEG;
+      backFore = 48 * DEG;
+      saberAngle = -168 * DEG;
+      saberScaleX = 0.78;
+    } else {
+      // 3-Hit Duelist Saber Combo windups (0: horizontal draw, 1: low diagonal coil, 2: shoulder-twist spin)
+      if (combo === 0) {
+        torsoAngle = -8 * DEG;
+        hipY = -14.4;
+        frontThigh = 22 * DEG;
+        frontKnee = 24 * DEG;
+        backThigh = -22 * DEG;
+        backKnee = 20 * DEG;
+        frontUpper = 134 * DEG;
+        frontFore = 142 * DEG;
+        saberAngle = -152 * DEG;
+        saberScaleX = 0.72;
+      } else if (combo === 1) {
+        torsoAngle = 14 * DEG;
+        hipY = -13.4;
+        frontThigh = 28 * DEG;
+        frontKnee = 34 * DEG;
+        backThigh = -24 * DEG;
+        backKnee = 26 * DEG;
+        frontUpper = 112 * DEG;
+        frontFore = 82 * DEG;
+        saberAngle = 118 * DEG;
+      } else {
+        torsoAngle = -14 * DEG;
+        hipY = -14.2;
+        frontThigh = 24 * DEG;
+        frontKnee = 26 * DEG;
+        backThigh = -26 * DEG;
+        backKnee = 24 * DEG;
+        frontUpper = -98 * DEG;
+        frontFore = -118 * DEG;
+        saberAngle = -138 * DEG;
+      }
+    }
+  } else if (e.state === 'attack') {
+    if (move === 'duelist_flintlock') {
+      // Flintlock recoil kick!
+      torsoAngle = -8 * DEG;
+      hipY = -14.6;
+      frontThigh = 16 * DEG;
+      frontKnee = 16 * DEG;
+      backThigh = -20 * DEG;
+      backKnee = 20 * DEG;
+      frontUpper = 76 * DEG;
+      frontFore = 48 * DEG;
+      saberAngle = 42 * DEG;
+      backUpper = -22 * DEG;
+      backFore = -28 * DEG;
+      flintlockVisible = true;
+      flintlockAngle = -16 * DEG;
+    } else if (move === 'duelist_riposte') {
+      // Lightning-fast piercing counter-thrust!
+      torsoAngle = 26 * DEG;
+      hipY = -13.6;
+      frontThigh = 36 * DEG;
+      frontKnee = 24 * DEG;
+      backThigh = -38 * DEG;
+      backKnee = 12 * DEG;
+      frontUpper = -2 * DEG;
+      frontFore = 2 * DEG;
+      backUpper = 118 * DEG;
+      backFore = 92 * DEG;
+      saberAngle = 0 * DEG;
+      slashStyle = 'thrust';
+    } else if (move === 'duelist_dash_slash') {
+      // Explosive forward dash-slash follow-through!
+      torsoAngle = 28 * DEG;
+      hipY = -13.4;
+      frontThigh = 38 * DEG;
+      frontKnee = 24 * DEG;
+      backThigh = -40 * DEG;
+      backKnee = 16 * DEG;
+      frontUpper = 14 * DEG;
+      frontFore = 6 * DEG;
+      backUpper = 124 * DEG;
+      backFore = 96 * DEG;
+      saberAngle = 12 * DEG;
+      saberScaleX = 0.88;
+      slashStyle = 'horizontal';
+    } else {
+      // 3-Hit Duelist Combo strikes: 0 horizontal -> 1 diagonal uppercut -> 2 spinning step-slash
+      if (combo === 0) {
+        torsoAngle = 20 * DEG;
+        hipY = -14.2;
+        frontThigh = 30 * DEG;
+        frontKnee = 24 * DEG;
+        backThigh = -28 * DEG;
+        backKnee = 18 * DEG;
+        frontUpper = 18 * DEG;
+        frontFore = 10 * DEG;
+        saberAngle = 14 * DEG;
+        saberScaleX = 0.85;
+        slashStyle = 'horizontal';
+      } else if (combo === 1) {
+        torsoAngle = -6 * DEG;
+        hipY = -15.4;
+        frontThigh = 24 * DEG;
+        frontKnee = 18 * DEG;
+        backThigh = -24 * DEG;
+        backKnee = 16 * DEG;
+        frontUpper = -48 * DEG;
+        frontFore = -62 * DEG;
+        saberAngle = -54 * DEG;
+        slashStyle = 'diagonal_up';
+      } else {
+        torsoAngle = 24 * DEG;
+        hipY = -14.0;
+        frontThigh = 34 * DEG;
+        frontKnee = 22 * DEG;
+        backThigh = -34 * DEG;
+        backKnee = 14 * DEG;
+        frontUpper = 16 * DEG;
+        frontFore = 8 * DEG;
+        saberAngle = 8 * DEG;
+        saberScaleX = 0.92;
+        slashStyle = 'spin';
+      }
+    }
+  } else if (isMoving) {
+    // Crisp, upright human duelist footwork (measured advance or fencing retreat)
+    const fSin = Math.sin(cycle);
+    const fCos = Math.cos(cycle);
+    const bSin = Math.sin(cycle + Math.PI);
+    const bCos = Math.cos(cycle + Math.PI);
+    torsoAngle = movingBackward ? 2 * DEG : 10 * DEG;
+    hipY = -14.8 - Math.abs(fSin) * 1.1;
+    frontThigh = fSin * 26 * DEG + 6 * DEG;
+    frontKnee = Math.max(8 * DEG, (-fCos * 0.5 + 0.5) * 38 * DEG);
+    backThigh = bSin * 26 * DEG + 6 * DEG;
+    backKnee = Math.max(8 * DEG, (-bCos * 0.5 + 0.5) * 38 * DEG);
+    frontUpper = 30 * DEG + fSin * 8 * DEG;
+    frontFore = -10 * DEG + fSin * 6 * DEG;
+    backUpper = 78 * DEG + bSin * 12 * DEG;
+    backFore = 48 * DEG + bSin * 8 * DEG;
+    saberAngle = -16 * DEG + fSin * 5 * DEG;
+  }
+
+  let backLeg = solveLegFK({ x: -1.4, y: hipY }, thighLen, shinLen, backThigh, backKnee, 4.0, 0);
+  let frontLeg = solveLegFK({ x: 1.4, y: hipY }, thighLen, shinLen, frontThigh, frontKnee, 4.0, 0);
+  const dy = move === 'duelist_backstep' && e.state === 'attack' ? -2.2 : groundShiftY(backLeg, frontLeg);
+  backLeg = shiftLeg(backLeg, dy);
+  frontLeg = shiftLeg(frontLeg, dy);
+
+  const hip: Vec2 = { x: 0, y: hipY + dy };
+  const chest: Vec2 = {
+    x: hip.x + Math.sin(torsoAngle) * torsoLen,
+    y: hip.y - Math.cos(torsoAngle) * torsoLen,
+  };
+  const head: Vec2 = {
+    x: chest.x + Math.sin(torsoAngle) * 4.8,
+    y: chest.y - Math.cos(torsoAngle) * 4.8,
+  };
+
+  const backArm = solveArmFK({ x: chest.x - 1.4, y: chest.y + 1.1 }, upperArmLen, foreArmLen, backUpper, backFore);
+  const frontArm = solveArmFK({ x: chest.x + 1.4, y: chest.y + 1.0 }, upperArmLen, foreArmLen, frontUpper, frontFore);
+
+  const thrustBonus = e.state === 'attack' && move === 'duelist_riposte' ? 4.5 : 0;
+  const saberSocket: WeaponSocket = {
+    x: frontArm.hand.x + thrustBonus,
+    y: frontArm.hand.y,
+    angle: saberAngle,
+    visible: true,
+  };
+  const flintlockSocket: WeaponSocket = {
+    x: backArm.hand.x + 2,
+    y: backArm.hand.y - 0.5,
+    angle: flintlockAngle,
+    visible: flintlockVisible,
+  };
+
+  return {
+    hip,
+    chest,
+    head,
+    torsoAngle,
+    backLeg,
+    frontLeg,
+    backArm,
+    frontArm,
+    saberSocket,
+    flintlockSocket,
+    saberScaleX,
+    slashStyle,
+    isGuarding,
+    isWindup: e.state === 'windup',
+    isAttacking: e.state === 'attack',
+    isFlintlock,
+    isBackstep,
+    isDashSlash,
+    isRiposte,
+    isStaggered: e.state === 'staggered',
+    isDying,
+  };
+}
+
+
 
 
