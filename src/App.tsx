@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BootRecoveryPanel } from './components/AppErrorBoundary';
 import { BaoQuyenModal } from './components/BaoQuyenModal';
 import { BlacksmithModal } from './components/BlacksmithModal';
 import { FerrymanModal } from './components/FerrymanModal';
@@ -96,6 +97,7 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const [bootError, setBootError] = useState<string | null>(null);
   const { isMobileDevice, isPortrait } = useMobileDetect();
   const [manualTouchOverride, setManualTouchOverride] = useState<boolean | null>(null);
   const showTouchControls =
@@ -130,106 +132,120 @@ export default function App() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const engine = new GameEngine(canvas, (snapshot) => {
-      setHud(snapshot);
-    });
-    engineRef.current = engine;
+    let engine: GameEngine | null = null;
+    try {
+      engine = new GameEngine(canvas, (snapshot) => {
+        setHud(snapshot);
+      });
+      engineRef.current = engine;
 
-    // Bind mandatory global UI functions on window.* to guarantee zero ReferenceError
-    window.startGame = () => engine.startNewGame();
-    window.continueFromSave = () => engine.continueFromSave();
-    window.resetAct1 = (startPlaying = true) => engine.resetAct1(startPlaying);
-    window.hardResetSave = (startPlaying = false) => engine.hardResetSave(startPlaying);
-    window.toggleInventory = () => engine.toggleInventory();
-    window.restAtShrine = (shrineId?: ShrineLocationId) => engine.restAtShrine(shrineId);
-    window.closeShrine = () => engine.closeShrine();
-    window.brewPotion = (selectedHerbs?: HerbId[]) => {
-      const herbs = selectedHerbs ?? engine.getHudSnapshot().inventory.steepedHerbs;
-      return engine.brewPotion(herbs);
-    };
-    window.upgradeGourdCharges = () => engine.upgradeGourdCharges();
-    window.upgradeGourdPotency = () => engine.upgradeGourdPotency();
-    window.forgeWeapon = (weaponId?: WeaponId) => engine.forgeWeapon(weaponId);
-    window.forgeArmor = (armorId?: ArmorId) => engine.forgeArmor(armorId);
-    window.levelUpStat = (stat: StatKey) => engine.levelUpStat(stat);
-    window.equipWeapon = (weaponId: WeaponId) => engine.equipWeapon(weaponId);
-    window.equipRangedWeapon = (rangedId: RangedWeaponId) => engine.equipRangedWeapon(rangedId);
-    window.buyWeapon = (weaponId: WeaponId) => engine.buyWeapon(weaponId);
-    window.buyRangedWeapon = (rangedId: RangedWeaponId) => engine.buyRangedWeapon(rangedId);
-    window.buyArmor = (armorId: ArmorId) => engine.buyArmor(armorId);
-    window.buyRing = (ringId: RingId) => engine.buyRing(ringId);
-    window.talkToBlacksmith = () => engine.talkToBlacksmith();
-    window.buyFerrymanGoods = (goodId: FerrymanGoodId) => engine.buyFerrymanGoods(goodId);
-    window.equipArmor = (armorId: ArmorId) => engine.equipArmor(armorId);
-    window.equipRing = (ringId: RingId, slotIndex: 0 | 1) => engine.equipRing(ringId, slotIndex);
-    window.unequipRing = (slotIndex: 0 | 1) => engine.unequipRing(slotIndex);
-    window.equipSpell = (spellId: SpellId) => engine.equipSpell(spellId);
-    window.unequipSpell = (spellId: SpellId) => engine.unequipSpell(spellId);
-    window.cycleSpell = () => engine.cycleSpell();
-    window.consumeBossAsh = (ashId: BossAshId) => engine.consumeBossAsh(ashId);
-    window.transmuteBossAsh = (ashId: BossAshId, targetKind: 'weapon' | 'spell') =>
-      engine.transmuteBossAsh(ashId, targetKind);
-    window.handInEmber = (emberId: InfusionEmberId) => engine.handInEmber(emberId);
-    window.infuseWeapon = (weaponId: WeaponId, infusionId: WeaponInfusionId) =>
-      engine.infuseWeapon(weaponId, infusionId);
-    window.forgeWeaponAtBlacksmith = (weaponId?: WeaponId) =>
-      engine.forgeWeaponAtBlacksmith(weaponId);
-    window.forgeArmorAtBlacksmith = (armorId?: ArmorId) =>
-      engine.forgeArmorAtBlacksmith(armorId);
-    window.beginAct2SkyFallCutscene = () => engine.beginAct2SkyFallCutscene();
-    window.craftConsumable = (id: ConsumableId) => engine.craftConsumable(id);
-    window.travelToShrine = (locationId: ShrineLocationId) => engine.travelToShrine(locationId);
-    window.useConsumable = (id: ConsumableId) => engine.useConsumable(id);
-    window.useActiveQuickItem = () => engine.useActiveQuickItem();
-    window.cycleQuickItem = () => engine.cycleQuickItem();
-    window.fireFlintlock = () => engine.fireFlintlock();
-    window.castSpell = () => engine.castSpell();
-    window.respawn = () => engine.respawn();
-    window.toggleGuide = () => engine.toggleGuide();
-    window.confirmSummonCompanion = () => engine.confirmSummonCompanion();
-    window.cancelSummonCompanion = () => engine.cancelSummonCompanion();
-    window.startMemoryRematch = (bossId: MemoryBossId) => engine.startMemoryRematch(bossId);
-    window.retryMemoryRematch = () => engine.retryMemoryRematch();
-    window.exitMemoryRematch = (reopenShrine = true) => engine.exitMemoryRematch(reopenShrine);
+      // Bind mandatory global UI functions on window.* to guarantee zero ReferenceError
+      window.startGame = () => engine!.startNewGame();
+      window.continueFromSave = () => engine!.continueFromSave();
+      window.resetAct1 = (startPlaying = true) => engine!.resetAct1(startPlaying);
+      window.hardResetSave = (startPlaying = false) => engine!.hardResetSave(startPlaying);
+      window.toggleInventory = () => engine!.toggleInventory();
+      window.restAtShrine = (shrineId?: ShrineLocationId) => engine!.restAtShrine(shrineId);
+      window.closeShrine = () => engine!.closeShrine();
+      window.brewPotion = (selectedHerbs?: HerbId[]) => {
+        const herbs = selectedHerbs ?? engine!.getHudSnapshot().inventory.steepedHerbs;
+        return engine!.brewPotion(herbs);
+      };
+      window.upgradeGourdCharges = () => engine!.upgradeGourdCharges();
+      window.upgradeGourdPotency = () => engine!.upgradeGourdPotency();
+      window.forgeWeapon = (weaponId?: WeaponId) => engine!.forgeWeapon(weaponId);
+      window.forgeArmor = (armorId?: ArmorId) => engine!.forgeArmor(armorId);
+      window.levelUpStat = (stat: StatKey) => engine!.levelUpStat(stat);
+      window.equipWeapon = (weaponId: WeaponId) => engine!.equipWeapon(weaponId);
+      window.equipRangedWeapon = (rangedId: RangedWeaponId) => engine!.equipRangedWeapon(rangedId);
+      window.buyWeapon = (weaponId: WeaponId) => engine!.buyWeapon(weaponId);
+      window.buyRangedWeapon = (rangedId: RangedWeaponId) => engine!.buyRangedWeapon(rangedId);
+      window.buyArmor = (armorId: ArmorId) => engine!.buyArmor(armorId);
+      window.buyRing = (ringId: RingId) => engine!.buyRing(ringId);
+      window.talkToBlacksmith = () => engine!.talkToBlacksmith();
+      window.buyFerrymanGoods = (goodId: FerrymanGoodId) => engine!.buyFerrymanGoods(goodId);
+      window.equipArmor = (armorId: ArmorId) => engine!.equipArmor(armorId);
+      window.equipRing = (ringId: RingId, slotIndex: 0 | 1) => engine!.equipRing(ringId, slotIndex);
+      window.unequipRing = (slotIndex: 0 | 1) => engine!.unequipRing(slotIndex);
+      window.equipSpell = (spellId: SpellId) => engine!.equipSpell(spellId);
+      window.unequipSpell = (spellId: SpellId) => engine!.unequipSpell(spellId);
+      window.cycleSpell = () => engine!.cycleSpell();
+      window.consumeBossAsh = (ashId: BossAshId) => engine!.consumeBossAsh(ashId);
+      window.transmuteBossAsh = (ashId: BossAshId, targetKind: 'weapon' | 'spell') =>
+        engine!.transmuteBossAsh(ashId, targetKind);
+      window.handInEmber = (emberId: InfusionEmberId) => engine!.handInEmber(emberId);
+      window.infuseWeapon = (weaponId: WeaponId, infusionId: WeaponInfusionId) =>
+        engine!.infuseWeapon(weaponId, infusionId);
+      window.forgeWeaponAtBlacksmith = (weaponId?: WeaponId) =>
+        engine!.forgeWeaponAtBlacksmith(weaponId);
+      window.forgeArmorAtBlacksmith = (armorId?: ArmorId) =>
+        engine!.forgeArmorAtBlacksmith(armorId);
+      window.beginAct2SkyFallCutscene = () => engine!.beginAct2SkyFallCutscene();
+      window.craftConsumable = (id: ConsumableId) => engine!.craftConsumable(id);
+      window.travelToShrine = (locationId: ShrineLocationId) => engine!.travelToShrine(locationId);
+      window.useConsumable = (id: ConsumableId) => engine!.useConsumable(id);
+      window.useActiveQuickItem = () => engine!.useActiveQuickItem();
+      window.cycleQuickItem = () => engine!.cycleQuickItem();
+      window.fireFlintlock = () => engine!.fireFlintlock();
+      window.castSpell = () => engine!.castSpell();
+      window.respawn = () => engine!.respawn();
+      window.toggleGuide = () => engine!.toggleGuide();
+      window.confirmSummonCompanion = () => engine!.confirmSummonCompanion();
+      window.cancelSummonCompanion = () => engine!.cancelSummonCompanion();
+      window.startMemoryRematch = (bossId: MemoryBossId) => engine!.startMemoryRematch(bossId);
+      window.retryMemoryRematch = () => engine!.retryMemoryRematch();
+      window.exitMemoryRematch = (reopenShrine = true) => engine!.exitMemoryRematch(reopenShrine);
 
-    engine.startLoop();
+      engine.startLoop();
 
-    // Support ?autostart=1 (and optional ?startX=...&startY=...&startMap=...&unlock=1)
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('autostart') === '1') {
-      engine.startGame(true);
-      const rawX = params.get('startX');
-      const rawMap = params.get('startMap');
-      const parsedMap: MapId | undefined =
-        rawMap === 'main' ||
-        rawMap === 'watchtower' ||
-        rawMap === 'crypt' ||
-        rawMap === 'act2_tan_vien' ||
-        rawMap === 'act2_tram_thuy' ||
-        rawMap === 'act2_bach_dang' ||
-        rawMap === 'act2_thach_cam_dong'
-          ? rawMap
-          : undefined;
-      if (rawX !== null || parsedMap !== undefined) {
-        const parsedX = rawX !== null ? Number(rawX) : 220;
-        const rawY = params.get('startY');
-        const parsedY = rawY !== null ? Number(rawY) : undefined;
-        if (Number.isFinite(parsedX)) {
-          engine.debugTeleport(
-            parsedX,
-            parsedY !== undefined && Number.isFinite(parsedY) ? parsedY : undefined,
-            params.get('unlock') === '1',
-            parsedMap,
-          );
+      // Support ?autostart=1 (and optional ?startX=...&startY=...&startMap=...&unlock=1)
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('autostart') === '1') {
+        engine.startGame(true);
+        const rawX = params.get('startX');
+        const rawMap = params.get('startMap');
+        const parsedMap: MapId | undefined =
+          rawMap === 'main' ||
+          rawMap === 'watchtower' ||
+          rawMap === 'crypt' ||
+          rawMap === 'act2_tan_vien' ||
+          rawMap === 'act2_tram_thuy' ||
+          rawMap === 'act2_bach_dang' ||
+          rawMap === 'act2_thach_cam_dong'
+            ? rawMap
+            : undefined;
+        if (rawX !== null || parsedMap !== undefined) {
+          const parsedX = rawX !== null ? Number(rawX) : 220;
+          const rawY = params.get('startY');
+          const parsedY = rawY !== null ? Number(rawY) : undefined;
+          if (Number.isFinite(parsedX)) {
+            engine.debugTeleport(
+              parsedX,
+              parsedY !== undefined && Number.isFinite(parsedY) ? parsedY : undefined,
+              params.get('unlock') === '1',
+              parsedMap,
+            );
+          }
         }
       }
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? `${err.name}: ${err.message}`
+          : 'Không thể khởi động bộ máy trò chơi.';
+      setBootError(msg);
+      return;
     }
 
     return () => {
-      engine.destroy();
+      engine?.destroy();
       engineRef.current = null;
     };
   }, []);
+
+  if (bootError) {
+    return <BootRecoveryPanel errorMessage={bootError} />;
+  }
 
   return (
     <main

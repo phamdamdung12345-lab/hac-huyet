@@ -1,13 +1,30 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import { AppErrorBoundary } from './components/AppErrorBoundary.tsx';
 import './index.css';
 
-createRoot(document.getElementById('root')!).render(<App />);
+const rootEl = document.getElementById('root');
+if (rootEl) {
+  createRoot(rootEl).render(
+    <AppErrorBoundary>
+      <App />
+    </AppErrorBoundary>,
+  );
+}
 
-if ('serviceWorker' in navigator) {
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js', {scope: '/'}).catch(() => {
-      // Ignore registration failures in unsupported sandbox contexts
-    });
+    try {
+      navigator.serviceWorker
+        .register('./sw.js')
+        .then((registration) => {
+          registration.update().catch(() => {});
+        })
+        .catch(() => {
+          // Bỏ qua lỗi đăng ký Service Worker ở môi trường sandbox không hỗ trợ
+        });
+    } catch {
+      // Bỏ qua lỗi bảo mật trình duyệt
+    }
   });
 }

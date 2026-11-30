@@ -1,20 +1,33 @@
-const CACHE_NAME = 'huyet-le-nam-thien-v1';
+const CACHE_NAME = 'huyet-le-nam-thien-v2';
 
 const PRECACHE_URLS = [
-  '/',
-  '/index.html',
-  '/manifest.webmanifest',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/icon-maskable-512.png',
-  '/icon.svg',
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './icon-192.png',
+  './icon-512.png',
+  './icon-maskable-512.png',
+  './icon.svg',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(PRECACHE_URLS))
+      .then((cache) =>
+        Promise.allSettled(
+          PRECACHE_URLS.map((assetUrl) =>
+            fetch(assetUrl, { cache: 'no-store' })
+              .then((response) => {
+                if (response && response.ok) {
+                  return cache.put(assetUrl, response);
+                }
+                return undefined;
+              })
+              .catch(() => undefined),
+          ),
+        ),
+      )
       .then(() => self.skipWaiting()),
   );
 });
@@ -37,8 +50,6 @@ self.addEventListener('activate', (event) => {
 function isCacheableAsset(url) {
   if (url.origin === self.location.origin) {
     return (
-      url.pathname === '/' ||
-      url.pathname.endsWith('.html') ||
       url.pathname.endsWith('.js') ||
       url.pathname.endsWith('.css') ||
       url.pathname.endsWith('.webmanifest') ||
@@ -48,12 +59,32 @@ function isCacheableAsset(url) {
       url.pathname.endsWith('.webp') ||
       url.pathname.endsWith('.woff2') ||
       url.pathname.endsWith('.woff') ||
-      url.pathname.startsWith('/assets/')
+      url.pathname.includes('/assets/')
     );
   }
   return (
     url.hostname === 'fonts.googleapis.com' ||
     url.hostname === 'fonts.gstatic.com'
+  );
+}
+
+function isHtmlResponse(response) {
+  const contentType = response?.headers?.get('content-type') || '';
+  return contentType.toLowerCase().includes('text/html');
+}
+
+function isNonHtmlAssetPath(pathname) {
+  return (
+    pathname.endsWith('.js') ||
+    pathname.endsWith('.mjs') ||
+    pathname.endsWith('.css') ||
+    pathname.endsWith('.json') ||
+    pathname.endsWith('.webmanifest') ||
+    pathname.endsWith('.png') ||
+    pathname.endsWith('.svg') ||
+    pathname.endsWith('.webp') ||
+    pathname.endsWith('.woff2') ||
+    pathname.endsWith('.woff')
   );
 }
 
@@ -70,34 +101,35 @@ self.addEventListener('fetch', (event) => {
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
-  // Navigation requests: Cache-first with background refresh + /index.html offline fallback
+  // Navigation requests: strict Network-First so new Netlify/GitHub Pages deploys
+  // never serve stale cached HTML pointing to deleted JS chunk hashes.
   if (request.mode === 'navigate') {
     event.respondWith(
       caches.open(CACHE_NAME).then(async (cache) => {
-        const cached =
-          (await cache.match(request)) || (await cache.match('/index.html'));
-
-        const networkFetch = fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              cache.put(request, response.clone()).catch(() => {});
-              cache.put('/index.html', response.clone()).catch(() => {});
-            }
-            return response;
-          })
-          .catch(() => null);
-
-        if (cached) {
-          event.waitUntil(networkFetch);
-          return cached;
+        try {
+          const networkResponse = await fetch(request, { cache: 'no-store' });
+          if (networkResponse && networkResponse.ok) {
+            cache.put(request, networkResponse.clone()).catch(() => {});
+            cache.put('./index.html', networkResponse.clone()).catch(() => {});
+            return networkResponse;
+          }
+          // Fall back to cache only if server returned an error
+          const cachedOnErr =
+            (await cache.match(request)) ||
+            (await cache.match('./index.html')) ||
+            (await cache.match('./'));
+          return cachedOnErr || networkResponse;
+        } catch {
+          const cached =
+            (await cache.match(request)) ||
+            (await cache.match('./index.html')) ||
+            (await cache.match('./'));
+          if (cached) return cached;
+          return new Response('Ngoại tuyến — Không thể tải trò chơi.', {
+            status: 503,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          });
         }
-
-        const fresh = await networkFetch;
-        if (fresh) return fresh;
-        return new Response('Ngoại tuyến — Không thể tải trò chơi.', {
-          status: 503,
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        });
       }),
     );
     return;
@@ -105,28 +137,27 @@ self.addEventListener('fetch', (event) => {
 
   if (!isCacheableAsset(url)) return;
 
-  // Cache-first with network fallback & dynamic runtime caching for JS/CSS/icons/fonts
+  // Static assets: Cache-First with Content-Type safety guard against SPA HTML fallbacks
   event.respondWith(
     caches.open(CACHE_NAME).then(async (cache) => {
       const cached = await cache.match(request);
-      if (cached) {
+      if (cached && !(isNonHtmlAssetPath(url.pathname) && isHtmlResponse(cached))) {
         return cached;
       }
 
       try {
         const networkResponse = await fetch(request);
-        if (
+        const validToCache =
           networkResponse &&
-          (networkResponse.ok || networkResponse.type === 'opaque')
-        ) {
+          (networkResponse.ok || networkResponse.type === 'opaque') &&
+          !(isNonHtmlAssetPath(url.pathname) && isHtmlResponse(networkResponse));
+
+        if (validToCache) {
           cache.put(request, networkResponse.clone()).catch(() => {});
         }
         return networkResponse;
       } catch {
-        if (url.pathname === '/') {
-          const fallback = await cache.match('/index.html');
-          if (fallback) return fallback;
-        }
+        if (cached) return cached;
         return new Response('', { status: 504 });
       }
     }),

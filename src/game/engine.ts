@@ -670,8 +670,9 @@ export class GameEngine {
     this.canvas = canvas;
     this.canvas.width = VIRTUAL_WIDTH * 2;
     this.canvas.height = VIRTUAL_HEIGHT * 2;
-    const ctx = canvas.getContext('2d', { alpha: false });
-    if (!ctx) throw new Error('Could not acquire 2D canvas context');
+    const ctx =
+      canvas.getContext('2d', { alpha: false }) ?? canvas.getContext('2d');
+    if (!ctx) throw new Error('Không thể khởi tạo khung vẽ 2D trên trình duyệt này.');
     this.ctx = ctx;
     this.ctx.imageSmoothingEnabled = false;
     this.onHudUpdate = onHudUpdate;
@@ -844,7 +845,11 @@ export class GameEngine {
       );
     }
 
-    this.saveSummary = getSaveSummary(loadSaveData());
+    try {
+      this.saveSummary = getSaveSummary(loadSaveData());
+    } catch {
+      this.saveSummary = null;
+    }
     this.bindEvents();
     this.pushHud();
   }

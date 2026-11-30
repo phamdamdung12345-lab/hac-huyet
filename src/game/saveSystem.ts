@@ -179,6 +179,10 @@ const VALID_WORLD_NPCS: WorldNpcId[] = [
   'minh_duc',
 ];
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 export function deriveWorldState(params: {
   manhBaDefeated?: boolean;
   huyetMaDefeated?: boolean;
@@ -201,8 +205,11 @@ export function deriveWorldState(params: {
   blacksmithTalked?: boolean;
   existing?: Partial<WorldState> | null;
 }): WorldState {
-  const existingBosses = Array.isArray(params.existing?.defeatedBosses)
-    ? params.existing.defeatedBosses.filter((b): b is WorldBossId =>
+  const safeExisting = isPlainObject(params.existing)
+    ? (params.existing as Partial<WorldState>)
+    : null;
+  const existingBosses = Array.isArray(safeExisting?.defeatedBosses)
+    ? safeExisting.defeatedBosses.filter((b): b is WorldBossId =>
         VALID_WORLD_BOSSES.includes(b as WorldBossId),
       )
     : [];
@@ -219,8 +226,8 @@ export function deriveWorldState(params: {
   const defeatedBosses = VALID_WORLD_BOSSES.filter((b) => bossSet.has(b));
 
   const actSet = new Set<number>(
-    Array.isArray(params.existing?.clearedActs)
-      ? params.existing.clearedActs.filter((a) => typeof a === 'number' && Number.isFinite(a) && a >= 1)
+    Array.isArray(safeExisting?.clearedActs)
+      ? safeExisting.clearedActs.filter((a) => typeof a === 'number' && Number.isFinite(a) && a >= 1)
       : [],
   );
   if (params.duoBossDefeated || params.act2Unlocked) actSet.add(1);
@@ -228,8 +235,8 @@ export function deriveWorldState(params: {
 
   const deliveredEmbers = Array.from(
     new Set<InfusionEmberId>([
-      ...(Array.isArray(params.existing?.deliveredEmbers)
-        ? params.existing.deliveredEmbers.filter((e): e is InfusionEmberId =>
+      ...(Array.isArray(safeExisting?.deliveredEmbers)
+        ? safeExisting.deliveredEmbers.filter((e): e is InfusionEmberId =>
             INFUSION_EMBER_ORDER.includes(e as InfusionEmberId),
           )
         : []),
@@ -238,8 +245,8 @@ export function deriveWorldState(params: {
   );
 
   const rescuedSet = new Set<WorldNpcId>(
-    Array.isArray(params.existing?.rescuedNpcs)
-      ? params.existing.rescuedNpcs.filter((n): n is WorldNpcId =>
+    Array.isArray(safeExisting?.rescuedNpcs)
+      ? safeExisting.rescuedNpcs.filter((n): n is WorldNpcId =>
           VALID_WORLD_NPCS.includes(n as WorldNpcId),
         )
       : [],
@@ -265,15 +272,20 @@ export function deriveWorldState(params: {
     worldPhase = 'act2_tan_vien_arrival';
   }
 
+  const safeStoryFlags = isPlainObject(safeExisting?.storyFlags)
+    ? (safeExisting.storyFlags as Record<string, unknown>)
+    : null;
   const minhDucAccepted = Boolean(
     params.minhDucCompanionAccepted ||
-      params.existing?.minhDucCompanionAccepted ||
-      params.existing?.storyFlags?.minh_duc_companion_accepted,
+      safeExisting?.minhDucCompanionAccepted ||
+      safeStoryFlags?.minh_duc_companion_accepted,
   );
   const storyFlags: Record<string, boolean> = {
-    ...(params.existing?.storyFlags && typeof params.existing.storyFlags === 'object'
+    ...(safeStoryFlags
       ? Object.fromEntries(
-          Object.entries(params.existing.storyFlags).filter(([, v]) => typeof v === 'boolean'),
+          Object.entries(safeStoryFlags).filter(
+            (entry): entry is [string, boolean] => typeof entry[1] === 'boolean',
+          ),
         )
       : {}),
     act1_cleared: actSet.has(1),
@@ -331,8 +343,10 @@ export function serializeSaveData(data: SaveDataV1): string {
 export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null {
   if (!raw || typeof raw !== 'string') return null;
   try {
-    const parsed = JSON.parse(raw) as Partial<SaveDataV1>;
-    if (!parsed || parsed.version !== 1 || !parsed.attributes) return null;
+    const rawParsed: unknown = JSON.parse(raw);
+    if (!isPlainObject(rawParsed)) return null;
+    const parsed = rawParsed as Partial<SaveDataV1>;
+    if (parsed.version !== 1 || !isPlainObject(parsed.attributes)) return null;
 
     const baseAttr = createInitialAttributes();
     const attrs: PlayerAttributes = {
@@ -614,7 +628,7 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
     const legacyWeaponLevel = Math.min(MAX_UPGRADE_LEVEL, sanitizeNumber(parsed.weaponLevel, 0));
     const legacyArmorLevel = Math.min(MAX_UPGRADE_LEVEL, sanitizeNumber(parsed.armorLevel, 0));
     const itemUpgrades: Record<string, number> = {};
-    if (parsed.itemUpgrades && typeof parsed.itemUpgrades === 'object') {
+    if (isPlainObject(parsed.itemUpgrades)) {
       for (const [k, v] of Object.entries(parsed.itemUpgrades)) {
         if (typeof v === 'number' && Number.isFinite(v)) {
           itemUpgrades[k] = Math.min(MAX_UPGRADE_LEVEL, sanitizeNumber(v, 0));
@@ -666,7 +680,7 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
           )
         : [];
     const weaponInfusions: Record<string, WeaponInfusionId> = {};
-    if (!needsEmberWipe && parsed.weaponInfusions && typeof parsed.weaponInfusions === 'object') {
+    if (!needsEmberWipe && isPlainObject(parsed.weaponInfusions)) {
       for (const [k, v] of Object.entries(parsed.weaponInfusions)) {
         if (
           v === 'none' ||
@@ -970,12 +984,12 @@ export function clearSeenTutorials(storage: StorageLike | null = getDefaultStora
 }
 
 export function getSaveSummary(data: SaveDataV1 | null): SaveSummary | null {
-  if (!data) return null;
+  if (!data || !isPlainObject(data.attributes)) return null;
   return {
     exists: true,
-    level: data.attributes.level,
-    activeShrineId: data.activeShrineId,
-    savedAt: data.savedAt,
+    level: sanitizeNumber(data.attributes.level, 1, 1),
+    activeShrineId: data.activeShrineId ?? 'dai_phan_xet',
+    savedAt: sanitizeNumber(data.savedAt, Date.now(), 0),
   };
 }
 
