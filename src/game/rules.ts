@@ -445,7 +445,9 @@ export const BASE_WEAPON_DISPLAY_ATTACK = 26.25;
 export function getWeaponBaseAttack(weaponId: WeaponId, weaponLevel = 0): number {
   const def = WEAPON_DEFINITIONS[weaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
   const stats = getWeaponStats(weaponLevel);
-  return Math.max(1, Math.round(BASE_WEAPON_DISPLAY_ATTACK * stats.hpMult * def.damageMult));
+  const effectiveHpMult =
+    weaponId === 'huyet_linh_dao' ? 1 + (stats.hpMult - 1) * 0.68 : stats.hpMult;
+  return Math.max(1, Math.round(BASE_WEAPON_DISPLAY_ATTACK * effectiveHpMult * def.damageMult));
 }
 
 export function meetsWeaponRequirements(
@@ -618,8 +620,31 @@ export function getDeflectStaminaRestore(equippedRings?: Array<RingId | null>): 
   return hasEquippedRing(equippedRings, 'bua_tam_nhan_phan_don') ? 12 : 0;
 }
 
+export function getDeflectManaRestore(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'nhan_hoa_am_ngoc_bich') ? 12 : 0;
+}
+
+export function getDeflectPostureBonusMultiplier(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'nhan_hoa_am_ngoc_bich') ? 1.35 : 1.0;
+}
+
 export function getManaRegenMultiplier(equippedRings?: Array<RingId | null>): number {
   return hasEquippedRing(equippedRings, 'ngoc_boi_long_vuong') ? 1.25 : 1.0;
+}
+
+export function getBurnResistanceMultiplier(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'hoa_tinh_ngoc_boi') ? 0.55 : 1.0;
+}
+
+export function getFireSpellRingMultiplier(
+  spellId: SpellId,
+  equippedRings?: Array<RingId | null>,
+): number {
+  const isFireSpell =
+    spellId === 'bua_hoa_nguc' ||
+    spellId === 'hoa_nguc_xung_kich' ||
+    spellId === 'hoa_vu_ho_than_chu';
+  return isFireSpell && hasEquippedRing(equippedRings, 'hoa_tinh_ngoc_boi') ? 1.22 : 1.0;
 }
 
 export function getArmorStats(
@@ -744,9 +769,14 @@ export function getPlayerAttackDamage(
     2: stats.combo2,
     3: stats.combo3,
   };
+  const starterGrowthScale =
+    equippedWeapon === 'huyet_linh_dao'
+      ? (1 + (stats.hpMult - 1) * 0.68) / Math.max(0.01, stats.hpMult)
+      : 1;
   const base =
     (isHeavy ? stats.heavyHp * derived.heavyDamageMult : baseByStep[comboStep]) *
     wDef.damageMult *
+    starterGrowthScale *
     statScale;
   const biNganMult = hasActiveBuff(activeBuffs, 'bi_ngan') ? 1.2 : 1.0;
   const huyetKhiMult = activeBuffs.some(
@@ -791,7 +821,10 @@ export function getStaminaRegenMultiplier(
   return Number((buffMult * (1 + armorBonus) * burnMult).toFixed(4));
 }
 
-export function getPostureRecoveryMultiplier(activeBuffs: ActiveBuff[]): number {
+export function getPostureRecoveryMultiplier(
+  activeBuffs: ActiveBuff[],
+  equippedRings?: Array<RingId | null>,
+): number {
   const matDangMult = hasActiveBuff(activeBuffs, 'mat_dang') ? 1.25 : 1.0;
   const huyetKhiMult = activeBuffs.some(
     (b) => b.remaining > 0 && (b.effectId === 'huyet_khi_tan' || (b.postureRecoveryMult ?? 1) > 1),
@@ -803,13 +836,39 @@ export function getPostureRecoveryMultiplier(activeBuffs: ActiveBuff[]): number 
           .map((b) => b.postureRecoveryMult ?? 1.35),
       )
     : 1.0;
-  return Number((matDangMult * huyetKhiMult).toFixed(4));
+  const ringMult = hasEquippedRing(equippedRings, 'ngoc_boi_thanh_am') ? 1.38 : 1.0;
+  return Number((matDangMult * huyetKhiMult * ringMult).toFixed(4));
 }
 
 export function hasPoiseProtection(activeBuffs: ActiveBuff[]): boolean {
   return activeBuffs.some(
-    (b) => b.remaining > 0 && b.herbId === 'tro_tan' && b.effectId !== 'dan_hoan_hoi_khi',
+    (b) =>
+      b.remaining > 0 &&
+      (Boolean(b.poiseProtection) ||
+        b.effectId === 'kim_cang_phu' ||
+        b.effectId === 'thiet_bo_sam_phu' ||
+        (b.herbId === 'tro_tan' && b.effectId !== 'dan_hoan_hoi_khi')),
   );
+}
+
+export function getBuffMoveSpeedMultiplier(activeBuffs: ActiveBuff[]): number {
+  let best = 1.0;
+  for (const b of activeBuffs) {
+    if (b.remaining > 0 && b.moveSpeedMult && b.moveSpeedMult > best) {
+      best = b.moveSpeedMult;
+    }
+  }
+  return best;
+}
+
+export function getBuffDodgeAgilityMultiplier(activeBuffs: ActiveBuff[]): number {
+  let best = 1.0;
+  for (const b of activeBuffs) {
+    if (b.remaining > 0 && b.dodgeAgilityMult && b.dodgeAgilityMult > best) {
+      best = b.dodgeAgilityMult;
+    }
+  }
+  return best;
 }
 
 export function isActionLockedByQuenLang(
@@ -917,8 +976,13 @@ export function resolveIncomingEnemyHit(input: IncomingHitInput): IncomingHitOut
   }
 
   const mudReduction = hasActiveBuff(input.activeBuffs, 'bun_lanh') ? 0.65 : 1.0;
+  const buffPostureMult = input.activeBuffs.reduce(
+    (mult, b) => (b.remaining > 0 && b.postureDamageMult ? mult * b.postureDamageMult : mult),
+    1.0,
+  );
   const armor = getArmorStats(input.armorLevel ?? 0, input.equippedArmor ?? 'chien_bao_lam_son');
-  const postureMitigation = mudReduction * Math.max(0.5, 1 - armor.postureResistance);
+  const postureMitigation =
+    mudReduction * buffPostureMult * Math.max(0.5, 1 - armor.postureResistance);
   const defenseDelta = input.activeBuffs.reduce(
     (sum, b) => (b.remaining > 0 && b.physicalDefenseDelta ? sum + b.physicalDefenseDelta : sum),
     0,
@@ -937,12 +1001,13 @@ export function resolveIncomingEnemyHit(input: IncomingHitInput): IncomingHitOut
   if (!input.unblockable && input.isGuarding && input.deflectTimer <= deflectWindow) {
     // Perfect deflect within 200ms (+35ms with Bùa Tâm Nhãn Phản Đòn): zero HP loss, massive posture damage to enemy
     const selfPosture = Math.round(input.postureDamage * 0.25 * postureMitigation);
+    const deflectPostureBonus = getDeflectPostureBonusMultiplier(input.equippedRings);
     return {
       kind: 'perfect_deflect',
       hpLoss: 0,
       playerPostureGain: selfPosture,
       playerPostureRelief: 0,
-      enemyPostureDamage: Math.round(input.postureDamage * 1.65),
+      enemyPostureDamage: Math.round(input.postureDamage * 1.65 * deflectPostureBonus),
       staminaLoss: 6,
       staminaGain: deflectStaminaGain,
       interruptsPlayer: false,
@@ -1608,12 +1673,20 @@ export function computeVerticalCameraTarget(
     return Math.max(-240, Math.min(0, desired));
   }
   if (mapId === 'act2_tram_thuy') {
-    // Sunken Floodplains & Bell Tower summit framing: smooth upward view on bell tower & temple roofs, grounded at y=0
-    return Math.max(-180, Math.min(0, desired));
+    // Sunken Floodplains & Bell Tower summit framing: smooth upward view on bell tower & high belfry alcove, grounded at y=0
+    return Math.max(-205, Math.min(0, desired));
   }
   if (mapId === 'act2_bach_dang') {
-    // 3-Tier Bạch Đằng Swamp & Thủy Cung Arena: smooth vertical framing from upper mangrove canopies down to deep root caverns
-    return Math.max(-185, Math.min(18, desired));
+    // 3-Tier Bạch Đằng Swamp & Thủy Cung Arena: smooth vertical framing from broken crow's-nest masts down to deep root caverns
+    return Math.max(-215, Math.min(18, desired));
+  }
+  if (mapId === 'act2_thach_cam_dong') {
+    // Vaulted underground limestone cavern: crystal ceiling visible while keeping cavern floor crisp at y=0
+    return Math.max(-96, Math.min(0, desired));
+  }
+  if (mapId === 'act2_rung_thieng') {
+    // 3-Tier Scorched Ancient Forest: high giant banyan canopies (-185) down to subterranean ember root caverns (+115)
+    return Math.max(-185, Math.min(115, desired));
   }
   if (mapId === 'watchtower') {
     // Spacious 1400x1100 Watchtower (Y: 0 ceiling down to Y: 1100 foundation)
@@ -1720,6 +1793,7 @@ export function getSpellDamage(
   spellId: SpellId,
   attributes?: PlayerAttributes,
   activeBuffs: ActiveBuff[] = [],
+  equippedRings?: Array<RingId | null>,
 ): number {
   const def = SPELL_DEFINITIONS[spellId] ?? SPELL_DEFINITIONS.bua_hoa_nguc;
   const derived = getDerivedPlayerStats(attributes);
@@ -1733,7 +1807,15 @@ export function getSpellDamage(
           .map((b) => b.spellDamageMult ?? 1.2),
       )
     : 1.0;
-  return Math.round(def.baseDamage * (derived.spellPowerPct / 100) * spellBuffMult);
+  const folkSpellRingMult = hasEquippedRing(equippedRings, 'ngoc_boi_thanh_am') ? 1.22 : 1.0;
+  const fireSpellRingMult = getFireSpellRingMultiplier(spellId, equippedRings);
+  return Math.round(
+    def.baseDamage *
+      (derived.spellPowerPct / 100) *
+      spellBuffMult *
+      folkSpellRingMult *
+      fireSpellRingMult,
+  );
 }
 
 // --- BOSS SOUL ASH (TÀN TRO LINH HỒN TRÙM — DUAL USAGE) ---
@@ -1746,6 +1828,7 @@ export function getNormalizedBossAshes(
     tan_tro_huyet_ma: inventory.bossAshes?.tan_tro_huyet_ma ?? 0,
     tan_tro_nguu_ma: inventory.bossAshes?.tan_tro_nguu_ma ?? 0,
     tan_tro_thuy_tinh: inventory.bossAshes?.tan_tro_thuy_tinh ?? 0,
+    tan_tro_moc_vuong: inventory.bossAshes?.tan_tro_moc_vuong ?? 0,
   };
 }
 
@@ -1810,6 +1893,20 @@ export function transmuteBossSoulAsh(
     ]),
   );
   const upgrades = normalizeItemUpgrades(inventory);
+  if (!recipe) {
+    return {
+      ok: false,
+      reason: 'Tàn tro này ẩn chứa cổ linh chưa thể luyện hóa tại lò rèn hiện tại.',
+      craftedId: 'huyet_linh_dao',
+      craftedName: BOSS_ASH_DEFINITIONS[ashId]?.name ?? 'Tàn Tro Linh Hồn',
+      nextHonPhach: inventory.honPhach,
+      nextBossAshes: ashes,
+      nextUpgradeMaterials: mats,
+      nextOwnedWeapons: ownedWeapons,
+      nextOwnedSpells: ownedSpells,
+      nextItemUpgrades: upgrades,
+    };
+  }
   const craftedId = targetKind === 'weapon' ? recipe.weaponId : recipe.spellId;
   const craftedName =
     targetKind === 'weapon'
@@ -2107,6 +2204,7 @@ export function computeHacThuyEffects(input: {
 export function buyShopArmor(
   inventory: InventoryState,
   armorId: ArmorId,
+  defeatedBosses?: readonly string[],
 ): {
   ok: boolean;
   reason?: string;
@@ -2123,6 +2221,16 @@ export function buyShopArmor(
       ok: false,
       reason: 'Giáp trụ này không bày bán tại Lò Rèn',
       cost: 0,
+      nextHonPhach: inventory.honPhach,
+      nextOwnedArmors: owned,
+      nextItemUpgrades: { ...inventory.itemUpgrades },
+    };
+  }
+  if (def.requiredBoss && !(defeatedBosses ?? []).includes(def.requiredBoss)) {
+    return {
+      ok: false,
+      reason: 'Cần lập chiến công hạ gục vị Trùm tương ứng để Lão Tượng Thần rèn bộ chiến giáp này',
+      cost,
       nextHonPhach: inventory.honPhach,
       nextOwnedArmors: owned,
       nextItemUpgrades: { ...inventory.itemUpgrades },
@@ -2347,8 +2455,12 @@ export function isFireVulnerableEnemy(enemyType: EnemyType): boolean {
   // Thảo Mộc & Huyết Nhục enemies take heightened burn & stagger from Bùa Hỏa Ngục
   return (
     enemyType === 'moc_tinh' ||
+    enemyType === 'moc_tinh_kho_heo' ||
+    enemyType === 'yeu_cay_gai_doc' ||
+    enemyType === 'moc_vuong' ||
     enemyType === 'xa_thu_ngon_coc' ||
     enemyType === 'tan_binh' ||
+    enemyType === 'tan_binh_hoa_nguc' ||
     enemyType === 'cung_thu' ||
     enemyType === 'tran_hac_thuy' ||
     enemyType === 'giao_long_con' ||
@@ -2357,13 +2469,76 @@ export function isFireVulnerableEnemy(enemyType: EnemyType): boolean {
   );
 }
 
+export function getEnemyTaxonomy(enemyType: EnemyType): 'thao_moc' | 'giap_kim' | 'am_linh' | 'huyet_nhuc' {
+  if (
+    enemyType === 'moc_tinh' ||
+    enemyType === 'moc_tinh_kho_heo' ||
+    enemyType === 'yeu_cay_gai_doc' ||
+    enemyType === 'moc_vuong'
+  ) {
+    return 'thao_moc';
+  }
+  if (enemyType === 'thach_linh_ho_ve') {
+    return 'giap_kim';
+  }
+  if (
+    enemyType === 'vong_hon' ||
+    enemyType === 'oan_hon' ||
+    enemyType === 'phu_thuy_suong_mu' ||
+    enemyType === 'mac_thanh_am' ||
+    enemyType === 'quy_sai' ||
+    enemyType === 'quy_sai_hac_am' ||
+    enemyType === 'nguu_dau' ||
+    enemyType === 'ma_dien'
+  ) {
+    return 'am_linh';
+  }
+  return 'huyet_nhuc';
+}
+
+export function isBleedImmuneEnemy(enemyType: EnemyType): boolean {
+  return getEnemyTaxonomy(enemyType) !== 'huyet_nhuc';
+}
+
+export function getBossDamageNegation(enemyType: EnemyType): number {
+  switch (enemyType) {
+    case 'manh_ba':
+    case 'huyet_ma':
+      return 0.1;
+    case 'nguu_dau':
+    case 'ma_dien':
+      return 0.14;
+    case 'tran_hac_thuy':
+      return 0.16;
+    case 'mac_thanh_am':
+      return 0.18;
+    case 'thuy_tinh':
+      return 0.22;
+    case 'chu_xich_viem':
+      return 0.2;
+    case 'moc_vuong':
+      return 0.24;
+    default:
+      return 0;
+  }
+}
+
 export function isFleshLivingEnemy(enemyType: EnemyType): boolean {
-  // Living flesh targets vulnerable to rapid Xuất Huyết (Bạo Huyết) buildup
+  return !isBleedImmuneEnemy(enemyType);
+}
+
+export function isSpiritOrUndeadEnemy(enemyType: EnemyType): boolean {
+  // Âm Linh, Oan Hồn & cõi âm tà ma banished fiercely by Trấn Tà Chu Sa Chú
   return (
-    enemyType !== 'oan_hon' &&
-    enemyType !== 'vong_hon' &&
-    enemyType !== 'phu_thuy_suong_mu' &&
-    enemyType !== 'moc_tinh'
+    enemyType === 'vong_hon' ||
+    enemyType === 'oan_hon' ||
+    enemyType === 'phu_thuy_suong_mu' ||
+    enemyType === 'quy_sai' ||
+    enemyType === 'quy_sai_hac_am' ||
+    enemyType === 'manh_ba' ||
+    enemyType === 'nguu_dau' ||
+    enemyType === 'ma_dien' ||
+    enemyType === 'huyet_ma'
   );
 }
 
@@ -2385,21 +2560,56 @@ export function resolveElementalMatchup(
 
   switch (infusion) {
     case 'hoa': {
+      if (enemyType === 'thuy_tinh') {
+        // Thủy Tinh đứng giữa Hắc Thủy kháng mạnh Hỏa khí (0.4x) và miễn nhiễm Thiêu Đốt
+        return {
+          damageMult: 0.4,
+          postureMult: 0.6,
+          relation: 'resist',
+          procLabel: 'KHÁNG HỎA!',
+          burnSec: 0,
+          accentColor: '#38bdf8',
+        };
+      }
+      if (enemyType === 'chu_xich_viem') {
+        return {
+          damageMult: 0.55,
+          postureMult: 0.72,
+          relation: 'resist',
+          procLabel: 'KHÁNG HỎA!',
+          burnSec: 0,
+          accentColor: '#fb923c',
+        };
+      }
+      const dryWoodWeak =
+        enemyType === 'moc_tinh_kho_heo' ||
+        enemyType === 'yeu_cay_gai_doc' ||
+        enemyType === 'moc_vuong';
+      if (dryWoodWeak) {
+        return {
+          damageMult: 1.55,
+          postureMult: 1.35,
+          relation: 'weak',
+          procLabel: 'CHÁY RỤI!',
+          burnSec: isHeavy ? 5.2 : 4.2,
+          accentColor: '#ff7b29',
+        };
+      }
       const weak =
         enemyType === 'moc_tinh' ||
         enemyType === 'xa_thu_ngon_coc' ||
         enemyType === 'tan_binh' ||
         enemyType === 'cung_thu';
       const resist =
-        enemyType === 'thuy_tinh' ||
         enemyType === 'giao_long_con' ||
-        enemyType === 'huyet_ma';
+        enemyType === 'huyet_ma' ||
+        enemyType === 'tan_binh_hoa_nguc';
       return {
-        damageMult: weak ? 1.35 : resist ? 0.8 : 1.12,
-        postureMult: weak ? 1.2 : 1.05,
+        damageMult: weak ? 1.32 : resist ? 0.72 : 1.1,
+        postureMult: weak ? 1.18 : 1.04,
         relation: weak ? 'weak' : resist ? 'resist' : 'neutral',
         procLabel: weak ? 'KHẮC CHẾ HỎA!' : 'THIÊU ĐỐT',
-        burnSec: isHeavy ? 4.5 : 3.0,
+        burnSec: isHeavy ? 3.2 : 2.2,
         accentColor: '#fb923c',
       };
     }
@@ -2410,23 +2620,33 @@ export function resolveElementalMatchup(
         enemyType === 'tuong_dam_tau' ||
         enemyType === 'linh_thuy_binh' ||
         enemyType === 'thuy_quy_phuc_kich' ||
-        enemyType === 'tran_hac_thuy';
-      const resist = enemyType === 'nguu_dau' || enemyType === 'moc_tinh';
+        enemyType === 'tran_hac_thuy' ||
+        enemyType === 'thach_linh_ho_ve';
+      const woodResist =
+        enemyType === 'moc_tinh_kho_heo' ||
+        enemyType === 'yeu_cay_gai_doc' ||
+        enemyType === 'moc_vuong';
+      const resist = enemyType === 'nguu_dau' || enemyType === 'moc_tinh' || woodResist;
       const waterAmp = enemyInWater ? 0.14 : 0;
       return {
-        damageMult: (weak ? 1.38 : resist ? 0.8 : 1.12) + waterAmp,
-        postureMult: weak ? 1.35 : 1.15,
+        damageMult:
+          (weak ? 1.38 : enemyType === 'moc_vuong' ? 0.55 : woodResist ? 0.65 : resist ? 0.8 : 1.12) +
+          waterAmp,
+        postureMult: weak ? 1.35 : woodResist ? 0.75 : 1.15,
         relation: weak || enemyInWater ? 'weak' : resist ? 'resist' : 'neutral',
-        procLabel: weak || enemyInWater ? 'KHẮC CHẾ LÔI!' : 'LÔI ĐIỆN',
+        procLabel: weak || enemyInWater ? 'KHẮC CHẾ LÔI!' : woodResist ? 'KHÁNG LÔI!' : 'LÔI ĐIỆN',
         accentColor: '#fde047',
       };
     }
     case 'han': {
       const weak =
         enemyType === 'huyet_ma' ||
+        enemyType === 'chu_xich_viem' ||
+        enemyType === 'tan_binh_hoa_nguc' ||
         enemyType === 'cung_thu_lua_den' ||
         enemyType === 'phu_thuy_suong_mu' ||
-        enemyType === 'ma_dien';
+        enemyType === 'ma_dien' ||
+        enemyType === 'thach_linh_ho_ve';
       const resist = enemyType === 'thuy_tinh';
       return {
         damageMult: weak ? 1.34 : resist ? 0.85 : 1.1,
@@ -2438,23 +2658,37 @@ export function resolveElementalMatchup(
       };
     }
     case 'xuat_huyet': {
-      const spectralImmune =
-        enemyType === 'oan_hon' ||
-        enemyType === 'vong_hon' ||
-        enemyType === 'phu_thuy_suong_mu';
-      const fleshWeak =
+      const bleedImmune = isBleedImmuneEnemy(enemyType);
+      const heavyBleedResist =
+        enemyType === 'thuy_tinh' ||
+        enemyType === 'chu_xich_viem' ||
         enemyType === 'tran_hac_thuy' ||
+        enemyType === 'manh_ba' ||
+        enemyType === 'huyet_ma';
+      const fleshWeak =
         enemyType === 'giao_long_con' ||
         enemyType === 'tuong_dam_tau' ||
-        enemyType === 'thuy_tinh' ||
         enemyType === 'tan_binh' ||
-        enemyType === 'nguu_dau';
+        enemyType === 'tan_binh_hoa_nguc';
+      const bleedBuild = bleedImmune
+        ? 0
+        : heavyBleedResist
+          ? isHeavy
+            ? 14
+            : 9
+          : isHeavy
+            ? fleshWeak
+              ? 26
+              : 20
+            : fleshWeak
+              ? 16
+              : 12;
       return {
-        damageMult: fleshWeak ? 1.2 : spectralImmune ? 0.85 : 1.08,
-        postureMult: 1.05,
-        relation: fleshWeak ? 'weak' : spectralImmune ? 'resist' : 'neutral',
-        procLabel: null,
-        bleedBuild: spectralImmune ? 0 : isHeavy ? (fleshWeak ? 48 : 36) : fleshWeak ? 30 : 22,
+        damageMult: fleshWeak ? 1.14 : bleedImmune || heavyBleedResist ? 0.9 : 1.06,
+        postureMult: 1.04,
+        relation: fleshWeak ? 'weak' : bleedImmune ? 'resist' : 'neutral',
+        procLabel: bleedImmune ? 'MIỄN XUẤT HUYẾT!' : null,
+        bleedBuild,
         accentColor: '#f87171',
       };
     }
@@ -2469,7 +2703,8 @@ export function resolveElementalMatchup(
         enemyType === 'nguu_dau' ||
         enemyType === 'ma_dien' ||
         enemyType === 'phu_thuy_suong_mu' ||
-        enemyType === 'thuy_quy_phuc_kich';
+        enemyType === 'thuy_quy_phuc_kich' ||
+        enemyType === 'mac_thanh_am';
       return {
         damageMult: weak ? 1.4 : 1.1,
         postureMult: weak ? 1.38 : 1.1,

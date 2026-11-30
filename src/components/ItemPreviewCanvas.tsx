@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  ARMOR_DEFINITIONS,
   RANGED_WEAPON_DEFINITIONS,
   WEAPON_DEFINITIONS,
 } from '../game/constants';
@@ -8,7 +9,7 @@ import {
   renderRangedSprite,
   renderWeaponSprite,
 } from '../game/equipmentVisuals';
-import { InspectItemId, RangedWeaponId, WeaponId } from '../game/types';
+import { ArmorId, InspectItemId, RangedWeaponId, WeaponId } from '../game/types';
 
 interface ItemPreviewCanvasProps {
   itemId: InspectItemId;
@@ -1056,61 +1057,60 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
       px(c, 24, 21 + wave, 4, 2, '#cffafe');
     };
 
-    const drawLoiQuangChu = (c: CanvasRenderingContext2D, t: number) => {
-      drawBackdrop(c, t, '56, 189, 248', '#fde047', 9);
-      const jitter = Math.sin(t * 16) > 0 ? 1 : 0;
-      // Ancient storm-scorched thunder talisman scroll
-      px(c, 10, 6, 15, 23, '#0c2338');
-      px(c, 11, 7, 13, 21, '#164e63');
-      px(c, 12, 8, 11, 19, '#1e3a5f');
-      // Jagged golden-cyan lightning spear slashing across talisman
-      px(c, 18 + jitter, 4, 3, 6, '#38bdf8');
-      px(c, 15 + jitter, 9, 5, 5, '#7dd3fc');
-      px(c, 12 + jitter, 13, 10, 3, '#fde047');
-      px(c, 16 - jitter, 15, 6, 5, '#fef08a');
-      px(c, 14 - jitter, 19, 5, 6, '#38bdf8');
-      px(c, 16, 24, 3, 5, '#ffffff');
-      // Crackling arcs
-      px(c, 7, 12 + jitter, 3, 1, '#fef08a');
-      px(c, 25, 19 - jitter, 3, 1, '#7dd3fc');
-    };
-
-    const drawHanSuongTran = (c: CanvasRenderingContext2D, t: number) => {
-      drawBackdrop(c, t, '125, 211, 252', '#e0f2fe', 8);
+    const drawKimCangPhu = (c: CanvasRenderingContext2D, t: number) => {
+      drawBackdrop(c, t, '245, 184, 61', '#fde047', 9);
       const bob = Math.round(Math.sin(t * 3.4));
-      // Hexagonal frost seal & sweeping razor frost shards
-      px(c, 11, 10 + bob, 13, 15, '#0c2d48');
-      px(c, 13, 8 + bob, 9, 19, '#0369a1');
-      px(c, 14, 11 + bob, 7, 13, '#38bdf8');
-      px(c, 16, 13 + bob, 3, 9, '#e0f2fe');
-      // Radiating frost crystal spikes
-      px(c, 17, 4 + bob, 1, 27, '#bae6fd');
-      px(c, 6, 17 + bob, 23, 1, '#bae6fd');
-      px(c, 9, 9 + bob, 4, 4, '#7dd3fc');
-      px(c, 22, 9 + bob, 4, 4, '#7dd3fc');
-      px(c, 9, 22 + bob, 4, 4, '#7dd3fc');
-      px(c, 22, 22 + bob, 4, 4, '#7dd3fc');
-      px(c, 16, 16 + bob, 3, 3, '#ffffff');
+      // Golden Taoist Bell (Chuông Kim Cang) with auspicious ward aura
+      px(c, 15, 6 + bob, 4, 3, '#92671d');
+      px(c, 12, 9 + bob, 10, 4, '#b45309');
+      px(c, 10, 12 + bob, 14, 9, '#d97706');
+      px(c, 11, 12 + bob, 12, 8, '#f59e0b');
+      px(c, 9, 21 + bob, 16, 4, '#b45309');
+      px(c, 10, 22 + bob, 14, 2, '#fde047');
+      // Bright Taoist seal rune inscribed on bell face
+      px(c, 16, 13 + bob, 2, 7, '#fef08a');
+      px(c, 13, 15 + bob, 8, 2, '#fef08a');
+      px(c, 14, 19 + bob, 6, 1, '#fffbeb');
+      // Orbiting golden shimmer sparks
+      px(c, 7, 14 - bob, 2, 2, '#fef08a');
+      px(c, 25, 16 + bob, 2, 2, '#fef08a');
     };
 
-    const drawHuyetTienThuat = (c: CanvasRenderingContext2D, t: number) => {
-      drawBackdrop(c, t, '225, 29, 72', '#fb7185', 9);
-      const shift = Math.round(Math.sin(t * 5.8));
-      // Three crimson homing blood-needles streaking diagonally
-      const darts = [
-        { x: 6 + shift, y: 10 },
-        { x: 10 - shift, y: 16 },
-        { x: 6 + shift, y: 22 },
-      ];
-      for (const d of darts) {
-        px(c, d.x, d.y, 17, 3, '#4c0519');
-        px(c, d.x + 2, d.y + 1, 14, 1, '#e11d48');
-        px(c, d.x + 12, d.y, 6, 3, '#f43f5e');
-        px(c, d.x + 15, d.y + 1, 4, 1, '#ffe4e6');
-      }
-      // Blood seal halo behind needles
-      px(c, 8, 13, 4, 9, '#881337');
-      px(c, 9, 15, 2, 5, '#fda4af');
+    const drawThanHanhPhu = (c: CanvasRenderingContext2D, t: number) => {
+      drawBackdrop(c, t, '52, 211, 153', '#6ee7b7', 9);
+      const drift = Math.round(Math.sin(t * 6.0));
+      // Ancient dó-paper wind-stride talisman wrapped in swirling jade mountain winds
+      px(c, 11, 6, 12, 21, '#064e3b');
+      px(c, 12, 7, 10, 19, '#d9d0b8');
+      px(c, 13, 8, 8, 17, '#ece4ce');
+      // Calligraphic wind sigil in ink-jade
+      px(c, 15, 10, 4, 2, '#047857');
+      px(c, 14, 13, 6, 2, '#059669');
+      px(c, 16, 15, 2, 7, '#047857');
+      px(c, 14, 19, 6, 2, '#10b981');
+      // Sweeping emerald wind gusts wrapping around talisman
+      px(c, 5 + drift, 12, 9, 2, '#34d399');
+      px(c, 20 - drift, 16, 9, 2, '#6ee7b7');
+      px(c, 7 + drift, 22, 11, 2, '#a7f3d0');
+    };
+
+    const drawTranTaChu = (c: CanvasRenderingContext2D, t: number) => {
+      drawBackdrop(c, t, '239, 68, 68', '#f87171', 9);
+      const pulse = Math.round(Math.sin(t * 5.2));
+      // Vermilion Cinnabar Exorcism Talisman & Seal Stamp (Trấn Tà Chu Sa Chú)
+      px(c, 10, 5 + pulse, 14, 23, '#450a0a');
+      px(c, 11, 6 + pulse, 12, 21, '#dc2626');
+      px(c, 12, 7 + pulse, 10, 19, '#ef4444');
+      // Golden border and bold Chu-Sa exorcism calligraphy
+      px(c, 12, 7 + pulse, 10, 1, '#fde047');
+      px(c, 12, 25 + pulse, 10, 1, '#fde047');
+      px(c, 14, 10 + pulse, 6, 2, '#fef08a');
+      px(c, 16, 10 + pulse, 2, 12, '#fef08a');
+      px(c, 13, 15 + pulse, 8, 2, '#fffbeb');
+      px(c, 14, 20 + pulse, 6, 2, '#fde047');
+      // Radiating banishing sparks
+      px(c, 6, 13 - pulse, 3, 2, '#fde047');
+      px(c, 25, 18 + pulse, 3, 2, '#f87171');
     };
 
     const drawElementalEmber = (
@@ -1146,29 +1146,10 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
         });
       } else if (itemId in RANGED_WEAPON_DEFINITIONS) {
         renderRangedSprite(ctx, itemId as RangedWeaponId, t, GRID);
+      } else if (itemId in ARMOR_DEFINITIONS) {
+        renderArmorPreviewMannequin(ctx, itemId as ArmorId, t, resolvedArmorLevel, GRID);
       } else {
         switch (itemId) {
-          case 'chien_bao_lam_son':
-            renderArmorPreviewMannequin(ctx, 'chien_bao_lam_son', t, resolvedArmorLevel, GRID);
-            break;
-          case 'giap_sat_tran_nam':
-            renderArmorPreviewMannequin(ctx, 'giap_sat_tran_nam', t, resolvedArmorLevel, GRID);
-            break;
-          case 'giap_vay_giao_long':
-            renderArmorPreviewMannequin(ctx, 'giap_vay_giao_long', t, resolvedArmorLevel, GRID);
-            break;
-          case 'giap_vai_day_hanh_gia':
-            renderArmorPreviewMannequin(ctx, 'giap_vai_day_hanh_gia', t, resolvedArmorLevel, GRID);
-            break;
-          case 'giap_da_tho_san_nui_tan':
-            renderArmorPreviewMannequin(ctx, 'giap_da_tho_san_nui_tan', t, resolvedArmorLevel, GRID);
-            break;
-          case 'giap_sat_tuan_dinh_hau_le':
-            renderArmorPreviewMannequin(ctx, 'giap_sat_tuan_dinh_hau_le', t, resolvedArmorLevel, GRID);
-            break;
-          case 'trong_giap_ho_ve_den_tan':
-            renderArmorPreviewMannequin(ctx, 'trong_giap_ho_ve_den_tan', t, resolvedArmorLevel, GRID);
-            break;
           case 'nhan_ho_tam_dong_co':
             drawRingBand(ctx, t, '217, 148, 72', '#3d2410', '#8c5a2b', '#d9a45b', '#7f1d1d', '#dc2626', '#fca5a5');
             break;
@@ -1186,6 +1167,23 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
             break;
           case 'ngoc_boi_long_vuong':
             drawNgocBoiLongVuong(ctx, t);
+            break;
+          case 'ngoc_boi_thanh_am':
+            // Ngọc Bội Thanh Âm — glowing jade acoustic chime pendant with golden cord
+            drawBackdrop(ctx, t, '94, 234, 212', '#5eead4', 7);
+            px(ctx, 16, 4, 3, 4, '#d97706');
+            px(ctx, 12, 8, 11, 16, '#0f3d38');
+            px(ctx, 13, 9, 9, 14, '#14b8a6');
+            px(ctx, 14, 10, 7, 10, '#5eead4');
+            px(ctx, 16, 12, 3, 6, '#ecfeff');
+            px(ctx, 16, 24, 3, 4, '#f59e0b');
+            px(ctx, 15, 28, 5, 2, '#fde047');
+            break;
+          case 'nhan_hoa_am_ngoc_bich':
+            drawRingBand(ctx, t, '94, 234, 212', '#134e4a', '#14b8a6', '#99f6e4', '#0f766e', '#2dd4bf', '#f0fdfa');
+            break;
+          case 'hoa_tinh_ngoc_boi':
+            drawRingBand(ctx, t, '251, 146, 60', '#431407', '#c2410c', '#fdba74', '#7c2d12', '#f97316', '#fef08a');
             break;
           case 'binh_ho_lo':
             drawBinhHoLo(ctx, t);
@@ -1301,15 +1299,71 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
           case 'thuy_long_cuong_no':
             drawThuyLongCuongNo(ctx, t);
             break;
-          case 'loi_quang_chu':
-            drawLoiQuangChu(ctx, t);
+          case 'kim_cang_phu':
+            drawKimCangPhu(ctx, t);
             break;
-          case 'han_suong_tran':
-            drawHanSuongTran(ctx, t);
+          case 'than_hanh_phu':
+            drawThanHanhPhu(ctx, t);
             break;
-          case 'huyet_tien_thuat':
-            drawHuyetTienThuat(ctx, t);
+          case 'tran_ta_chu':
+            drawTranTaChu(ctx, t);
             break;
+          case 'thach_cam_chan_hon': {
+            // Thạch Cầm Chấn Hồn Khúc — floating stone lithophone bars with jade acoustic rings
+            drawBackdrop(ctx, t, '94, 234, 212', '#99f6e4', 8);
+            const bob = Math.round(Math.sin(t * 4));
+            px(ctx, 7, 15 + bob, 4, 11, '#0f766e');
+            px(ctx, 8, 16 + bob, 2, 9, '#5eead4');
+            px(ctx, 13, 11 - bob, 4, 15, '#115e59');
+            px(ctx, 14, 12 - bob, 2, 13, '#99f6e4');
+            px(ctx, 19, 13 + bob, 4, 13, '#0f766e');
+            px(ctx, 20, 14 + bob, 2, 11, '#5eead4');
+            px(ctx, 25, 16 - bob, 4, 10, '#115e59');
+            px(ctx, 26, 17 - bob, 2, 8, '#fde047');
+            px(ctx, 10, 7, 15, 2, '#ecfeff');
+            break;
+          }
+          case 'thanh_tam_tinh_thuy': {
+            // Thanh Tâm Tịnh Thủy Chú — luminous azure lotus droplet talisman
+            drawBackdrop(ctx, t, '56, 189, 248', '#bae6fd', 7);
+            const bob = Math.round(Math.sin(t * 3.5));
+            px(ctx, 11, 6 + bob, 13, 21, '#0c4a6e');
+            px(ctx, 12, 7 + bob, 11, 19, '#0284c7');
+            px(ctx, 13, 8 + bob, 9, 17, '#38bdf8');
+            px(ctx, 16, 11 + bob, 3, 9, '#e0f2fe');
+            px(ctx, 14, 15 + bob, 7, 4, '#ffffff');
+            px(ctx, 12, 7 + bob, 11, 1, '#fde047');
+            px(ctx, 12, 25 + bob, 11, 1, '#fde047');
+            break;
+          }
+          case 'thiet_bo_sam_phu': {
+            // Thiết Bố Sam Phù — bronze-gold iron-shirt shield talisman
+            drawBackdrop(ctx, t, '245, 158, 11', '#fde68a', 7);
+            const bob = Math.round(Math.sin(t * 3));
+            px(ctx, 9, 7 + bob, 17, 19, '#451a03');
+            px(ctx, 10, 8 + bob, 15, 17, '#b45309');
+            px(ctx, 12, 10 + bob, 11, 13, '#f59e0b');
+            px(ctx, 14, 12 + bob, 7, 9, '#fef08a');
+            px(ctx, 16, 14 + bob, 3, 5, '#78350f');
+            break;
+          }
+          case 'hoa_vu_ho_than_chu': {
+            // Hỏa Vũ Hộ Thân Chú — orbiting ring of blazing crimson-gold fire talismans
+            drawBackdrop(ctx, t, '249, 115, 22', '#fed7aa', 8);
+            const cx = 17;
+            const cy = 17;
+            px(ctx, cx - 3, cy - 3, 7, 7, '#7c2d12');
+            px(ctx, cx - 2, cy - 2, 5, 5, '#f97316');
+            px(ctx, cx - 1, cy - 1, 3, 3, '#fef08a');
+            for (let k = 0; k < 5; k++) {
+              const ang = t * 2.8 + (k * Math.PI * 2) / 5;
+              const ox = Math.round(cx + Math.cos(ang) * 9) - 2;
+              const oy = Math.round(cy + Math.sin(ang) * 9) - 2;
+              px(ctx, ox, oy, 4, 4, '#ea580c');
+              px(ctx, ox + 1, oy + 1, 2, 2, '#fef08a');
+            }
+            break;
+          }
           case 'tan_tro_manh_ba':
             drawBossSoulAsh(ctx, t, '74, 222, 128', '#22c55e', '#4ade80', '#dcfce7');
             break;
@@ -1321,6 +1375,9 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
             break;
           case 'tan_tro_thuy_tinh':
             drawBossSoulAsh(ctx, t, '34, 211, 238', '#0891b2', '#22d3ee', '#ecfeff');
+            break;
+          case 'tan_tro_moc_vuong':
+            drawBossSoulAsh(ctx, t, '249, 115, 22', '#9a3412', '#fb923c', '#fef08a');
             break;
           case 'than_hoa_nguc':
             drawElementalEmber(ctx, t, '234, 88, 12', '#7c2d12', '#ea580c', '#fed7aa');

@@ -4197,3 +4197,989 @@ export function renderThuyTinhRig(
   };
 }
 
+// =========================================================================
+// SECRET SUB-ZONE "THẠCH CẦM CỔ ĐỘNG": THẠCH LINH HỘ VỆ & THẠCH CẦM SƯ MẠC THANH ÂM
+// =========================================================================
+
+const TL_COL = {
+  stoneDark: hexToAbgr('#1f2a30'),
+  stoneBase: hexToAbgr('#405259'),
+  stoneHi: hexToAbgr('#728a94'),
+  backStone: darkenHex('#405259', 0.72),
+  mossDark: hexToAbgr('#14382c'),
+  mossHi: hexToAbgr('#34d399'),
+  jadeCore: hexToAbgr('#5eead4'),
+  jadeWhite: hexToAbgr('#ecfeff'),
+  goldTrim: hexToAbgr('#d4a84f'),
+  halberdShaft: hexToAbgr('#2b3840'),
+};
+
+export function renderThachLinhRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number; tipPos: Vec2 } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const walk = Math.abs(e.vx) > 6 ? Math.sin(time * 7.2 + e.x * 0.04) : 0;
+  const hover = Math.sin(time * 3.1 + e.x * 0.02) * 0.8;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const isStagger = e.state === 'staggered';
+
+  const hipX = isStagger ? -2 : isAttack ? 2.5 : 0;
+  const hipY = -15 + hover;
+  const chestX = hipX + (isWindup ? -2.2 : isAttack ? 3.5 : isStagger ? -3 : 0.6);
+  const chestY = hipY - 11;
+  const headX = chestX + 0.5;
+  const headY = chestY - 6.5;
+
+  // Back heavy stone leg
+  rig.fillCapsule(hipX - 2, hipY, hipX - 2.5 - walk * 3.5, -7, 2.0, TL_COL.backStone, TL_COL.stoneBase, TL_COL.stoneDark);
+  rig.fillCapsule(hipX - 2.5 - walk * 3.5, -7, hipX - 2 - walk * 5, -1, 1.8, TL_COL.stoneDark, TL_COL.backStone, TL_COL.stoneDark);
+
+  // Back stone arm
+  rig.fillCapsule(chestX - 3, chestY, chestX - 5, chestY + 8, 1.8, TL_COL.backStone, TL_COL.stoneBase, TL_COL.stoneDark);
+
+  // Carved limestone & moss-draped armored torso with glowing jade rune core
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 4.4, TL_COL.stoneBase, TL_COL.stoneHi, TL_COL.stoneDark);
+  // Moss drape on shoulder & waist
+  rig.fillCapsule(chestX - 4, chestY - 2, chestX - 1, chestY + 2, 1.6, TL_COL.mossDark, TL_COL.mossHi, TL_COL.stoneDark);
+  rig.fillCapsule(hipX - 3.5, hipY, hipX + 3.5, hipY, 1.3, TL_COL.goldTrim, TL_COL.stoneHi, TL_COL.stoneDark);
+  // Glowing turquoise-jade crystal chest core
+  rig.fillCircle(chestX + 1.2, chestY + 3, 1.8, TL_COL.jadeCore, TL_COL.jadeWhite);
+
+  // Front stone leg
+  rig.fillCapsule(hipX + 2, hipY, hipX + 2.5 + walk * 3.5, -7, 2.1, TL_COL.stoneBase, TL_COL.stoneHi, TL_COL.stoneDark);
+  rig.fillCapsule(hipX + 2.5 + walk * 3.5, -7, hipX + 2.8 + walk * 5, -1, 1.9, TL_COL.stoneBase, TL_COL.stoneHi, TL_COL.stoneDark);
+
+  // Carved stone guardian helm with jade crystal crest
+  rig.fillCircle(headX, headY, 3.4, TL_COL.stoneBase, TL_COL.stoneHi);
+  rig.fillCapsule(headX - 1, headY - 3, headX + 1, headY - 7.5, 1.3, TL_COL.jadeCore, TL_COL.jadeWhite, TL_COL.mossDark);
+  rig.setLocalPx(headX + 2, headY, TL_COL.jadeCore);
+  rig.setLocalPx(headX + 3, headY, TL_COL.jadeWhite);
+
+  // Front arm + Jade-Inlaid Stone Halberd (Thạch Kích)
+  const halberdAngle = isStagger
+    ? 0.9
+    : isWindup
+      ? -2.05
+      : isAttack
+        ? 0.35
+        : -0.65 + Math.sin(time * 2.4) * 0.08;
+  const shX = chestX + 2.6;
+  const shY = chestY - 0.5;
+  const handX = shX + Math.cos(halberdAngle * 0.65) * 7.5;
+  const handY = shY + Math.sin(halberdAngle * 0.65) * 7.5;
+  rig.fillCircle(shX, shY, 2.6, TL_COL.stoneHi, TL_COL.mossHi);
+  rig.fillCapsule(shX, shY, handX, handY, 1.8, TL_COL.stoneBase, TL_COL.stoneHi, TL_COL.stoneDark);
+
+  const dx = Math.cos(halberdAngle);
+  const dy = Math.sin(halberdAngle);
+  const px = -dy;
+  const py = dx;
+  const buttX = handX - dx * 9;
+  const buttY = handY - dy * 9;
+  const tipX = handX + dx * 24;
+  const tipY = handY + dy * 24;
+  rig.fillCapsule(buttX, buttY, tipX, tipY, 1.0, TL_COL.halberdShaft, TL_COL.stoneHi, TL_COL.stoneDark);
+  // Broad jade-edged stone halberd axe-blade
+  rig.fillQuad(
+    { x: handX + dx * 14, y: handY + dy * 14 },
+    { x: handX + dx * 21, y: handY + dy * 21 },
+    { x: handX + dx * 19 + px * 5.8, y: handY + dy * 19 + py * 5.8 },
+    { x: handX + dx * 13 + px * 4.5, y: handY + dy * 13 + py * 4.5 },
+    TL_COL.jadeCore,
+    TL_COL.stoneDark,
+  );
+  rig.fillCircle(tipX, tipY, 1.3, TL_COL.jadeCore, TL_COL.jadeWhite);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  if (isAttack && variant === 'normal') {
+    ctx.save();
+    ctx.translate(cx, bottomY - 20);
+    ctx.scale(e.facing, 1);
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.78)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(4, 0, 26, -1.1, 0.85);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(236, 254, 255, 0.92)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  return {
+    topY: bottomY + headY - 10,
+    tipPos: {
+      x: cx + e.facing * tipX,
+      y: bottomY + tipY,
+    },
+  };
+}
+
+const MTA_COL = {
+  robeDark: hexToAbgr('#0b2429'),
+  robeBase: hexToAbgr('#124952'),
+  robeHi: hexToAbgr('#22848f'),
+  robeMist: hexToAbgr('#5eead4'),
+  backRobe: darkenHex('#124952', 0.72),
+  goldDark: hexToAbgr('#6b4f1b'),
+  goldBase: hexToAbgr('#c79a40'),
+  goldHi: hexToAbgr('#fce797'),
+  skin: hexToAbgr('#d5e3e0'),
+  skinShade: hexToAbgr('#8ea3a0'),
+  blindfold: hexToAbgr('#f0fdfa'),
+  blindfoldShade: hexToAbgr('#99f6e4'),
+  hair: hexToAbgr('#131b24'),
+  malletShaft: hexToAbgr('#5e3d22'),
+  malletJade: hexToAbgr('#2dd4bf'),
+  malletGlow: hexToAbgr('#ecfeff'),
+  rackWood: hexToAbgr('#3b2316'),
+  rackGold: hexToAbgr('#d4a64a'),
+  slabDark: hexToAbgr('#1e2b33'),
+  slabBase: hexToAbgr('#3c525e'),
+  slabHi: hexToAbgr('#6d8c9c'),
+  slabLit: hexToAbgr('#5eead4'),
+};
+
+function drawDanDaInstrument(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  baseY: number,
+  time: number,
+  activeNoteBar: number,
+  isPhase2: boolean,
+  peaceful = false,
+) {
+  ctx.save();
+  // Soft cyan-jade acoustic resonance glow beneath the lithophone rack
+  const glowR = isPhase2 ? 42 : 30;
+  const g = ctx.createRadialGradient(centerX, baseY - 6, 3, centerX, baseY - 6, glowR);
+  g.addColorStop(0, peaceful ? 'rgba(94, 234, 212, 0.24)' : isPhase2 ? 'rgba(56, 189, 248, 0.42)' : 'rgba(45, 212, 191, 0.28)');
+  g.addColorStop(1, 'rgba(6, 30, 36, 0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(centerX, baseY - 6, glowR, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Carved dragon-lacquer wooden trestle frame (Giá Đàn Đá Chạm Rồng)
+  const frameW = 54;
+  const leftX = Math.round(centerX - frameW / 2);
+  const rightX = Math.round(centerX + frameW / 2);
+  ctx.fillStyle = '#2d1910';
+  ctx.fillRect(leftX + 3, baseY - 12, 4, 12);
+  ctx.fillRect(rightX - 7, baseY - 12, 4, 12);
+  // Curved crossbeam with antique gold filigree
+  ctx.fillStyle = '#4a291a';
+  ctx.fillRect(leftX, baseY - 13, frameW, 4);
+  ctx.fillStyle = '#d4a64a';
+  ctx.fillRect(leftX + 2, baseY - 12, frameW - 4, 1);
+  // Upturned carved dragon finials at both ends
+  ctx.fillStyle = '#b88635';
+  ctx.fillRect(leftX - 3, baseY - 16, 4, 4);
+  ctx.fillRect(leftX - 4, baseY - 18, 2, 3);
+  ctx.fillRect(rightX - 1, baseY - 16, 4, 4);
+  ctx.fillRect(rightX + 2, baseY - 18, 2, 3);
+
+  // 10 Graduated Ancient Dark-Slate Stone Lithophone Bars (10 Thanh Đàn Đá Cổ)
+  for (let i = 0; i < 10; i++) {
+    const bx = leftX + 4 + i * 4.8;
+    const barH = 12 - i * 0.58; // long bass slabs on left, short treble slabs on right
+    const isStruck = activeNoteBar === i || (peaceful && Math.floor(time * 1.4) % 10 === i);
+    const vib = isStruck ? Math.sin(time * 48) * 0.9 : 0;
+    const topY = Math.round(baseY - 13 - barH + vib);
+
+    ctx.fillStyle = isStruck ? '#2dd4bf' : '#1e2c36';
+    ctx.fillRect(Math.round(bx), topY, 3.6, Math.round(barH));
+    ctx.fillStyle = isStruck ? '#ecfeff' : '#587485';
+    ctx.fillRect(Math.round(bx) + 1, topY + 1, 1.5, Math.max(2, Math.round(barH - 3)));
+
+    if (isStruck) {
+      // Shimmering musical chime ring radiating off the struck stone bar!
+      ctx.strokeStyle = isPhase2 ? 'rgba(125, 211, 252, 0.85)' : 'rgba(94, 234, 212, 0.82)';
+      ctx.lineWidth = 1.2;
+      const rad = 4 + ((time * 18) % 9);
+      ctx.beginPath();
+      ctx.arc(bx + 1.8, topY + 2, rad, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+export function renderMacThanhAmRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number; malletTip: Vec2 } {
+  const rig = getBossRigCanvas();
+  rig.clear();
+
+  const isP2 = Boolean(e.phase2Triggered);
+  const isDying = e.state === 'dead';
+  const isStagger = e.state === 'staggered';
+  const isCounterStance = (e.counterStanceTimer ?? 0) > 0;
+  const activeNoteBar = e.activeNoteBar ?? -1;
+
+  const hover = isDying ? 8 : Math.sin(time * (isP2 ? 4.4 : 2.9)) * 3.2 - 5;
+  const hipX = isStagger ? -2.5 : 0;
+  const hipY = -17 + hover;
+  const chestX = hipX + (e.state === 'windup' ? -2.4 : e.state === 'attack' ? 2.6 : 0);
+  const chestY = hipY - 13;
+  const headX = chestX + 0.5;
+  const headY = chestY - 7.5;
+
+  // Flowing tattered jade-and-gold silk hem & long trailing court-musician sleeves
+  const sway = Math.sin(time * (isP2 ? 6.0 : 3.4)) * 3.0;
+  rig.fillQuad(
+    { x: hipX - 6, y: hipY - 1 },
+    { x: hipX + 6, y: hipY - 1 },
+    { x: hipX + 9 + sway * 0.5, y: -3 + hover },
+    { x: hipX - 11 + sway, y: -2 + hover },
+    MTA_COL.robeBase,
+    MTA_COL.robeDark,
+  );
+  // Gold embroidered silk border along bottom hem
+  rig.fillCapsule(hipX - 10 + sway, -3 + hover, hipX + 8 + sway * 0.5, -3 + hover, 0.9, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+  // Floating ethereal mist ribbon behind shoulders (Dải lụa cổ nhạc)
+  rig.fillCapsule(chestX - 4, chestY - 2, chestX - 13 + sway, chestY - 8 + Math.cos(time * 4) * 3, 1.3, MTA_COL.robeHi, MTA_COL.robeMist, MTA_COL.robeDark);
+  rig.fillCapsule(chestX - 13 + sway, chestY - 8 + Math.cos(time * 4) * 3, chestX - 17 + sway * 1.2, chestY + 2, 1.0, MTA_COL.robeBase, MTA_COL.robeMist, MTA_COL.robeDark);
+
+  // Torso — Áo Giao Lĩnh Ngọc Bích (ancient Đại Việt cross-collar silk robe)
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 4.4, MTA_COL.robeBase, MTA_COL.robeHi, MTA_COL.robeDark);
+  // Cross-collar gold trim & jade waist sash
+  rig.fillCapsule(chestX - 2.5, chestY - 1, chestX + 2.8, chestY + 4.5, 0.95, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+  rig.fillCapsule(hipX - 4.5, hipY - 0.5, hipX + 4.5, hipY - 0.5, 1.25, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+  rig.fillCircle(hipX + 1, hipY, 1.5, MTA_COL.malletJade, MTA_COL.malletGlow);
+
+  // Back conducting arm + Left Jade Mallet (Dùi Ngọc Trái)
+  const strikeBeat = e.state === 'attack' ? Math.sin(time * 22) : Math.sin(time * 4.5) * 0.35;
+  const backAngle = isCounterStance
+    ? -0.2
+    : e.state === 'windup'
+      ? -1.65
+      : -0.65 + strikeBeat * 0.65;
+  const backShX = chestX - 3.2;
+  const backShY = chestY - 1;
+  const backHandX = backShX + Math.cos(backAngle) * 8.5;
+  const backHandY = backShY + Math.sin(backAngle) * 8.5;
+  rig.fillCapsule(backShX, backShY, backHandX, backHandY, 1.9, MTA_COL.backRobe, MTA_COL.robeHi, MTA_COL.robeDark);
+  // Left Dùi Ngọc
+  const m1TipX = backHandX + Math.cos(backAngle + 0.35) * 10;
+  const m1TipY = backHandY + Math.sin(backAngle + 0.35) * 10;
+  rig.fillCapsule(backHandX, backHandY, m1TipX, m1TipY, 0.75, MTA_COL.malletShaft, MTA_COL.goldBase, MTA_COL.robeDark);
+  rig.fillCircle(m1TipX, m1TipY, 1.9, MTA_COL.malletJade, MTA_COL.malletGlow);
+
+  // Head — Serene Blindfolded Court Musician (Bịt Mắt Lụa Trắng + Trâm Cài Ngọc Cổ)
+  rig.fillCircle(headX, headY, 3.4, MTA_COL.skin, MTA_COL.skinShade);
+  // Dark traditional topknot hair + antique gold-jade crown pin (Trâm Ngọc)
+  rig.fillCircle(headX - 0.6, headY - 3.2, 2.3, MTA_COL.hair, MTA_COL.robeDark);
+  rig.fillCapsule(headX - 4.2, headY - 4.2, headX + 3.4, headY - 4.2, 0.75, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+  rig.fillCircle(headX, headY - 5.2, 1.4, MTA_COL.malletJade, MTA_COL.malletGlow);
+  // White silk blindfold wrapped across eyes with fluttering tails behind head!
+  rig.fillCapsule(headX - 3.2, headY - 0.4, headX + 3.4, headY - 0.4, 1.15, MTA_COL.blindfold, MTA_COL.malletGlow, MTA_COL.blindfoldShade);
+  rig.fillCapsule(headX - 3.2, headY - 0.4, headX - 9.5 + sway * 0.6, headY + 1.5, 0.85, MTA_COL.blindfold, MTA_COL.malletGlow, MTA_COL.blindfoldShade);
+
+  // Front conducting arm + Right Jade Mallet (Dùi Ngọc Phải)
+  const frontAngle = isCounterStance
+    ? 0.25
+    : e.bossMove === 'mac_thien_dia' && e.state === 'windup'
+      ? -1.57
+      : e.state === 'windup'
+        ? -1.9
+        : e.state === 'attack'
+          ? 0.25 - strikeBeat * 0.75
+          : -0.45 - strikeBeat * 0.35;
+  const shX = chestX + 3.0;
+  const shY = chestY - 1.0;
+  const handX = shX + Math.cos(frontAngle) * 9.0;
+  const handY = shY + Math.sin(frontAngle) * 9.0;
+  rig.fillCapsule(shX, shY, handX, handY, 2.1, MTA_COL.robeBase, MTA_COL.robeHi, MTA_COL.robeDark);
+  // Long draping silk sleeve underarm
+  rig.fillQuad(
+    { x: shX, y: shY + 1 },
+    { x: handX, y: handY + 1 },
+    { x: handX - 2, y: handY + 7 },
+    { x: shX - 2, y: shY + 5 },
+    MTA_COL.robeBase,
+    MTA_COL.robeDark,
+  );
+  const m2TipX = handX + Math.cos(frontAngle + 0.15) * 11;
+  const m2TipY = handY + Math.sin(frontAngle + 0.15) * 11;
+  rig.fillCapsule(handX, handY, m2TipX, m2TipY, 0.8, MTA_COL.malletShaft, MTA_COL.goldBase, MTA_COL.robeDark);
+  rig.fillCircle(m2TipX, m2TipY, 2.1, MTA_COL.malletJade, MTA_COL.malletGlow);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+
+  // Phase 2: 6 Giant Levitating Lithophone Slabs floating in a grand semicircle behind Mạc Thanh Âm!
+  if (isP2 && !isDying && variant === 'normal') {
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const ang = -Math.PI + ((i + 0.5) / 6) * Math.PI;
+      const orbitR = 52 + Math.sin(time * 2.5 + i * 1.1) * 4;
+      const sx = cx + Math.cos(ang) * orbitR;
+      const sy = bottomY - 26 + Math.sin(ang) * (orbitR * 0.65) + Math.sin(time * 3.8 + i) * 3;
+      const isLit = Math.floor(time * 5) % 6 === i || e.bossMove === 'mac_thien_dia';
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(ang + Math.PI * 0.5);
+      ctx.fillStyle = isLit ? 'rgba(56, 189, 248, 0.88)' : 'rgba(30, 58, 72, 0.85)';
+      ctx.fillRect(-3.5, -11, 7, 22);
+      ctx.strokeStyle = isLit ? '#e0f2fe' : '#5eead4';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(-3.5, -11, 7, 22);
+      ctx.restore();
+    }
+    // Ethereal mist-echo silhouette trailing gently in Phase 2
+    ctx.globalAlpha = 0.24;
+    rig.finalizeAndDraw(ctx, Math.round(cx - e.facing * 12), bottomY - 2, e.facing, 'normal');
+    ctx.restore();
+  }
+
+  // Draw the boss spirit body
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Draw the ornate carved-dragon 10-bar Đàn Đá Cổ floating right in front of / beneath his hands!
+  if (!isDying && variant === 'normal') {
+    const danDaY = bottomY + Math.round(hover * 0.45) - 2;
+    drawDanDaInstrument(ctx, cx + e.facing * 4, danDaY, time, activeNoteBar, isP2, false);
+
+    // Move 4: 4 Orbiting Carved Stone Slabs shield (`mac_cam_vay`)
+    if ((e.orbitSlabsTimer ?? 0) > 0) {
+      ctx.save();
+      for (let s = 0; s < 4; s++) {
+        const a = time * 4.4 + (s * Math.PI) / 2;
+        const ox = cx + Math.cos(a) * 34;
+        const oy = bottomY - 26 + Math.sin(a) * 20;
+        ctx.save();
+        ctx.translate(ox, oy);
+        ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = '#334e5c';
+        ctx.fillRect(-3, -9, 6, 18);
+        ctx.fillStyle = '#5eead4';
+        ctx.fillRect(-1.5, -7, 3, 14);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // Move 7: Meditative Listening Stance ("Thế Thính Âm" — `mac_phan_chan`)
+    if (isCounterStance) {
+      ctx.save();
+      const pulse = 0.55 + Math.sin(time * 12) * 0.3;
+      ctx.strokeStyle = `rgba(250, 204, 21, ${pulse.toFixed(2)})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.arc(cx, bottomY - 28, 30 + Math.sin(time * 8) * 3, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = `rgba(94, 234, 212, ${(pulse * 0.85).toFixed(2)})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(cx, bottomY - 28, 22, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Move 5: Piercing Horizontal Sonic-Beam Telegraph Line (`mac_doan_hon`)
+    if ((e.beamTelegraphTimer ?? 0) > 0) {
+      const targetY = e.beamTargetY ?? bottomY - 24;
+      const startX = cx + e.facing * 18;
+      const endX = startX + e.facing * 420;
+      const flash = 0.45 + Math.abs(Math.sin(time * 28)) * 0.5;
+      ctx.save();
+      ctx.strokeStyle = `rgba(125, 211, 252, ${flash.toFixed(2)})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 5]);
+      ctx.beginPath();
+      ctx.moveTo(startX, targetY);
+      ctx.lineTo(endX, targetY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.9)';
+      ctx.beginPath();
+      ctx.arc(startX, targetY, 4 + Math.sin(time * 30) * 1.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  return {
+    topY: bottomY + headY - 14,
+    malletTip: {
+      x: cx + e.facing * m2TipX,
+      y: bottomY + m2TipY,
+    },
+  };
+}
+
+/** Peaceful friendly Nhạc Sư Mạc Thanh Âm seated/standing beside his restored 10-bar Đàn Đá Cổ inside Đền Tản Viên */
+export function renderMacThanhAmNpcRig(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  floorY: number,
+  time: number,
+) {
+  const rig = getBossRigCanvas();
+  rig.clear();
+
+  const sway = Math.sin(time * 1.8) * 1.4;
+  const gentleStrike = Math.sin(time * 2.8) * 0.45;
+  const hipX = -4;
+  const hipY = -14;
+  const chestX = hipX + 1;
+  const chestY = hipY - 12;
+  const headX = chestX + 0.5;
+  const headY = chestY - 7;
+
+  // Flowing serene jade-and-gold court robes
+  rig.fillQuad(
+    { x: hipX - 5.5, y: hipY - 1 },
+    { x: hipX + 5.5, y: hipY - 1 },
+    { x: hipX + 7, y: -1 },
+    { x: hipX - 7 + sway * 0.5, y: -1 },
+    MTA_COL.robeBase,
+    MTA_COL.robeDark,
+  );
+  rig.fillCapsule(hipX - 6.5, -1.5, hipX + 6.5, -1.5, 0.85, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 4.1, MTA_COL.robeBase, MTA_COL.robeHi, MTA_COL.robeDark);
+  rig.fillCapsule(chestX - 2, chestY - 1, chestX + 2.5, chestY + 4, 0.9, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+  rig.fillCapsule(hipX - 4, hipY - 0.5, hipX + 4, hipY - 0.5, 1.15, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+
+  // Serene blindfolded head with gold-jade hairpin
+  rig.fillCircle(headX, headY, 3.2, MTA_COL.skin, MTA_COL.skinShade);
+  rig.fillCircle(headX - 0.5, headY - 3, 2.2, MTA_COL.hair, MTA_COL.robeDark);
+  rig.fillCapsule(headX - 3.8, headY - 4, headX + 3.0, headY - 4, 0.7, MTA_COL.goldBase, MTA_COL.goldHi, MTA_COL.goldDark);
+  rig.fillCircle(headX, headY - 4.9, 1.2, MTA_COL.malletJade, MTA_COL.malletGlow);
+  rig.fillCapsule(headX - 3, headY - 0.4, headX + 3.2, headY - 0.4, 1.05, MTA_COL.blindfold, MTA_COL.malletGlow, MTA_COL.blindfoldShade);
+  rig.fillCapsule(headX - 3, headY - 0.4, headX - 7 + sway, headY + 1.5, 0.75, MTA_COL.blindfold, MTA_COL.malletGlow, MTA_COL.blindfoldShade);
+
+  // Gentle arms playing the restored Đàn Đá Cổ
+  const armAngle = -0.15 + gentleStrike;
+  const handX = chestX + 3 + Math.cos(armAngle) * 8;
+  const handY = chestY + Math.sin(armAngle) * 8;
+  rig.fillCapsule(chestX + 2.5, chestY - 0.5, handX, handY, 1.9, MTA_COL.robeBase, MTA_COL.robeHi, MTA_COL.robeDark);
+  const tipX = handX + Math.cos(armAngle + 0.4) * 9;
+  const tipY = handY + Math.sin(armAngle + 0.4) * 9;
+  rig.fillCapsule(handX, handY, tipX, tipY, 0.7, MTA_COL.malletShaft, MTA_COL.goldBase, MTA_COL.robeDark);
+  rig.fillCircle(tipX, tipY, 1.7, MTA_COL.malletJade, MTA_COL.malletGlow);
+
+  rig.finalizeAndDraw(ctx, Math.round(centerX - 6), Math.round(floorY), 1, 'normal');
+
+  // Restored carved-dragon 10-bar Đàn Đá Cổ right in front of Nhạc Sư Mạc Thanh Âm
+  drawDanDaInstrument(ctx, Math.round(centerX + 20), Math.round(floorY), time, -1, false, true);
+
+  // Floating golden-jade chime motes rising peacefully from the instrument
+  ctx.save();
+  for (let i = 0; i < 4; i++) {
+    const p = (time * 0.45 + i * 0.25) % 1;
+    const mx = centerX + 8 + i * 8 + Math.sin(time * 2.2 + i) * 3;
+    const my = floorY - 22 - p * 26;
+    ctx.fillStyle = i % 2 === 0 ? `rgba(94, 234, 212, ${(1 - p) * 0.75})` : `rgba(252, 231, 151, ${(1 - p) * 0.72})`;
+    ctx.fillRect(Math.round(mx), Math.round(my), 2, 2);
+  }
+  ctx.restore();
+}
+
+// ============================================================================
+// ACT 2 - ZONE 4: RỪNG THIÊNG CHÁY RỤI — 2D PROCEDURAL SKELETAL RIGS
+// 1. Mộc Tinh Khô Héo (Scorched Bark Spirit)
+// 2. Tàn Binh Hỏa Ngục (Charred Vanguard Halberdier & Ember-Bomber)
+// 3. Yêu Cây Gai Độc (Subterranean Thorny Root-Beast)
+// 4. Hỏa Quỷ Tướng Quân – Chu Xích Viêm (Mini-Boss)
+// 5. Cổ Thụ Thành Tinh – Mộc Vương Thần Mộc (Colossal Major Boss)
+// ============================================================================
+
+const Z4_WOOD_COL = {
+  barkDark: hexToAbgr('#1b110d'),
+  barkBase: hexToAbgr('#332018'),
+  barkMid: hexToAbgr('#4f3225'),
+  barkChar: hexToAbgr('#140c0a'),
+  ashHi: hexToAbgr('#785e52'),
+  emberCore: hexToAbgr('#ff7b29'),
+  emberBright: hexToAbgr('#fde047'),
+  emberRed: hexToAbgr('#dc2626'),
+  sapDark: hexToAbgr('#4c0519'),
+  sapCore: hexToAbgr('#d946ef'),
+  sapLight: hexToAbgr('#f0abfc'),
+  sapCrimson: hexToAbgr('#f43f5e'),
+  thornDark: hexToAbgr('#261411'),
+  thornTip: hexToAbgr('#a3e635'),
+  ironRust: hexToAbgr('#6b4738'),
+  ironHi: hexToAbgr('#a89080'),
+  steelBright: hexToAbgr('#e2e8f0'),
+  bronzeDark: hexToAbgr('#b45309'),
+  bronzeGold: hexToAbgr('#f59e0b'),
+  yellowHi: hexToAbgr('#fef08a'),
+  white: hexToAbgr('#ffffff'),
+};
+
+const Z4_FIRE_ARMOR_COL = {
+  black: hexToAbgr('#0a0707'),
+  charDark: hexToAbgr('#1a1110'),
+  bronzeBase: hexToAbgr('#573623'),
+  bronzeHi: hexToAbgr('#9e6234'),
+  moltenCrack: hexToAbgr('#ff6b1a'),
+  moltenBright: hexToAbgr('#fef08a'),
+  capeDark: hexToAbgr('#450a0a'),
+  capeBase: hexToAbgr('#991b1b'),
+  capeHi: hexToAbgr('#ef4444'),
+  steelBase: hexToAbgr('#475569'),
+  steelHi: hexToAbgr('#cbd5e1'),
+  white: hexToAbgr('#ffffff'),
+};
+
+// 1. MỘC TINH KHÔ HÉO — Scorched withered bark spirit with glowing amber fissures & whipping branch claws
+export function renderMocTinhKhoHeoRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' | 'ghost' | 'silver' = 'normal',
+): { topY: number; tipPos: { x: number; y: number } } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const footX = 0;
+  const footY = 0;
+  const isMoving = Math.abs(e.vx) > 8 && e.state !== 'dying';
+  const stride = isMoving ? Math.sin(time * 9.5 + e.x * 0.05) : 0;
+  const breath = Math.sin(time * 3.4 + e.x * 0.04) * 1.1;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const isDying = e.state === 'dying';
+  const collapse = isDying ? Math.max(0, Math.min(1, 1 - e.stateTimer / 0.55)) : 0;
+
+  const hipX = footX + (isAttack ? 4 : isWindup ? -3 : 0);
+  const hipY = footY - 14 + breath * 0.4 + collapse * 13;
+  const chestX = hipX + (isAttack ? 4.5 : isWindup ? -3.5 : 1.5);
+  const chestY = hipY - 12 + collapse * 5;
+  const headX = chestX + 2;
+  const headY = chestY - 7;
+
+  // Back gnarled root-leg
+  rig.fillCapsule(hipX - 2, hipY, footX - 4 - stride * 5, footY - 1, 2.1, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkChar);
+  // Front gnarled root-leg
+  rig.fillCapsule(hipX + 2, hipY, footX + 4 + stride * 5, footY - 1, 2.3, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkDark);
+
+  // Back whipping branch arm
+  const bArmA = isWindup ? -2.3 : isAttack ? -0.2 : 0.6 + stride * 0.3;
+  const bHandX = chestX - 3 + Math.cos(bArmA) * 12;
+  const bHandY = chestY + Math.sin(bArmA) * 10;
+  rig.fillCapsule(chestX - 2, chestY, bHandX, bHandY, 1.8, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkChar);
+
+  // Split charred torso with glowing smoldering ember crack inside
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 5.2, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(hipX + 1, hipY - 2, chestX + 1, chestY + 1, 1.4, Z4_WOOD_COL.emberCore, Z4_WOOD_COL.emberBright, Z4_WOOD_COL.emberRed);
+
+  // Crown antlers / charred twigs
+  rig.fillCapsule(headX - 2, headY - 2, headX - 8, headY - 10, 1.1, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.ashHi, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(headX + 1, headY - 2, headX + 7, headY - 11, 1.2, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.ashHi, Z4_WOOD_COL.barkChar);
+  rig.fillCircle(headX, headY, 4.3, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid);
+  // Glowing amber-orange spirit eye
+  rig.fillCircle(headX + 2.2, headY - 0.5, 1.35, Z4_WOOD_COL.emberBright, Z4_WOOD_COL.white);
+
+  // Front elongated whipping branch claw
+  const fArmA = isWindup ? -2.0 : isAttack ? 0.15 : 0.45 - stride * 0.35;
+  const elbowX = chestX + 3 + Math.cos(fArmA) * 8;
+  const elbowY = chestY + Math.sin(fArmA) * 7;
+  const clawX = elbowX + Math.cos(fArmA + (isAttack ? 0.15 : 0.4)) * 11;
+  const clawY = elbowY + Math.sin(fArmA + (isAttack ? 0.15 : 0.4)) * 9;
+  rig.fillCapsule(chestX + 2, chestY, elbowX, elbowY, 2.0, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(elbowX, elbowY, clawX, clawY, 1.4, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.emberCore, Z4_WOOD_COL.barkChar);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return {
+    topY: bottomY - 40,
+    tipPos: { x: cx + e.facing * clawX, y: bottomY + clawY },
+  };
+}
+
+// 2. TÀN BINH HỎA NGỤC — Charred Đại Việt vanguard soldier with burning halberd & ember bombs
+export function renderTanBinhHoaNgucRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' | 'ghost' | 'silver' = 'normal',
+): { topY: number; tipPos: { x: number; y: number } } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const footX = 0;
+  const footY = 0;
+  const isMoving = Math.abs(e.vx) > 8 && e.state !== 'dying';
+  const stride = isMoving ? Math.sin(time * 10 + e.x * 0.05) : 0;
+  const breath = Math.sin(time * 3.8 + e.x * 0.03) * 0.8;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const isDying = e.state === 'dying';
+  const collapse = isDying ? Math.max(0, Math.min(1, 1 - e.stateTimer / 0.55)) : 0;
+
+  const hipX = footX + (isAttack ? 4 : isWindup ? -3 : 0);
+  const hipY = footY - 14 + collapse * 13;
+  const chestX = hipX + (isAttack ? 3 : isWindup ? -2 : 0.8);
+  const chestY = hipY - 11 + breath + collapse * 5;
+  const headX = chestX + 0.8;
+  const headY = chestY - 7;
+
+  // Tattered scorched crimson cape fluttering behind
+  const capeSway = Math.sin(time * 7 + e.x) * 2.5;
+  rig.fillCapsule(chestX - 2, chestY, hipX - 8 + capeSway, hipY + 5, 3.0, Z4_FIRE_ARMOR_COL.capeDark, Z4_FIRE_ARMOR_COL.capeBase, Z4_FIRE_ARMOR_COL.charDark);
+
+  // Legs in charred lamellar greaves
+  rig.fillCapsule(hipX - 2, hipY, footX - 4 - stride * 5, footY - 1, 2.3, Z4_FIRE_ARMOR_COL.charDark, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.black);
+  rig.fillCapsule(hipX + 2, hipY, footX + 4 + stride * 5, footY - 1, 2.5, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+
+  // Scorched brigandine torso with ember-cracked chestplate
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 5.0, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+  rig.fillCapsule(chestX - 2, chestY + 2, chestX + 3, chestY - 1, 1.0, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.capeBase);
+
+  // Charred conical Vietnamese soldier helm (Mũ Đinh Tự cháy sém) + glowing ash eyes
+  rig.fillCircle(headX, headY, 3.8, Z4_FIRE_ARMOR_COL.charDark, Z4_FIRE_ARMOR_COL.bronzeBase);
+  rig.fillCapsule(headX - 5, headY - 2.5, headX + 5, headY - 2.5, 1.5, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+  rig.fillCapsule(headX, headY - 3, headX, headY - 7.5, 1.4, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.charDark);
+  rig.fillCircle(headX + 2, headY - 0.5, 1.1, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.white);
+
+  // Burning Halberd (Kích Cháy)
+  const wAngle = isWindup ? -1.85 : isAttack ? 0.12 : -0.45 + stride * 0.18;
+  const gripX = chestX + 4 + Math.cos(wAngle) * 4;
+  const gripY = chestY + 1 + Math.sin(wAngle) * 4;
+  const buttX = gripX - Math.cos(wAngle) * 10;
+  const buttY = gripY - Math.sin(wAngle) * 10;
+  const tipX = gripX + Math.cos(wAngle) * 20;
+  const tipY = gripY + Math.sin(wAngle) * 20;
+
+  rig.fillCapsule(buttX, buttY, tipX, tipY, 1.0, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.ashHi, Z4_WOOD_COL.barkChar);
+  // Halberd spear blade + crescent axe-lug blazing with embers
+  rig.fillCapsule(tipX - Math.cos(wAngle) * 5, tipY - Math.sin(wAngle) * 5, tipX + Math.cos(wAngle) * 5, tipY + Math.sin(wAngle) * 5, 1.7, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.capeBase);
+  rig.fillCircle(tipX - Math.sin(wAngle) * 3, tipY + Math.cos(wAngle) * 3, 2.2, Z4_FIRE_ARMOR_COL.steelBase, Z4_FIRE_ARMOR_COL.moltenBright);
+  // Front gauntleted arm holding shaft
+  rig.fillCapsule(chestX + 1.5, chestY, gripX, gripY, 2.0, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return {
+    topY: bottomY - 40,
+    tipPos: { x: cx + e.facing * tipX, y: bottomY + tipY },
+  };
+}
+
+// 3. YÊU CÂY GAI ĐỘC — Hunched thorny root-beast lurking in ember caverns, firing ironwood needles & burrowing
+export function renderYeuCayGaiDocRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' | 'ghost' | 'silver' = 'normal',
+): { topY: number; tipPos: { x: number; y: number } } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const isBurrowed = (e.burrowTimer ?? 0) > 0 && e.state !== 'dying';
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+
+  if (isBurrowed) {
+    // Only erupting thorny mound and quivering spines visible above ash floor
+    const quiver = Math.sin(time * 28) * 1.2;
+    rig.fillCapsule(-8, -2, 8, -2, 3.8, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+    rig.fillCapsule(-5, -4, -8 + quiver, -11, 1.3, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.thornTip, Z4_WOOD_COL.barkChar);
+    rig.fillCapsule(0, -5, -quiver, -13, 1.4, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.emberCore, Z4_WOOD_COL.barkChar);
+    rig.fillCapsule(5, -4, 8 + quiver, -10, 1.3, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.thornTip, Z4_WOOD_COL.barkChar);
+    rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+    return { topY: bottomY - 14, tipPos: { x: cx, y: bottomY - 10 } };
+  }
+
+  const footX = 0;
+  const footY = 0;
+  const isMoving = Math.abs(e.vx) > 6 && e.state !== 'dying';
+  const scurry = isMoving ? Math.sin(time * 13 + e.x * 0.06) : 0;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const collapse = e.state === 'dying' ? Math.max(0, Math.min(1, 1 - e.stateTimer / 0.5)) : 0;
+
+  const bodyX = footX + (isAttack ? 3 : isWindup ? -3 : 0);
+  const bodyY = footY - 11 + collapse * 9;
+
+  // Spider-like crooked root-legs
+  rig.fillCapsule(bodyX - 4, bodyY + 2, footX - 10 - scurry * 4, footY - 1, 1.7, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(bodyX - 1, bodyY + 3, footX - 3 + scurry * 4, footY - 1, 1.8, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkDark);
+  rig.fillCapsule(bodyX + 3, bodyY + 2, footX + 9 - scurry * 4, footY - 1, 1.8, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkDark);
+
+  // Hunched bulbous thorny root carapace
+  rig.fillCapsule(bodyX - 6, bodyY + 1, bodyX + 6, bodyY - 2, 5.5, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+  // Row of poisoned crimson-lime back thorns bristling upward
+  const bristle = isWindup ? 3.5 : 0;
+  rig.fillCapsule(bodyX - 5, bodyY - 4, bodyX - 9, bodyY - 12 - bristle, 1.3, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.thornTip, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(bodyX - 1, bodyY - 5, bodyX - 2, bodyY - 15 - bristle, 1.5, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.emberCore, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(bodyX + 3, bodyY - 4, bodyX + 6, bodyY - 13 - bristle, 1.3, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.thornTip, Z4_WOOD_COL.barkChar);
+
+  // Maw / head shooting thorns forward
+  const headX = bodyX + 7;
+  const headY = bodyY - 1;
+  rig.fillCircle(headX, headY, 3.8, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkMid);
+  rig.fillCircle(headX + 1.8, headY - 1, 1.3, Z4_WOOD_COL.thornTip, Z4_WOOD_COL.white);
+  if (isWindup || isAttack) {
+    rig.fillCapsule(headX + 3, headY, headX + 11, headY, 1.2, Z4_WOOD_COL.thornTip, Z4_WOOD_COL.yellowHi, Z4_WOOD_COL.thornDark);
+  }
+
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return {
+    topY: bottomY - 30,
+    tipPos: { x: cx + e.facing * (headX + 8), y: bottomY + headY },
+  };
+}
+
+// 4. MINI-BOSS: HỎA QUỶ TƯỚNG QUÂN – CHU XÍCH VIÊM — Towering scorched Đại Việt general with flaming Trường Đao
+export function renderChuXichViemRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' | 'ghost' | 'silver' = 'normal',
+): { topY: number; bladeTip: { x: number; y: number } } {
+  const rig = getBossRigCanvas();
+  rig.clear();
+  const footX = 0;
+  const footY = 0;
+  const isMoving = Math.abs(e.vx) > 8 && e.state !== 'dying';
+  const stride = isMoving ? Math.sin(time * 9 + e.x * 0.04) : 0;
+  const breath = Math.sin(time * 3.4) * 1.1;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const isDying = e.state === 'dying';
+  const collapse = isDying ? Math.max(0, Math.min(1, 1 - e.stateTimer / 0.7)) : 0;
+  const move = e.bossMove;
+
+  const hipX = footX + (isAttack ? 6 : isWindup ? -4 : 0);
+  const hipY = footY - 19 + collapse * 17;
+  const chestX = hipX + (isAttack ? 5 : isWindup ? -3.5 : 1);
+  const chestY = hipY - 15 + breath + collapse * 7;
+  const headX = chestX + 1;
+  const headY = chestY - 9;
+
+  // Blazing tattered crimson general cloak streaming behind
+  const capeWave = Math.sin(time * 9) * 3.2;
+  rig.fillCapsule(chestX - 3, chestY - 1, hipX - 15 + capeWave, hipY + 11, 4.4, Z4_FIRE_ARMOR_COL.capeDark, Z4_FIRE_ARMOR_COL.capeBase, Z4_FIRE_ARMOR_COL.charDark);
+  rig.fillCapsule(hipX - 13 + capeWave, hipY + 9, hipX - 18 + capeWave * 1.2, hipY + 14, 2.2, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.capeBase);
+
+  // Heavy greaves with molten-cracked kneeguards
+  rig.fillCapsule(hipX - 3, hipY, footX - 6 - stride * 7, footY - 1, 3.2, Z4_FIRE_ARMOR_COL.charDark, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.black);
+  rig.fillCapsule(hipX + 3, hipY, footX + 6 + stride * 7, footY - 1, 3.4, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+
+  // Towering charred lamellar torso + spiked ember pauldrons
+  rig.fillCapsule(hipX, hipY, chestX, chestY, 6.8, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+  // Glowing molten magma veins cracking across chest armor
+  rig.fillCapsule(chestX - 3, chestY + 4, chestX + 4, chestY - 2, 1.3, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.capeBase);
+  rig.fillCircle(chestX - 4, chestY - 3, 4.0, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi);
+  rig.fillCircle(chestX + 4, chestY - 3, 4.2, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.moltenCrack);
+
+  // Horned Đại Việt demon-general helm (Mũ Tướng Xích Viêm) + blazing plume
+  rig.fillCircle(headX, headY, 4.8, Z4_FIRE_ARMOR_COL.charDark, Z4_FIRE_ARMOR_COL.bronzeBase);
+  rig.fillCapsule(headX - 5, headY - 3, headX + 5, headY - 3, 1.8, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+  rig.fillCapsule(headX - 2, headY - 4, headX - 7, headY - 11, 1.4, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.charDark);
+  rig.fillCapsule(headX + 2, headY - 4, headX + 7, headY - 11, 1.4, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.charDark);
+  // Blazing plume
+  rig.fillCapsule(headX, headY - 6, headX - 7 + capeWave * 0.5, headY - 13, 1.9, Z4_FIRE_ARMOR_COL.capeBase, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.moltenBright);
+  // Burning crimson-gold visor eyes
+  rig.fillCircle(headX + 2.6, headY - 0.5, 1.4, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.white);
+
+  // Colossal Flaming Trường Đao Hỏa Diệm
+  let swordAngle = -0.75 + stride * 0.14;
+  if (move === 'cxv_ember_dash') {
+    swordAngle = isWindup ? -2.6 : 0.05;
+  } else if (move === 'cxv_fire_slam') {
+    swordAngle = isWindup ? -1.85 : 0.65;
+  } else {
+    swordAngle = isWindup ? -2.15 : isAttack ? 0.32 : -0.75 + stride * 0.14;
+  }
+  const handX = chestX + 5 + Math.cos(swordAngle) * 5;
+  const handY = chestY + 1 + Math.sin(swordAngle) * 5;
+  const hiltX = handX - Math.cos(swordAngle) * 7;
+  const hiltY = handY - Math.sin(swordAngle) * 7;
+  const bladeMidX = handX + Math.cos(swordAngle) * 15;
+  const bladeMidY = handY + Math.sin(swordAngle) * 15;
+  const bladeTipX = handX + Math.cos(swordAngle) * 28;
+  const bladeTipY = handY + Math.sin(swordAngle) * 28;
+
+  // Hilt + fiery curved Trường Đao blade
+  rig.fillCapsule(hiltX, hiltY, handX + Math.cos(swordAngle) * 2, handY + Math.sin(swordAngle) * 2, 1.4, Z4_WOOD_COL.barkDark, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.black);
+  rig.fillCapsule(handX, handY, bladeMidX, bladeMidY, 2.3, Z4_FIRE_ARMOR_COL.steelBase, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.charDark);
+  rig.fillCapsule(bladeMidX, bladeMidY, bladeTipX, bladeTipY, 2.0, Z4_FIRE_ARMOR_COL.moltenCrack, Z4_FIRE_ARMOR_COL.moltenBright, Z4_FIRE_ARMOR_COL.capeBase);
+  // Front arm gripping sword
+  rig.fillCapsule(chestX + 2, chestY, handX, handY, 2.5, Z4_FIRE_ARMOR_COL.bronzeBase, Z4_FIRE_ARMOR_COL.bronzeHi, Z4_FIRE_ARMOR_COL.charDark);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return {
+    topY: bottomY - 56,
+    bladeTip: { x: cx + e.facing * bladeTipX, y: bottomY + bladeTipY },
+  };
+}
+
+// 5. MAJOR BOSS: CỔ THỤ THÀNH TINH – MỘC VƯƠNG THẦN MỘC
+// Colossal gnarled ancient banyan spirit with split bark torso exposing glowing Hắc Linh sap core,
+// embedded rusted ancient weapons, massive sweeping root-arms, thorny crown & Phase 2 fury!
+export function renderMocVuongRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' | 'ghost' | 'silver' = 'normal',
+): { topY: number; clawTip: { x: number; y: number } } {
+  const rig = getBossRigCanvas();
+  rig.clear();
+  const footX = 0;
+  const footY = 0;
+  const isPhase2 = Boolean(e.phase2Triggered);
+  const isMoving = Math.abs(e.vx) > 6 && e.state !== 'dying';
+  const stomp = isMoving ? Math.sin(time * 6.5) : 0;
+  const breath = Math.sin(time * 2.4) * 1.6;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const isDying = e.state === 'dying';
+  const collapse = isDying ? Math.max(0, Math.min(1, 1 - e.stateTimer / 0.85)) : 0;
+  const move = e.bossMove;
+
+  const trunkX = footX + (isAttack ? 4 : isWindup ? -3 : 0);
+  const hipY = footY - 24 + collapse * 20;
+  const chestX = trunkX + (isAttack ? 3.5 : isWindup ? -3 : 0);
+  const chestY = hipY - 24 + breath + collapse * 10;
+  const headX = chestX + 2;
+  const headY = chestY - 17;
+
+  // Massive gnarled buttress root-legs spreading into scorched soil
+  rig.fillCapsule(trunkX - 9, hipY, footX - 22 - stomp * 5, footY - 1, 5.2, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(trunkX - 3, hipY + 2, footX - 8 + stomp * 4, footY - 1, 4.8, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkDark);
+  rig.fillCapsule(trunkX + 5, hipY + 1, footX + 12 - stomp * 4, footY - 1, 5.0, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkDark);
+  rig.fillCapsule(trunkX + 11, hipY, footX + 23 + stomp * 5, footY - 1, 4.4, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkChar);
+
+  // Back sweeping colossal root-arm
+  const backArmA =
+    move === 'mv_erupt_roots' || move === 'mv_vine_frenzy'
+      ? isWindup
+        ? -2.2
+        : 1.15
+      : isWindup
+        ? -2.35
+        : isAttack
+          ? -0.15
+          : 0.55 + stomp * 0.25;
+  const bElbX = chestX - 11 + Math.cos(backArmA) * 14;
+  const bElbY = chestY + Math.sin(backArmA) * 12;
+  const bClawX = bElbX + Math.cos(backArmA + 0.35) * 18;
+  const bClawY = bElbY + Math.sin(backArmA + 0.35) * 15;
+  rig.fillCapsule(chestX - 10, chestY - 2, bElbX, bElbY, 4.6, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(bElbX, bElbY, bClawX, bClawY, 3.4, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+
+  // Colossal split-bark ancient banyan torso
+  rig.fillCapsule(trunkX - 6, hipY, chestX - 7, chestY - 4, 8.8, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(trunkX + 6, hipY, chestX + 7, chestY - 4, 8.8, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+
+  // Glowing crimson-violet Hắc Linh sap core pulsing inside the split wooden torso!
+  const sapPulse = Math.sin(time * (isPhase2 ? 12 : 6)) * 1.4;
+  rig.fillCapsule(trunkX, hipY - 3, chestX + 1, chestY + 2, 5.2 + sapPulse * 0.4, Z4_WOOD_COL.sapCrimson, isPhase2 ? Z4_WOOD_COL.emberBright : Z4_WOOD_COL.sapCore, Z4_WOOD_COL.sapDark);
+  rig.fillCircle(chestX + 1, chestY + 5, 3.2, isPhase2 ? Z4_WOOD_COL.yellowHi : Z4_WOOD_COL.sapLight, Z4_WOOD_COL.white);
+
+  // Embedded ancient rusted swords & war spears sticking out of Mộc Vương's gnarled bark!
+  // During Phase 2 `mv_sword_frenzy`, Mộc Vương wrenches a giant ancient sword forward in rapid slashes!
+  const swordFrenzyActive = move === 'mv_sword_frenzy' && (isWindup || isAttack);
+  const swingIdx = e.comboSwingIndex ?? 0;
+  rig.fillCapsule(chestX - 12, chestY - 7, chestX - 24, chestY - 19, 1.1, Z4_WOOD_COL.ironRust, Z4_WOOD_COL.ironHi, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(chestX - 23, chestY - 18, chestX - 27, chestY - 22, 1.7, Z4_WOOD_COL.ironHi, Z4_WOOD_COL.steelBright, Z4_WOOD_COL.ironRust);
+  rig.fillCapsule(chestX + 9, chestY + 2, chestX + 20, chestY - 7, 1.3, Z4_WOOD_COL.ironRust, Z4_WOOD_COL.ironHi, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(chestX + 16, chestY - 6, chestX + 19, chestY - 2, 1.2, Z4_WOOD_COL.bronzeDark, Z4_WOOD_COL.bronzeGold, Z4_WOOD_COL.barkChar);
+
+  // Towering thorny crown branches & blazing ancient spirit face
+  rig.fillCapsule(headX - 4, headY - 4, headX - 18, headY - 20, 2.5, Z4_WOOD_COL.barkDark, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(headX, headY - 6, headX - 5, headY - 24, 2.6, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.ashHi, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(headX + 3, headY - 5, headX + 16, headY - 21, 2.5, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+  const violetDark = hexToAbgr('#7e22ce');
+  const violetMid = hexToAbgr('#a855f7');
+  const violetCore = hexToAbgr('#c026d3');
+  const violetLight = hexToAbgr('#f0abfc');
+  const swordSteel = hexToAbgr('#e2e8f0');
+
+  // Phase 2: Cursed violet-amber flames igniting outer bark & crown thorns
+  if (isPhase2) {
+    const flFlick = Math.sin(time * 18) * 1.6;
+    rig.fillCircle(headX - 16, headY - 19 + flFlick * 0.4, 2.6, violetMid, Z4_WOOD_COL.emberBright);
+    rig.fillCircle(headX - 5, headY - 24 - flFlick * 0.4, 2.8, violetCore, Z4_WOOD_COL.yellowHi);
+    rig.fillCircle(headX + 15, headY - 20 + flFlick * 0.3, 2.6, violetMid, Z4_WOOD_COL.emberBright);
+    rig.fillCircle(chestX - 13, chestY + 4 + flFlick * 0.5, 2.4, violetMid, Z4_WOOD_COL.emberCore);
+    rig.fillCircle(chestX + 13, chestY - 3 - flFlick * 0.5, 2.4, violetCore, Z4_WOOD_COL.emberCore);
+  }
+  // Bark visage with blazing crimson-amber eyes & gaping ash-breath maw
+  rig.fillCircle(headX, headY, 8.2, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid);
+  rig.fillCircle(headX + 3.5, headY - 1.5, 2.1, isPhase2 ? violetLight : Z4_WOOD_COL.sapCrimson, Z4_WOOD_COL.white);
+  rig.fillCircle(headX - 1.5, headY - 1.8, 1.7, isPhase2 ? Z4_WOOD_COL.emberBright : Z4_WOOD_COL.sapCore, Z4_WOOD_COL.white);
+  if (move === 'mv_ash_breath' && (isWindup || isAttack)) {
+    rig.fillCircle(headX + 4.5, headY + 3.2, isWindup ? 3.8 : 4.4, isWindup ? Z4_WOOD_COL.emberCore : Z4_WOOD_COL.emberRed, Z4_WOOD_COL.yellowHi);
+  }
+
+  // Front colossal sweeping root-arm & thorny claw (or wrenched giant ancient sword in Phase 2!)
+  let frontArmA = 0.35 - stomp * 0.25;
+  if (move === 'mv_root_combo') {
+    if (swingIdx === 0) {
+      // Hit 1: Wide low root sweep across ground (jumpable!)
+      frontArmA = isWindup ? 1.35 : isAttack ? 0.55 : 0.45;
+    } else {
+      // Hit 2: Heavy overhead root slam (deflectable!)
+      frontArmA = isWindup ? -2.25 : isAttack ? 0.35 : 0.35;
+    }
+  } else if (move === 'mv_sword_frenzy') {
+    const alternate = swingIdx % 2 === 0;
+    frontArmA = isWindup
+      ? alternate
+        ? -2.15
+        : 1.05
+      : isAttack
+        ? alternate
+          ? 0.22
+          : -0.65
+        : 0.2;
+  } else if (move === 'mv_erupt_roots' || move === 'mv_vine_frenzy') {
+    frontArmA = isWindup ? -1.9 : isAttack ? 1.25 : 0.4;
+  } else if (move === 'mv_canopy_vines') {
+    frontArmA = isWindup ? -2.1 : -1.45;
+  } else if (move === 'mv_thorn_volley') {
+    frontArmA = isWindup ? -1.2 : -0.15;
+  } else if (move === 'mv_ash_breath') {
+    frontArmA = -1.6;
+  }
+  const fElbX = chestX + 10 + Math.cos(frontArmA) * 16;
+  const fElbY = chestY - 2 + Math.sin(frontArmA) * 14;
+  const fClawX = fElbX + Math.cos(frontArmA + (isAttack ? 0.08 : 0.35)) * 22;
+  const fClawY = fElbY + Math.sin(frontArmA + (isAttack ? 0.08 : 0.35)) * 18;
+  rig.fillCapsule(chestX + 8, chestY - 2, fElbX, fElbY, 5.2, Z4_WOOD_COL.barkBase, Z4_WOOD_COL.barkMid, Z4_WOOD_COL.barkChar);
+  rig.fillCapsule(fElbX, fElbY, fClawX, fClawY, 3.9, Z4_WOOD_COL.barkMid, isPhase2 ? violetLight : Z4_WOOD_COL.ashHi, Z4_WOOD_COL.barkChar);
+
+  if (swordFrenzyActive) {
+    // Colossal ancient relic greatsword brandished from Mộc Vương's trunk!
+    const bladeAng = frontArmA + (isAttack ? 0.14 : -0.25);
+    const tipX = fClawX + Math.cos(bladeAng) * 32;
+    const tipY = fClawY + Math.sin(bladeAng) * 32;
+    rig.fillCapsule(fClawX, fClawY, tipX, tipY, 2.3, Z4_WOOD_COL.ironRust, swordSteel, violetDark);
+    rig.fillCircle(tipX, tipY, 2.2, violetLight, Z4_WOOD_COL.emberBright);
+  } else {
+    // Splayed wooden claw roots at tip
+    rig.fillCapsule(fClawX, fClawY, fClawX + Math.cos(frontArmA - 0.35) * 8, fClawY + Math.sin(frontArmA - 0.35) * 8, 1.5, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.emberCore, Z4_WOOD_COL.barkChar);
+    rig.fillCapsule(fClawX, fClawY, fClawX + Math.cos(frontArmA + 0.35) * 8, fClawY + Math.sin(frontArmA + 0.35) * 8, 1.5, Z4_WOOD_COL.thornDark, Z4_WOOD_COL.emberCore, Z4_WOOD_COL.barkChar);
+  }
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return {
+    topY: bottomY - 86,
+    clawTip: { x: cx + e.facing * fClawX, y: bottomY + fClawY },
+  };
+}
+
+
+

@@ -85,7 +85,8 @@ function isBossAshItem(id: InspectItemId): id is BossAshId {
     id === 'tan_tro_manh_ba' ||
     id === 'tan_tro_huyet_ma' ||
     id === 'tan_tro_nguu_ma' ||
-    id === 'tan_tro_thuy_tinh'
+    id === 'tan_tro_thuy_tinh' ||
+    id === 'tan_tro_moc_vuong'
   );
 }
 
@@ -141,15 +142,23 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
       category: `${def.weightClass} · YC Bền Bỉ ${def.enduranceRequired}${isEquipped ? (overencumbered ? ' · Đang Mặc (Quá Tải)' : ' · Đang Mặc') : owned ? ' · Đã Sở Hữu' : ''}`,
       lore: `${def.description} ${def.lore}`,
       accentClass:
-        aid === 'giap_vay_giao_long'
-          ? 'text-[#8ef7e6]'
-          : aid === 'giap_sat_tran_nam' || aid === 'giap_sat_tuan_dinh_hau_le'
-            ? 'text-[#b8d4f2]'
-            : aid === 'trong_giap_ho_ve_den_tan'
-              ? 'text-[#f5c762]'
-              : aid === 'giap_da_tho_san_nui_tan'
-                ? 'text-[#c9e69e]'
-                : 'text-[#f2dfc2]',
+        aid === 'giap_vay_giao_long' || aid === 'long_vuong_thuy_cung_giap'
+          ? 'text-[#67e8f9]'
+          : aid === 'thach_cam_nhac_su_bao' || aid === 'y_phuc_manh_ba'
+            ? 'text-[#6ef0db]'
+            : aid === 'huyet_ma_chien_giap'
+              ? 'text-[#ff7866]'
+              : aid === 'ho_phap_nam_thien_giap'
+                ? 'text-[#d8b4fe]'
+                : aid === 'chien_giap_do_doc_hac_thuy'
+                  ? 'text-[#7dd3fc]'
+                  : aid === 'giap_sat_tran_nam' || aid === 'giap_sat_tuan_dinh_hau_le'
+                    ? 'text-[#b8d4f2]'
+                    : aid === 'trong_giap_ho_ve_den_tan'
+                      ? 'text-[#f5c762]'
+                      : aid === 'giap_da_tho_san_nui_tan'
+                        ? 'text-[#c9e69e]'
+                        : 'text-[#f2dfc2]',
     };
   }
   if (itemId in RING_DEFINITIONS) {
@@ -331,6 +340,13 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
         accentClass: 'text-[#ff7e66]',
       };
     case 'bua_hoa_nguc':
+    case 'kim_cang_phu':
+    case 'than_hanh_phu':
+    case 'tran_ta_chu':
+    case 'thach_cam_chan_hon':
+    case 'thanh_tam_tinh_thuy':
+    case 'thiet_bo_sam_phu':
+    case 'hoa_vu_ho_than_chu':
     case 'bua_vong_tinh':
     case 'hoa_nguc_xung_kich':
     case 'thien_loi_giang_the':
@@ -343,21 +359,26 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
         category: `${sdef.school}${isActive ? ' · Đang Chọn [3]' : inSlot ? ' · Đã Gắn Ô Phép' : ''} · [3] Thi Triển · [4] Đổi Phép`,
         lore: sdef.lore,
         accentClass:
-          itemId === 'bua_vong_tinh'
-            ? 'text-[#72f2c8]'
-            : itemId === 'thuy_long_cuong_no'
-              ? 'text-[#67e8f9]'
-              : itemId === 'thien_loi_giang_the'
-                ? 'text-[#e9d5ff]'
-                : itemId === 'hoa_nguc_xung_kich'
-                  ? 'text-[#ff7a59]'
-                  : 'text-[#ff9c54]',
+          itemId === 'kim_cang_phu' || itemId === 'thiet_bo_sam_phu'
+            ? 'text-[#f5c762]'
+            : itemId === 'than_hanh_phu' || itemId === 'bua_vong_tinh' || itemId === 'thach_cam_chan_hon'
+              ? 'text-[#72f2c8]'
+              : itemId === 'tran_ta_chu'
+                ? 'text-[#f87171]'
+                : itemId === 'thuy_long_cuong_no' || itemId === 'thanh_tam_tinh_thuy'
+                  ? 'text-[#67e8f9]'
+                  : itemId === 'thien_loi_giang_the'
+                    ? 'text-[#e9d5ff]'
+                    : itemId === 'hoa_nguc_xung_kich' || itemId === 'hoa_vu_ho_than_chu'
+                      ? 'text-[#ff7a59]'
+                      : 'text-[#ff9c54]',
       };
     }
     case 'tan_tro_manh_ba':
     case 'tan_tro_huyet_ma':
     case 'tan_tro_nguu_ma':
-    case 'tan_tro_thuy_tinh': {
+    case 'tan_tro_thuy_tinh':
+    case 'tan_tro_moc_vuong': {
       const ashDef = BOSS_ASH_DEFINITIONS[itemId];
       const qty = inventory.bossAshes?.[itemId] ?? 0;
       return {
@@ -369,9 +390,11 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
             ? 'text-[#4ade80]'
             : itemId === 'tan_tro_thuy_tinh'
               ? 'text-[#22d3ee]'
-              : itemId === 'tan_tro_huyet_ma'
-                ? 'text-[#f87171]'
-                : 'text-[#c084fc]',
+              : itemId === 'tan_tro_moc_vuong'
+                ? 'text-[#fb923c]'
+                : itemId === 'tan_tro_huyet_ma'
+                  ? 'text-[#f87171]'
+                  : 'text-[#c084fc]',
       };
     }
     case 'phep_thuat_locked':
@@ -555,34 +578,34 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 md:p-6 bg-[#080607]/84"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-[#080607]/84"
       role="dialog"
       aria-modal="true"
       aria-label="Kho Đồ và Trang Bị"
     >
-      <div className="w-full max-w-5xl flex flex-col">
+      <div className="w-full max-w-5xl max-h-[96dvh] flex flex-col">
         {/* Top Bamboo Scroll Roller */}
-        <div className="bamboo-roller h-4 w-[102%] -ml-[1%] border border-[#24160b] relative flex items-center justify-between px-3">
-          <span className="w-3 h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
-          <span className="w-3 h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
+        <div className="bamboo-roller h-3 sm:h-4 w-[102%] -ml-[1%] border border-[#24160b] relative flex items-center justify-between px-3 shrink-0">
+          <span className="w-3 h-4 sm:h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
+          <span className="w-3 h-4 sm:h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
         </div>
 
         {/* Main Scroll Body */}
-        <div className="bamboo-scroll-bg pixel-frame px-5 py-4 md:px-7 md:py-5 max-h-[84vh] overflow-y-auto bronze-scroll">
+        <div className="bamboo-scroll-bg pixel-frame px-3.5 py-3 sm:px-5 sm:py-4 md:px-7 md:py-5 max-h-[86dvh] overflow-y-auto bronze-scroll mobile-modal-scroll">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#59432d] pb-3 mb-4">
-            <div>
-              <h2 className="font-display font-bold text-xl md:text-2xl tracking-[0.1em] text-[#f2e2c9]">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#59432d] pb-2.5 sm:pb-3 mb-3 sm:mb-4">
+            <div className="min-w-0">
+              <h2 className="font-display font-bold text-lg sm:text-xl md:text-2xl tracking-[0.1em] text-[#f2e2c9]">
                 CUỘN HÀNH TRANG &amp; BINH KHÍ
               </h2>
-              <p className="text-xs text-[#b8a285] mt-0.5">
+              <p className="text-[11px] sm:text-xs text-[#b8a285] mt-0.5">
                 Chọn bất kỳ trang bị hoặc vật phẩm nào để giám định minh họa chi tiết &amp; tích sử
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-[#3d171a] hover:bg-[#572024] border border-[#9e733b] text-xs font-semibold text-[#f5e7d0] cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[42px] px-4 py-2 bg-[#3d171a] hover:bg-[#572024] border border-[#9e733b] text-xs font-semibold text-[#f5e7d0] cursor-pointer whitespace-nowrap shrink-0"
             >
               Đóng [I / Esc]
             </button>

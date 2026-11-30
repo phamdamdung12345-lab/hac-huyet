@@ -7,6 +7,7 @@ export type GamePhase =
   | 'shrine'
   | 'blacksmith'
   | 'ferryman'
+  | 'musician'
   | 'tutorial'
   | 'statue'
   | 'guide'
@@ -16,7 +17,15 @@ export type GamePhase =
 
 export type TutorialId = 'movement' | 'combat' | 'grapple' | 'flintlock' | 'spell';
 
-export type MapId = 'main' | 'watchtower' | 'crypt' | 'act2_tan_vien' | 'act2_tram_thuy' | 'act2_bach_dang';
+export type MapId =
+  | 'main'
+  | 'watchtower'
+  | 'crypt'
+  | 'act2_tan_vien'
+  | 'act2_tram_thuy'
+  | 'act2_bach_dang'
+  | 'act2_thach_cam_dong'
+  | 'act2_rung_thieng';
 
 export type HerbId =
   | 'bi_ngan'
@@ -57,6 +66,7 @@ export type ShrineLocationId =
   | 'dai_phan_xet'
   | 'cau_nai_ha'
   | 'chan_cong_troi'
+  | 'dien_phan_xet'
   | 'vong_huong_dai'
   | 'suoi_reu'
   | 'den_tan_vien'
@@ -64,7 +74,11 @@ export type ShrineLocationId =
   | 'dinh_ngap_nuoc'
   | 'ben_coc_bach_dang'
   | 'rung_duoc'
-  | 'thuy_cung';
+  | 'thuy_cung'
+  | 'thach_cam_dong'
+  | 'bia_rung_chay'
+  | 'thung_lung_tro'
+  | 'rung_thieng';
 
 export type InventoryTab =
   | 'binh_dao'
@@ -82,7 +96,48 @@ export type ArmorId =
   | 'giap_sat_tuan_dinh_hau_le'
   | 'trong_giap_ho_ve_den_tan'
   | 'giap_sat_tran_nam'
-  | 'giap_vay_giao_long';
+  | 'giap_vay_giao_long'
+  | 'y_phuc_manh_ba'
+  | 'huyet_ma_chien_giap'
+  | 'ho_phap_nam_thien_giap'
+  | 'chien_giap_do_doc_hac_thuy'
+  | 'long_vuong_thuy_cung_giap'
+  | 'thach_cam_nhac_su_bao'
+  | 'giap_xich_viem_tuong_quan'
+  | 'giap_than_moc_co_thu';
+
+export type WorldBossId =
+  | 'manh_ba'
+  | 'huyet_ma'
+  | 'nguu_ma'
+  | 'tran_hac_thuy'
+  | 'thuy_tinh'
+  | 'mac_thanh_am'
+  | 'chu_xich_viem'
+  | 'moc_vuong';
+
+export type WorldNpcId =
+  | 'lao_tuong_than'
+  | 'mac_thanh_am'
+  | 'lao_lai_do_mu'
+  | 'dao_si_thu_den';
+
+export type WorldPhaseId =
+  | 'act1_am_ti'
+  | 'act2_tan_vien_arrival'
+  | 'act2_flood_breaker'
+  | 'act2_water_lord_slain'
+  | 'act2_harmony_restored'
+  | 'act2_forest_purified';
+
+export interface WorldState {
+  defeatedBosses: WorldBossId[];
+  clearedActs: number[];
+  deliveredEmbers: InfusionEmberId[];
+  rescuedNpcs: WorldNpcId[];
+  worldPhase: WorldPhaseId;
+  storyFlags: Record<string, boolean>;
+}
 
 export type RingId =
   | 'nhan_ho_tam_dong_co'
@@ -91,7 +146,10 @@ export type RingId =
   | 'nhan_cuong_luc_son_than'
   | 'thuy_hanh_phu'
   | 'an_do_doc_tram_thuy'
-  | 'ngoc_boi_long_vuong';
+  | 'ngoc_boi_long_vuong'
+  | 'ngoc_boi_thanh_am'
+  | 'nhan_hoa_am_ngoc_bich'
+  | 'hoa_tinh_ngoc_boi';
 
 export type WeaponId =
   | 'huyet_linh_dao'
@@ -229,15 +287,20 @@ export type SpellId =
   | 'hoa_nguc_xung_kich'
   | 'thien_loi_giang_the'
   | 'thuy_long_cuong_no'
-  | 'loi_quang_chu'
-  | 'han_suong_tran'
-  | 'huyet_tien_thuat';
+  | 'kim_cang_phu'
+  | 'than_hanh_phu'
+  | 'tran_ta_chu'
+  | 'thach_cam_chan_hon'
+  | 'thanh_tam_tinh_thuy'
+  | 'thiet_bo_sam_phu'
+  | 'hoa_vu_ho_than_chu';
 
 export type BossAshId =
   | 'tan_tro_manh_ba'
   | 'tan_tro_huyet_ma'
   | 'tan_tro_nguu_ma'
-  | 'tan_tro_thuy_tinh';
+  | 'tan_tro_thuy_tinh'
+  | 'tan_tro_moc_vuong';
 
 export type KnightQuestState = 'not_started' | 'active' | 'completed';
 
@@ -265,6 +328,8 @@ export interface ArmorDefinition {
   postureResistance?: number;
   moveSpeedMult?: number;
   price?: number;
+  requiredBoss?: WorldBossId;
+  bossOriginLabel?: string;
   description: string;
   lore: string;
 }
@@ -410,13 +475,18 @@ export type InspectItemId =
   | 'hoa_nguc_xung_kich'
   | 'thien_loi_giang_the'
   | 'thuy_long_cuong_no'
-  | 'loi_quang_chu'
-  | 'han_suong_tran'
-  | 'huyet_tien_thuat'
+  | 'kim_cang_phu'
+  | 'than_hanh_phu'
+  | 'tran_ta_chu'
+  | 'thach_cam_chan_hon'
+  | 'thanh_tam_tinh_thuy'
+  | 'thiet_bo_sam_phu'
+  | 'hoa_vu_ho_than_chu'
   | 'tan_tro_manh_ba'
   | 'tan_tro_huyet_ma'
   | 'tan_tro_nguu_ma'
   | 'tan_tro_thuy_tinh'
+  | 'tan_tro_moc_vuong'
   | 'binh_ho_lo'
   | 'bi_ngan'
   | 'bun_lanh'
@@ -515,11 +585,16 @@ export interface ActiveBuff {
   duration: number;
   label?: string;
   hpPerSec?: number;
+  manaPerSec?: number;
   spellDamageMult?: number;
   physicalAttackMult?: number;
   physicalDefenseDelta?: number;
   staminaRegenMult?: number;
   postureRecoveryMult?: number;
+  moveSpeedMult?: number;
+  dodgeAgilityMult?: number;
+  poiseProtection?: boolean;
+  postureDamageMult?: number;
 }
 
 export interface Platform {
@@ -587,6 +662,7 @@ export interface SkyLightningPillar {
   struck: boolean;
   hasHitPlayer: boolean;
   lethalSkyStrike?: boolean;
+  acousticJade?: boolean;
   ownerEnemyId?: string;
   mapId: MapId;
 }
@@ -599,7 +675,7 @@ export interface WeaponShockBurst {
   radius: number;
   primaryColor: string;
   secondaryColor: string;
-  kind: 'lightning' | 'emerald' | 'crimson';
+  kind: 'lightning' | 'emerald' | 'crimson' | 'jade';
   mapId: MapId;
 }
 
@@ -701,9 +777,17 @@ export interface Projectile {
     | 'thuy_tinh_crescent'
     | 'thuy_tinh_spear'
     | 'player_water_dragon'
-    | 'player_lightning_spear'
-    | 'player_frost_shard'
-    | 'player_blood_dart';
+    | 'player_cinnabar_seal'
+    | 'acoustic_crescent'
+    | 'acoustic_quake_wave'
+    | 'acoustic_echo_orb'
+    | 'acoustic_sonic_beam'
+    | 'player_acoustic_burst'
+    | 'ember_bomb'
+    | 'thorn_spike'
+    | 'flame_ground_wave'
+    | 'ash_breath_plume'
+    | 'falling_branch';
   mapId: MapId;
   x: number;
   y: number;
@@ -712,6 +796,8 @@ export interface Projectile {
   gravity?: number;
   knockback?: number;
   canGunParry?: boolean;
+  bouncesLeft?: number;
+  acousticNote?: number;
   w: number;
   h: number;
   damage: number;
@@ -745,7 +831,16 @@ export type EnemyType =
   | 'tuong_dam_tau'
   | 'xa_thu_ngon_coc'
   | 'giao_long_con'
-  | 'thuy_tinh';
+  | 'thuy_tinh'
+  | 'thach_linh_ho_ve'
+  | 'mac_thanh_am'
+  | 'moc_tinh_kho_heo'
+  | 'tan_binh_hoa_nguc'
+  | 'yeu_cay_gai_doc'
+  | 'chu_xich_viem'
+  | 'moc_vuong';
+
+export type EnemyTaxonomy = 'thao_moc' | 'giap_kim' | 'am_linh' | 'huyet_nhuc';
 
 export type BossMoveType =
   | 'ladle_slam'
@@ -782,7 +877,24 @@ export type BossMoveType =
   | 'thuy_tinh_tsunami'
   | 'thuy_tinh_crescents'
   | 'thuy_tinh_aerial_assault'
-  | 'thuy_tinh_storm_lightning';
+  | 'thuy_tinh_storm_lightning'
+  | 'mac_ngu_cung'
+  | 'mac_tram_am'
+  | 'mac_hoi_am'
+  | 'mac_cam_vay'
+  | 'mac_doan_hon'
+  | 'mac_thien_dia'
+  | 'mac_phan_chan'
+  | 'cxv_flame_arc'
+  | 'cxv_ember_dash'
+  | 'cxv_fire_slam'
+  | 'mv_root_combo'
+  | 'mv_erupt_roots'
+  | 'mv_thorn_volley'
+  | 'mv_canopy_vines'
+  | 'mv_ash_breath'
+  | 'mv_sword_frenzy'
+  | 'mv_vine_frenzy';
 
 export type EnemyState =
   | 'idle'
@@ -847,6 +959,21 @@ export interface EnemyEntity {
   ambushHidden?: boolean;
   aerialPhase?: number;
   introPose?: 'throne_idle' | 'throne_laugh' | 'leap_down' | 'point_trident' | null;
+  orbitSlabsTimer?: number;
+  counterStanceTimer?: number;
+  activeNoteBar?: number;
+  beamTelegraphTimer?: number;
+  beamTargetY?: number;
+  burrowTimer?: number;
+  eruptSpikeX?: number;
+  eruptSpikeTimer?: number;
+  eruptSpikeTelegraph?: number;
+  eruptSpikeWaveIndex?: number;
+  eruptSpikes?: Array<{ x: number; telegraph: number; activeTimer: number; hasHit: boolean }>;
+  canopyVines?: Array<{ x: number; phase: number; timer: number; hasHit: boolean }>;
+  branchTelegraphs?: Array<{ x: number; telegraph: number; spawned: boolean }>;
+  thornVolleySecondPending?: number;
+  inhaleTimer?: number;
 }
 
 export interface WorldItem {
@@ -866,6 +993,9 @@ export interface WorldItem {
     | 'ruong_manh_bau_ruou'
     | 'ruong_hat_giong_co_thu'
     | 'ruong_bach_dang_secret'
+    | 'ruong_rung_thieng_secret'
+    | 'ruong_than_huyet_sat'
+    | 'ruong_than_loi_dinh'
     | 'spell_scroll'
     | 'altar_blade'
     | 'herb_drop';
@@ -966,6 +1096,11 @@ export interface PlayerState {
   spellCooldown: number;
   lavaBurnCooldown: number;
   blackFireBurnTimer: number; // 5s "Bỏng Hắc Hỏa" debuff (-40% Stamina regen)
+  emberWardTimer?: number; // Active Hỏa Vũ Hộ Thân Chú orbiting flames
+  emberWardTickCooldown?: number;
+  ashHeatAccum?: number; // Smoldering Ash Bed Thiêu Đốt buildup
+  inAshBed?: boolean;
+  ashBedBurnCooldown?: number;
   muzzleFlashTimer: number;
   rangedAimTimer?: number;
   lightningChargeTimer: number; // Active 0.95s mid-air absorbed sky lightning grace state (touching ground before [J] = lethal!)
@@ -1061,6 +1196,9 @@ export interface HudSnapshot {
   hacThuyResistTimer?: number;
   quenLangTimer: number;
   blackFireBurnTimer: number;
+  emberWardTimer?: number;
+  inAshBed?: boolean;
+  ashHeatAccum?: number;
   gourdCharges: number;
   maxGourdCharges: number;
   gourdHealFlashTimer?: number;
@@ -1084,6 +1222,10 @@ export interface HudSnapshot {
   tranHacThuyDefeated?: boolean;
   thuyTinhDefeated?: boolean;
   thuyTinhIntroSeen?: boolean;
+  thachCamDongUnsealed?: boolean;
+  macThanhAmDefeated?: boolean;
+  chuXichViemDefeated?: boolean;
+  mocVuongDefeated?: boolean;
   blacksmithTalked?: boolean;
   knightQuestState: KnightQuestState;
   oldManMet: boolean;
@@ -1093,6 +1235,7 @@ export interface HudSnapshot {
   shrineLit: boolean;
   shrine2Lit: boolean;
   shrine3Lit: boolean;
+  shrineDienPhanXetLit?: boolean;
   shrineSuoiReuLit?: boolean;
   shrineTanVienLit: boolean;
   shrineDauDeLit?: boolean;
@@ -1100,16 +1243,24 @@ export interface HudSnapshot {
   shrineBenCocLit?: boolean;
   shrineRungDuocLit?: boolean;
   shrineThuyCungLit?: boolean;
+  shrineThachCamLit?: boolean;
+  shrineBiaRungChayLit?: boolean;
+  shrineThungLungTroLit?: boolean;
+  shrineRungThiengLit?: boolean;
   tramThuyDrawbridgeDropped?: boolean;
   tramThuySluiceOpen?: boolean;
   bachDangShortcutDropped?: boolean;
+  rungThiengShortcutDropped?: boolean;
   ferrymanMet?: boolean;
   act2Unlocked: boolean;
   daoSiMet: boolean;
+  jukeboxTrack?: string | null;
+  worldState?: WorldState;
   overencumbered: boolean;
   deathBannerAlpha: number;
   droppedSoulsAmount: number;
   prompt: ContextPrompt | null;
+  grappleAvailable?: boolean;
   pickupBanner: PickupBanner | null;
   areaBanner: AreaBannerState | null;
   cutscene: CutsceneState | null;

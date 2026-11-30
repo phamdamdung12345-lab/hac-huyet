@@ -11,9 +11,15 @@ export type BgmTrackId =
   | 'boss_act1_p2'
   | 'boss_tran_hac_thuy'
   | 'boss_thuy_tinh'
-  | 'boss_thuy_tinh_p2';
+  | 'boss_thuy_tinh_p2'
+  | 'thach_cam_dong'
+  | 'boss_mac_thanh_am'
+  | 'boss_mac_thanh_am_p2'
+  | 'act2_rung_thieng'
+  | 'boss_chu_xich_viem'
+  | 'boss_moc_vuong';
 
-export type BgmMode = BgmTrackId | 'ambient' | 'boss' | 'boss_phase2';
+export type BgmMode = BgmTrackId | 'ambient' | 'boss' | 'boss_phase2' | 'boss_moc_vuong_p2';
 
 interface TrackConfig {
   bpm: number;
@@ -124,6 +130,66 @@ const TRACK_CONFIGS: Record<Exclude<BgmTrackId, 'none'>, TrackConfig> = {
     targetGain: 1.0,
     fadeSec: 0.75,
   },
+  // 9. Động Đàn Đá Đáy Đầm — Thạch Cầm Cổ Động: tranquil bioluminescent limestone cavern resonance & water droplets
+  thach_cam_dong: {
+    bpm: 70,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 146.83, 220.0], // D2, A2, D3, A3 crystalline cavern
+    windGain: 0.022,
+    windFreq: 215,
+    targetGain: 0.84,
+    fadeSec: 1.6,
+  },
+  // 10. Khúc Bi Ca Thạch Cầm (Giai Đoạn I) — Thạch Cầm Sư Mạc Thanh Âm: flowing melodic Đàn Đá & mournful Sáo Trúc chamber duet
+  boss_mac_thanh_am: {
+    bpm: 98,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 146.83, 261.63], // D2, A2, D3, C4 elegiac pentatonic
+    windGain: 0.018,
+    windFreq: 280,
+    targetGain: 0.92,
+    fadeSec: 1.1,
+  },
+  // 11. Khúc Bi Ca Thạch Cầm — Tuyệt Khúc Trấn Thủy (Giai Đoạn II): faster harmonic counterpoint with Đàn Đá, Sáo Trúc & Đàn Bầu
+  boss_mac_thanh_am_p2: {
+    bpm: 114,
+    stepsPerBar: 16,
+    droneFreqs: [82.41, 110.0, 164.81, 293.66], // Rising luminous counterpoint E/A/D
+    windGain: 0.024,
+    windFreq: 320,
+    targetGain: 0.98,
+    fadeSec: 0.85,
+  },
+  // 12. Hồi 2 Khu Vực 4 — Rừng Thiêng Cháy Rụi: haunting, tragic Đàn Bầu elegy & low smoldering Trống Trận
+  act2_rung_thieng: {
+    bpm: 78,
+    stepsPerBar: 16,
+    droneFreqs: [61.74, 92.5, 123.47, 146.83], // B1, F#2, B2, D3 scorched forest elegy
+    windGain: 0.062,
+    windFreq: 230,
+    targetGain: 0.86,
+    fadeSec: 1.5,
+  },
+  // 13. Tiểu Trùm — Hỏa Quỷ Tướng Quân Chu Xích Viêm: blazing Đại Việt war drums & fierce Đàn Nguyệt fire duel
+  boss_chu_xich_viem: {
+    bpm: 142,
+    stepsPerBar: 16,
+    droneFreqs: [73.42, 110.0, 146.83, 185.0], // D minor fiery martial
+    windGain: 0.044,
+    windFreq: 265,
+    targetGain: 0.94,
+    fadeSec: 0.85,
+  },
+  // 14. Trùm Khu Vực 4 — Cổ Thụ Thành Tinh Mộc Vương Thần Mộc: ancient rumbling wood-spirit drums, brass & tragic Đàn Bầu
+  boss_moc_vuong: {
+    bpm: 130,
+    stepsPerBar: 16,
+    droneFreqs: [55.0, 82.41, 110.0, 146.83], // A1, E2, A2, D3 colossal ancient timber fury
+    windGain: 0.068,
+    windFreq: 200,
+    targetGain: 0.96,
+    fadeSec: 0.9,
+  },
 };
 
 export class SoundEngine {
@@ -176,9 +242,48 @@ export class SoundEngine {
     return this.ctx;
   }
 
+  private mobileUnlockBound = false;
+  private mobileUnlockHandler: (() => void) | null = null;
+
+  constructor() {
+    this.bindMobileAudioUnlock();
+  }
+
+  private bindMobileAudioUnlock() {
+    if (this.mobileUnlockBound || typeof window === 'undefined') return;
+    this.mobileUnlockBound = true;
+    const onFirstTouch = () => {
+      this.unlock();
+      if (this.ctx && this.ctx.state === 'running') {
+        window.removeEventListener('touchstart', onFirstTouch);
+        window.removeEventListener('touchend', onFirstTouch);
+        window.removeEventListener('pointerdown', onFirstTouch);
+        this.mobileUnlockHandler = null;
+      }
+    };
+    this.mobileUnlockHandler = onFirstTouch;
+    window.addEventListener('touchstart', onFirstTouch, { passive: true });
+    window.addEventListener('touchend', onFirstTouch, { passive: true });
+    window.addEventListener('pointerdown', onFirstTouch, { passive: true });
+  }
+
   public unlock() {
     const ctx = this.ensureContext(true);
-    if (ctx && !this.bgmInitialized) {
+    if (!ctx) return;
+    if (ctx.state === 'suspended') {
+      try {
+        // Silent 1-sample buffer primes iOS Safari Web Audio reliably on first touchstart
+        const silent = ctx.createBuffer(1, 1, 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = silent;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // Ignore if browser rejects early playback
+      }
+      ctx.resume().catch(() => {});
+    }
+    if (!this.bgmInitialized) {
       this.initBgmGraph(ctx);
       if (this.bgmTrack !== 'none') {
         this.applyTrackTransition(this.bgmTrack, 0.9);
@@ -225,6 +330,7 @@ export class SoundEngine {
     if (mode === 'ambient') return 'act1_nam_thien';
     if (mode === 'boss') return 'boss_act1';
     if (mode === 'boss_phase2') return 'boss_act1_p2';
+    if (mode === 'boss_moc_vuong_p2') return 'boss_moc_vuong';
     return mode;
   }
 
@@ -320,6 +426,10 @@ export class SoundEngine {
       windSrc.start();
       this.bgmNodes.push(windSrc, windLfo);
     }
+  }
+
+  public getCurrentTrack(): BgmTrackId {
+    return this.bgmTrack;
   }
 
   public setBgmMode(mode: BgmMode) {
@@ -673,6 +783,183 @@ export class SoundEngine {
           this.triggerSaoTruc(bus, lead * octave * (p2 ? 0.561 : 1.0), now, p2 ? 0.085 : 0.068, 0.85);
         }
       }
+      return;
+    }
+
+    if (track === 'thach_cam_dong') {
+      // 9. Thạch Cầm Cổ Động: serene cavern water droplets & distant jade lithophone echoes
+      const cavernStone = [
+        293.66, 0, 0, 0, 440.0, 0, 0, 0, 392.0, 0, 0, 0, 329.63, 0, 0, 0,
+        293.66, 0, 0, 523.25, 0, 0, 440.0, 0, 0, 0, 349.23, 0, 293.66, 0, 0, 0,
+      ];
+      const dropletSteps = [
+        0, 0, 1174.66, 0, 0, 0, 0, 880.0, 0, 0, 0, 1046.5, 0, 0, 0, 0,
+      ];
+      if (cavernStone[step] > 0) {
+        this.triggerDanDa(bus, cavernStone[step], now, 0.088, 2.35);
+      }
+      const dropFreq = dropletSteps[step % 16];
+      if (dropFreq > 0 && (bar === 0 || bar === 2)) {
+        this.triggerWaterDroplet(bus, dropFreq, now, 0.045);
+      }
+      if (step === 12 && bar === 3) {
+        this.triggerSaoTruc(bus, 587.33, now, 0.056, 2.1);
+      }
+      return;
+    }
+
+    if (track === 'boss_mac_thanh_am' || track === 'boss_mac_thanh_am_p2') {
+      // 10-11. "Khúc Bi Ca Thạch Cầm" — Melodic, flowing, melancholic classical Vietnamese chamber duet
+      // ZERO harsh war drums! Crystal-clear Đàn Đá pentatonic arpeggios + mournful Sáo Trúc lead + cavern water droplets
+      const p2 = track === 'boss_mac_thanh_am_p2';
+      // D minor pentatonic: D4=293.66, F4=349.23, G4=392.00, A4=440.00, C5=523.25, D5=587.33, F5=698.46, G5=783.99, A5=880.00
+      const danDaArpP1 = [
+        293.66, 0, 440.0, 523.25, 587.33, 0, 523.25, 440.0,
+        349.23, 0, 440.0, 587.33, 523.25, 0, 440.0, 392.0,
+        261.63, 0, 392.0, 440.0, 523.25, 0, 440.0, 392.0,
+        293.66, 0, 349.23, 440.0, 392.0, 0, 349.23, 293.66,
+      ];
+      const danDaArpP2 = [
+        293.66, 440.0, 587.33, 523.25, 698.46, 587.33, 523.25, 440.0,
+        349.23, 523.25, 698.46, 587.33, 783.99, 698.46, 587.33, 440.0,
+        261.63, 392.0, 523.25, 440.0, 659.25, 523.25, 440.0, 392.0,
+        293.66, 440.0, 523.25, 587.33, 440.0, 392.0, 349.23, 293.66,
+      ];
+      // Soaring, deeply melancholic Sáo Trúc bamboo flute melody (da diết, bi tráng)
+      const saoTrucLeadP1 = [
+        587.33, 0, 0, 0, 0, 0, 523.25, 0, 440.0, 0, 0, 0, 392.0, 0, 440.0, 0,
+        523.25, 0, 0, 0, 698.46, 0, 587.33, 0, 523.25, 0, 0, 0, 440.0, 0, 0, 0,
+      ];
+      const saoTrucLeadP2 = [
+        880.0, 0, 0, 783.99, 698.46, 0, 587.33, 0, 698.46, 0, 587.33, 0, 523.25, 0, 587.33, 0,
+        783.99, 0, 0, 698.46, 880.0, 0, 783.99, 0, 698.46, 0, 587.33, 0, 440.0, 0, 0, 0,
+      ];
+      // Gentle bass lithophone stone slabs providing noble chamber pulse
+      if (step === 0 || step === 8 || step === 16 || step === 24) {
+        const bassNotes = [146.83, 174.61, 130.81, 146.83];
+        const bIdx = Math.floor(step / 8);
+        this.triggerDanDa(bus, bassNotes[bIdx], now, p2 ? 0.135 : 0.115, 2.4);
+      }
+      // Crystal-clear flowing Đàn Đá pentatonic arpeggio
+      const arpNote = (p2 ? danDaArpP2 : danDaArpP1)[step];
+      if (arpNote > 0) {
+        this.triggerDanDa(bus, arpNote, now, p2 ? 0.095 : 0.088, p2 ? 1.35 : 1.65);
+      }
+      // Mournful Sáo Trúc bamboo flute lead
+      const fluteNote = (p2 ? saoTrucLeadP2 : saoTrucLeadP1)[step];
+      if (fluteNote > 0 && (p2 || bar >= 1 || step < 16)) {
+        this.triggerSaoTruc(bus, fluteNote, now, p2 ? 0.092 : 0.082, p2 ? 1.15 : 1.48);
+      }
+      // Gentle cavern water-droplet chimes shimmering on off-beats
+      if (step === 6 || step === 14 || step === 22 || step === 30) {
+        const dropPitch = step === 6 ? 1174.66 : step === 14 ? 1046.5 : step === 22 ? 880.0 : 1318.51;
+        this.triggerWaterDroplet(bus, dropPitch, now, p2 ? 0.048 : 0.038);
+      }
+      // Phase 2 harmonic counterpoint: resonant Đàn Bầu & silk Đàn Tranh echoes
+      if (p2) {
+        if (step === 0 || step === 12 || step === 16 || step === 28) {
+          const counterNote = step === 0 ? 440.0 : step === 12 ? 392.0 : step === 16 ? 523.25 : 349.23;
+          this.triggerDanBau(bus, counterNote, now, 0.082, 1.15, 0.94);
+        }
+        if (step % 4 === 2 && arpNote > 0) {
+          this.triggerDanTranh(bus, arpNote * 0.5, now + 0.02, 0.055, 1.1);
+        }
+      }
+      // Soft temple jade-bell shimmer at phrase start
+      if (step === 0 && bar % 2 === 0) {
+        this.triggerChiengDong(bus, 293.66, now, p2 ? 0.058 : 0.045, 3.6);
+      }
+      return;
+    }
+
+    if (track === 'act2_rung_thieng') {
+      // 12. Rừng Thiêng Cháy Rụi: haunting, tragic solo Đàn Bầu & low echoing Trống Trận over charred wind
+      // B minor pentatonic: B3=246.94, D4=293.66, E4=329.63, F#4=369.99, A4=440.00, B4=493.88
+      const danBauElegy = [
+        246.94, 0, 0, 0, 293.66, 0, 0, 369.99, 0, 0, 329.63, 0, 293.66, 0, 0, 0,
+        246.94, 0, 0, 0, 440.0, 0, 0, 369.99, 0, 0, 329.63, 0, 246.94, 0, 0, 0,
+      ];
+      const zitherEmbers = [
+        0, 0, 493.88, 0, 0, 0, 440.0, 0, 0, 369.99, 0, 0, 0, 293.66, 0, 0,
+      ];
+      // Low distant war-drum heartbeat (Trống Trận trầm hùng)
+      if (step === 0 || step === 10 || step === 16 || step === 26) {
+        this.triggerTrongTran(bus, now, step === 0 || step === 16 ? 0.62 : 0.42, 56);
+      }
+      if (step === 28 && bar % 2 === 1) {
+        this.triggerTrongTran(bus, now, 0.36, 74);
+      }
+      // Haunting tragic Đàn Bầu melody with bending sigh
+      const bauNote = danBauElegy[step];
+      if (bauNote > 0) {
+        this.triggerDanBau(bus, bauNote, now, 0.112, 1.55, 0.93);
+      }
+      // Sparse ember-like Đàn Tranh plucks
+      const zNote = zitherEmbers[step % 16];
+      if (zNote > 0 && (bar === 1 || bar === 3)) {
+        this.triggerDanTranh(bus, zNote, now, 0.056, 1.25);
+      }
+      // Somber bronze temple gong at phrase opening
+      if (step === 0 && bar % 2 === 0) {
+        this.triggerChiengDong(bus, 123.47, now, 0.088, 3.8);
+      }
+      return;
+    }
+
+    if (track === 'boss_chu_xich_viem') {
+      // 13. Hỏa Quỷ Tướng Quân Chu Xích Viêm: intense blazing vanguard drums, rapid Đàn Nguyệt & brass blasts
+      const fireRiff = [
+        293.66, 0, 349.23, 293.66, 440.0, 0, 392.0, 349.23,
+        293.66, 0, 523.25, 440.0, 392.0, 349.23, 329.63, 0,
+        293.66, 0, 349.23, 440.0, 587.33, 0, 523.25, 440.0,
+        392.0, 0, 349.23, 329.63, 293.66, 0, 261.63, 0,
+      ];
+      if (step % 4 === 0 || step % 8 === 6) {
+        this.triggerTrongTran(bus, now, step % 8 === 0 ? 0.92 : 0.64, step % 4 === 2 ? 72 : 54);
+      }
+      if (step % 2 === 1 && step % 8 >= 4) {
+        this.triggerTrongTran(bus, now, 0.42, 80);
+      }
+      const note = fireRiff[step];
+      if (note > 0) {
+        this.triggerDanNguyet(bus, note, now, 0.105, 0.42);
+      }
+      if (step === 0 || step === 16) {
+        this.triggerChiengDong(bus, 146.83, now, 0.145, 2.4);
+        this.triggerBrassSwell(bus, step === 0 ? 146.83 : 174.61, now, 0.125, 1.25);
+      }
+      if ((step === 4 || step === 20) && bar % 2 === 1) {
+        this.triggerDanBau(bus, step === 4 ? 587.33 : 523.25, now, 0.1, 0.95, 0.95);
+      }
+      return;
+    }
+
+    if (track === 'boss_moc_vuong') {
+      // 14. Cổ Thụ Thành Tinh Mộc Vương: colossal creaking earth-drums, mournful forest Đàn Bầu & ancient gong swells
+      const ancientLead = [
+        220.0, 0, 0, 261.63, 293.66, 0, 329.63, 0,
+        293.66, 0, 261.63, 0, 220.0, 0, 196.0, 0,
+        220.0, 0, 329.63, 0, 392.0, 0, 329.63, 293.66,
+        261.63, 0, 220.0, 0, 196.0, 0, 164.81, 0,
+      ];
+      // Heavy seismic timber war-drums
+      if (step === 0 || step === 6 || step === 8 || step === 14 || step === 16 || step === 22 || step === 24 || step === 30) {
+        this.triggerTrongTran(bus, now, step % 8 === 0 ? 0.98 : 0.66, step % 8 === 6 ? 68 : 48);
+      }
+      if (step === 0 || step === 16) {
+        this.triggerChiengDong(bus, step === 0 ? 110.0 : 130.81, now, 0.175, 3.2);
+        this.triggerBrassSwell(bus, step === 0 ? 110.0 : 146.83, now, 0.145, 1.55);
+      }
+      const lead = ancientLead[step];
+      if (lead > 0) {
+        this.triggerDanBau(bus, lead, now, 0.12, 0.95, 0.92);
+        if (step % 4 === 0) {
+          this.triggerDanNguyet(bus, lead * 2, now, 0.075, 0.45);
+        }
+      }
+      if ((step === 8 || step === 24) && bar % 2 === 1) {
+        this.triggerSaoTruc(bus, step === 8 ? 587.33 : 523.25, now, 0.088, 1.15);
+      }
     }
   }
 
@@ -998,6 +1285,67 @@ export class SoundEngine {
     gain.connect(bus);
     osc.start(startTime);
     osc.stop(startTime + 0.2);
+  }
+
+  private triggerDanDa(bus: GainNode, freq: number, startTime: number, peakGain: number, dur: number) {
+    if (!this.ctx) return;
+    // Authentic ancient Vietnamese Đàn Đá (stone lithophone bar): crystal-clear fundamental + mineral bar partials (2.756x, 5.4x)
+    const f1 = this.ctx.createOscillator();
+    f1.type = 'sine';
+    f1.frequency.setValueAtTime(freq, startTime);
+
+    const f2 = this.ctx.createOscillator();
+    f2.type = 'sine';
+    f2.frequency.setValueAtTime(freq * 2.756, startTime);
+
+    const f3 = this.ctx.createOscillator();
+    f3.type = 'triangle';
+    f3.frequency.setValueAtTime(freq * 5.4, startTime);
+
+    const g1 = this.ctx.createGain();
+    g1.gain.setValueAtTime(0.0008, startTime);
+    g1.gain.linearRampToValueAtTime(peakGain, startTime + 0.005);
+    g1.gain.exponentialRampToValueAtTime(0.0006, startTime + dur);
+
+    const g2 = this.ctx.createGain();
+    g2.gain.setValueAtTime(0.0006, startTime);
+    g2.gain.linearRampToValueAtTime(peakGain * 0.24, startTime + 0.004);
+    g2.gain.exponentialRampToValueAtTime(0.0005, startTime + Math.min(dur * 0.45, 0.65));
+
+    const g3 = this.ctx.createGain();
+    g3.gain.setValueAtTime(0.0005, startTime);
+    g3.gain.linearRampToValueAtTime(peakGain * 0.08, startTime + 0.003);
+    g3.gain.exponentialRampToValueAtTime(0.0004, startTime + 0.14);
+
+    f1.connect(g1);
+    f2.connect(g2);
+    f3.connect(g3);
+    g1.connect(bus);
+    g2.connect(bus);
+    g3.connect(bus);
+
+    f1.start(startTime);
+    f2.start(startTime);
+    f3.start(startTime);
+    f1.stop(startTime + dur + 0.05);
+    f2.stop(startTime + Math.min(dur * 0.5, 0.72));
+    f3.stop(startTime + 0.18);
+  }
+
+  private triggerWaterDroplet(bus: GainNode, freq: number, startTime: number, peakGain: number) {
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq * 0.72, startTime);
+    osc.frequency.exponentialRampToValueAtTime(freq * 1.18, startTime + 0.085);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0006, startTime);
+    g.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0005, startTime + 0.34);
+    osc.connect(g);
+    g.connect(bus);
+    osc.start(startTime);
+    osc.stop(startTime + 0.38);
   }
 
   public destroy() {
@@ -2245,5 +2593,44 @@ export class SoundEngine {
       src.start(now);
       src.stop(now + 1.05);
     }
+  }
+
+  public playLithophoneNote(noteIndex: number, gainScale = 1.0) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    // 10-bar ancient Vietnamese stone lithophone pentatonic scale (D3 -> A5)
+    const scale = [146.83, 196.0, 220.0, 293.66, 349.23, 392.0, 440.0, 523.25, 587.33, 880.0];
+    const freq = scale[Math.max(0, Math.min(scale.length - 1, Math.floor(noteIndex)))];
+    const g = ctx.createGain();
+    g.gain.value = 1.0;
+    g.connect(ctx.destination);
+    this.triggerDanDa(g, freq, now, 0.22 * gainScale, noteIndex <= 1 ? 1.9 : 1.25);
+  }
+
+  public playLithophoneUnseal() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.value = 1.0;
+    g.connect(ctx.destination);
+    const chord = [293.66, 349.23, 440.0, 523.25, 587.33, 880.0];
+    chord.forEach((f, idx) => {
+      this.triggerDanDa(g, f, now + idx * 0.11, 0.17, 2.2);
+    });
+    this.triggerChiengDong(g, 146.83, now + 0.22, 0.14, 3.2);
+  }
+
+  public playAcousticCounterChime() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const g = ctx.createGain();
+    g.gain.value = 1.0;
+    g.connect(ctx.destination);
+    this.triggerDanDa(g, 587.33, now, 0.24, 1.4);
+    this.triggerDanDa(g, 880.0, now + 0.04, 0.2, 1.5);
+    this.triggerChiengDong(g, 293.66, now, 0.16, 1.8);
   }
 }

@@ -402,44 +402,44 @@ export const TutorialCardModal: React.FC<TutorialCardModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#070506]/80"
+      className="fixed inset-0 z-40 flex items-center justify-center p-2.5 sm:p-4 bg-[#070506]/80"
       role="dialog"
       aria-modal="true"
       aria-label={meta.title}
       data-testid="tutorial-card-modal"
     >
-      <div className="w-full max-w-md flex flex-col">
+      <div className="w-full max-w-md max-h-[94dvh] flex flex-col">
         {/* Top Bronze-Wood Scroll Roller */}
-        <div className="bamboo-roller h-3.5 w-[103%] -ml-[1.5%] border border-[#24160b] flex items-center justify-between px-3">
+        <div className="bamboo-roller h-3.5 w-[103%] -ml-[1.5%] border border-[#24160b] flex items-center justify-between px-3 shrink-0">
           <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
           <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
         </div>
 
-        <div className="bamboo-scroll-bg pixel-frame px-5 py-5 bg-[#120d0b]/96 border border-[#8f6a38]">
-          <div className="text-center border-b border-[#59432d] pb-3 mb-3.5">
+        <div className="bamboo-scroll-bg pixel-frame px-4 py-4 sm:px-5 sm:py-5 max-h-[86dvh] overflow-y-auto bronze-scroll mobile-modal-scroll bg-[#120d0b]/96 border border-[#8f6a38]">
+          <div className="text-center border-b border-[#59432d] pb-2.5 sm:pb-3 mb-3">
             <div className="text-[10px] font-display font-bold tracking-[0.24em] text-[#c7a163] uppercase">
               {meta.eyebrow}
             </div>
-            <h2 className="font-display font-extrabold text-xl tracking-[0.1em] text-[#f7e3bd] mt-0.5">
+            <h2 className="font-display font-extrabold text-lg sm:text-xl tracking-[0.1em] text-[#f7e3bd] mt-0.5">
               {meta.title}
             </h2>
             <p className="text-xs text-[#baa588] mt-0.5">{meta.subtitle}</p>
           </div>
 
           {/* Animated Pixel-Art Illustration Frame */}
-          <div className="mb-4 p-1 bg-[#0b080a] border-2 border-[#7d5c35] shadow-[inset_0_0_20px_rgba(0,0,0,0.85)]">
+          <div className="mb-3.5 p-1 bg-[#0b080a] border-2 border-[#7d5c35] shadow-[inset_0_0_20px_rgba(0,0,0,0.85)]">
             <canvas
               ref={canvasRef}
               width={160}
               height={96}
-              className="w-full h-40 object-contain block"
+              className="w-full h-32 sm:h-40 object-contain block"
               style={{ imageRendering: 'pixelated' }}
               aria-hidden="true"
             />
           </div>
 
           {/* Concise Control List */}
-          <div className="flex flex-col gap-2 mb-3.5">
+          <div className="flex flex-col gap-1.5 sm:gap-2 mb-3">
             {meta.controls.map((row) => (
               <div
                 key={row.key}
@@ -453,16 +453,16 @@ export const TutorialCardModal: React.FC<TutorialCardModalProps> = ({
             ))}
           </div>
 
-          <p className="text-xs text-[#c2ae92] italic text-center leading-relaxed mb-4">
+          <p className="text-xs text-[#c2ae92] italic text-center leading-relaxed mb-3.5">
             {meta.tip}
           </p>
 
           <button
             type="button"
             onClick={onDismiss}
-            className="w-full py-2.5 bg-[#7a161e] hover:bg-[#961c26] border border-[#d4a64a] text-sm font-display font-bold tracking-[0.12em] text-[#fff2dc] cursor-pointer transition-colors"
+            className="w-full min-h-[44px] py-2.5 bg-[#7a161e] hover:bg-[#961c26] border border-[#d4a64a] text-sm font-display font-bold tracking-[0.12em] text-[#fff2dc] cursor-pointer transition-colors"
           >
-            [ESC] OK
+            [ESC] ĐÃ HIỂU
           </button>
         </div>
 

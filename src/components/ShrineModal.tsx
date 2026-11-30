@@ -242,7 +242,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-start px-4 sm:px-8 md:pl-12 md:pr-6 pointer-events-auto"
+      className="fixed inset-0 z-30 flex items-center justify-start px-2 sm:px-6 md:pl-12 md:pr-6 py-2 sm:py-4 pointer-events-auto overflow-x-auto"
       style={{
         background:
           'linear-gradient(90deg, rgba(8, 5, 6, 0.86) 0%, rgba(10, 6, 7, 0.56) 48%, rgba(10, 6, 7, 0.08) 78%, rgba(10, 6, 7, 0) 100%)',
@@ -252,19 +252,19 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
       aria-label="Bảng Điều Khiển Lư Hương Chấp Niệm"
     >
       <div
-        className={`flex flex-col md:flex-row items-stretch gap-3 max-h-[86vh] ${
+        className={`flex flex-row items-stretch gap-2.5 sm:gap-3 max-h-[92dvh] max-w-full ${
           isClosing ? 'animate-shrine-out' : 'animate-shrine-in'
         }`}
       >
         {/* PRIMARY VERTICAL EAST-ASIAN BONFIRE SCROLL MENU (6 ITEMS + EXIT) */}
-        <div className="w-[312px] sm:w-[336px] shrink-0 flex flex-col min-h-0">
+        <div className="w-[248px] sm:w-[310px] md:w-[336px] shrink-0 flex flex-col min-h-0">
           {/* Top Carved Wood/Gold Scroll Roller */}
           <div className="bamboo-roller h-3.5 w-[103%] -ml-[1.5%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0">
             <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
             <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
           </div>
 
-          <div className="bamboo-scroll-bg pixel-frame px-5 py-4 flex-1 min-h-0 flex flex-col justify-between bg-[#120d0b]/94 border border-[#7c5b34] overflow-y-auto bronze-scroll">
+          <div className="bamboo-scroll-bg pixel-frame px-3.5 sm:px-5 py-3 sm:py-4 flex-1 min-h-0 flex flex-col justify-between bg-[#120d0b]/94 border border-[#7c5b34] overflow-y-auto bronze-scroll mobile-modal-scroll">
             {/* Shrine Title & Tabular Resources (Zero pills) */}
             <div className="border-b border-[#59432d] pb-3.5 mb-3 pt-1">
               <div className="flex items-center gap-2">
@@ -562,15 +562,15 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
             className={`${
               activeSection === 'tu_luyen'
                 ? 'w-[500px] sm:w-[580px] md:w-[640px]'
-                : 'w-[340px] sm:w-[390px] md:w-[416px]'
-            } shrink-0 flex flex-col min-h-0 animate-shrine-sub`}
+                : 'w-[300px] sm:w-[380px] md:w-[416px]'
+            } max-w-[calc(100vw-270px)] sm:max-w-none shrink-0 flex flex-col min-h-0 animate-shrine-sub`}
           >
             <div className="bamboo-roller h-3.5 w-[102%] -ml-[1%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0">
-              <span className="w-2 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
-              <span className="w-2 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
+              <span className="w-2.5 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
+              <span className="w-2.5 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
             </div>
 
-            <div className="bamboo-scroll-bg pixel-frame pt-[16px] pb-5 pl-5 pr-[14px] flex-1 min-h-0 bg-[#120d0b]/94 border border-[#7c5b34] overflow-y-auto bronze-scroll">
+            <div className="bamboo-scroll-bg pixel-frame pt-[14px] pb-4 pl-3.5 sm:pl-5 pr-[12px] flex-1 min-h-0 bg-[#120d0b]/94 border border-[#7c5b34] overflow-y-auto bronze-scroll mobile-modal-scroll">
               {/* SUB-VIEW 0: TU LUYỆN (2-COLUMN: 5 ATTRIBUTES | CHỈ SỐ NHÂN VẬT) */}
               {activeSection === 'tu_luyen' && (
                 <div className="flex flex-col gap-3.5 pt-[4px] pr-[8px]">

@@ -3,14 +3,16 @@ import {
   ARMOR_DEFINITIONS,
   CONSUMABLE_DEFINITIONS,
   FERRYMAN_PRICES,
+  getDynamicFerrymanGreeting,
   HERB_DEFINITIONS,
 } from '../game/constants';
 import { FerrymanGoodId } from '../game/rules';
-import { ArmorId, InventoryState } from '../game/types';
+import { ArmorId, InventoryState, WorldState } from '../game/types';
 import { ItemPreviewCanvas } from './ItemPreviewCanvas';
 
 interface FerrymanModalProps {
   inventory: InventoryState;
+  worldState?: WorldState;
   onBuyGood: (goodId: FerrymanGoodId) => boolean;
   onEquipArmor: (armorId: ArmorId) => boolean;
   onClose: () => void;
@@ -18,6 +20,7 @@ interface FerrymanModalProps {
 
 export const FerrymanModal: React.FC<FerrymanModalProps> = ({
   inventory,
+  worldState,
   onBuyGood,
   onEquipArmor,
   onClose,
@@ -49,38 +52,38 @@ export const FerrymanModal: React.FC<FerrymanModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 md:p-6 bg-[#060c0e]/86"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-[#060c0e]/86"
       role="dialog"
       aria-modal="true"
       aria-label="Mạn Thuyền Lão Lái Đò Mù — Bến Đò Sương Mù"
       data-testid="ferryman-modal"
     >
-      <div className="w-full max-w-3xl flex flex-col">
+      <div className="w-full max-w-3xl max-h-[96dvh] flex flex-col">
         {/* Top Bamboo Scroll Roller */}
-        <div className="bamboo-roller h-4 w-[102%] -ml-[1%] border border-[#1a2422] relative flex items-center justify-between px-3">
-          <span className="w-3 h-5 bg-[#4ba89b] border border-[#162624]" aria-hidden="true" />
-          <span className="w-3 h-5 bg-[#4ba89b] border border-[#162624]" aria-hidden="true" />
+        <div className="bamboo-roller h-3 sm:h-4 w-[102%] -ml-[1%] border border-[#1a2422] relative flex items-center justify-between px-3 shrink-0">
+          <span className="w-3 h-4 sm:h-5 bg-[#4ba89b] border border-[#162624]" aria-hidden="true" />
+          <span className="w-3 h-4 sm:h-5 bg-[#4ba89b] border border-[#162624]" aria-hidden="true" />
         </div>
 
         {/* Main Merchant Scroll Body */}
-        <div className="bamboo-scroll-bg pixel-frame px-5 py-4 md:px-7 md:py-5 max-h-[84vh] overflow-y-auto bronze-scroll">
+        <div className="bamboo-scroll-bg pixel-frame px-3.5 py-3 sm:px-5 sm:py-4 md:px-7 md:py-5 max-h-[86dvh] overflow-y-auto bronze-scroll mobile-modal-scroll">
           {/* Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#3a5c57] pb-3 mb-4">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-[#3a5c57] pb-2.5 sm:pb-3 mb-3 sm:mb-4">
+            <div className="min-w-0">
               <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-[#7ae6d5]">
                 BẾN ĐÒ SƯƠNG MÙ · CÁNH ĐỒNG TRẦM THỦY
               </div>
-              <h2 className="font-display font-bold text-xl md:text-2xl tracking-[0.1em] text-[#e8f5f1] mt-0.5">
+              <h2 className="font-display font-bold text-lg sm:text-xl md:text-2xl tracking-[0.1em] text-[#e8f5f1] mt-0.5">
                 LÃO LÁI ĐÒ MÙ — BUÔN BÁN HẮC THỦY
               </h2>
               <p className="text-xs text-[#a9c7c2] mt-0.5 italic">
-                &ldquo;Mắt lão đã mù vì sương đầm, nhưng mũi lão ngửi được mùi Hồn Phách lẫn vị độc dưới đáy sông...&rdquo;
+                &ldquo;{getDynamicFerrymanGreeting(worldState)}&rdquo;
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-[#1a2e2d] hover:bg-[#254240] border border-[#65b5a8] text-xs font-semibold text-[#e8f7f4] cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[42px] px-4 py-2 bg-[#1a2e2d] hover:bg-[#254240] border border-[#65b5a8] text-xs font-semibold text-[#e8f7f4] cursor-pointer whitespace-nowrap shrink-0"
             >
               Rời Mạn Thuyền [Esc]
             </button>

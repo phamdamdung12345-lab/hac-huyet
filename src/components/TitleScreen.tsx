@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { HudSnapshot } from '../game/types';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TitleScreenProps {
   saveSummary: HudSnapshot['saveSummary'];
+  isMobileDevice?: boolean;
   onContinue: () => void;
   onStartNew: () => void;
   onResetAct1: () => void;
@@ -11,6 +13,7 @@ interface TitleScreenProps {
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   saveSummary,
+  isMobileDevice = false,
   onContinue,
   onStartNew,
   onResetAct1,
@@ -21,18 +24,18 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-20 flex flex-col justify-between p-6 md:p-10 pointer-events-none"
+      className="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-6 md:p-10 pointer-events-none overflow-y-auto mobile-modal-scroll"
       style={{
         background:
           'linear-gradient(180deg, rgba(10,7,9,0.72) 0%, rgba(10,7,9,0.28) 48%, rgba(10,7,9,0.86) 100%)',
       }}
     >
       {/* Top negative-space title crest & lockup */}
-      <div className="flex flex-col items-center pt-4 md:pt-8 text-center">
+      <div className="flex flex-col items-center pt-1 sm:pt-4 md:pt-8 text-center shrink-0">
         {/* Custom inline SVG underworld blood-seal & crossed blade emblem */}
         <svg
           viewBox="0 0 120 44"
-          className="w-28 h-10 mb-3 drop-shadow-[0_3px_6px_rgba(0,0,0,0.9)]"
+          className="w-24 h-8 sm:w-28 sm:h-10 mb-2 sm:mb-3 drop-shadow-[0_3px_6px_rgba(0,0,0,0.9)]"
           aria-hidden="true"
         >
           <path d="M12 22 L46 22 M74 22 L108 22" stroke="#8a5e32" strokeWidth="1.5" />
@@ -44,7 +47,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         </svg>
 
         <h1
-          className="font-display font-extrabold tracking-[0.14em] text-[#f2e6d5] text-4xl sm:text-5xl md:text-6xl leading-tight"
+          className="font-display font-extrabold tracking-[0.14em] text-[#f2e6d5] text-3xl sm:text-5xl md:text-6xl leading-tight"
           style={{
             textShadow: '0 4px 0 #1c0b0e, 0 0 24px rgba(176, 28, 36, 0.55)',
             textWrap: 'balance',
@@ -53,14 +56,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           HUYẾT LỆ NAM THIÊN
         </h1>
 
-        <p className="mt-2.5 text-sm md:text-base tracking-[0.2em] uppercase text-[#c9a97c] hud-text-shadow">
+        <p className="mt-1.5 sm:mt-2.5 text-xs sm:text-sm md:text-base tracking-[0.2em] uppercase text-[#c9a97c] hud-text-shadow">
           Hồi I · Điện Phán Xét &amp; Chân Cổng Nam Thiên Môn
         </p>
       </div>
 
       {/* Center-lower primary CTA anchored cleanly over dark stone floor */}
-      <div className="flex flex-col items-center gap-4 pb-2">
-        <div className="flex flex-wrap items-center justify-center gap-3 pointer-events-auto">
+      <div className="flex flex-col items-center gap-3 sm:gap-4 pb-1 sm:pb-2 shrink-0">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 pointer-events-auto">
           {hasSave && saveSummary ? (
             <>
               <button
@@ -68,7 +71,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 data-start="true"
                 data-continue="true"
                 onClick={onContinue}
-                className="group relative inline-flex items-center gap-3 px-8 py-3.5 bg-[#7a161e] hover:bg-[#961c26] active:bg-[#5e1017] text-[#f7ebd9] font-display font-bold tracking-[0.12em] text-base md:text-lg border-2 border-[#c9973e] shadow-[0_6px_0_#1a090b,0_12px_28px_rgba(0,0,0,0.85)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5c259] whitespace-nowrap shrink-0"
+                className="group relative inline-flex items-center gap-2.5 sm:gap-3 min-h-[48px] px-6 sm:px-8 py-3 sm:py-3.5 bg-[#7a161e] hover:bg-[#961c26] active:bg-[#5e1017] text-[#f7ebd9] font-display font-bold tracking-[0.12em] text-sm sm:text-base md:text-lg border-2 border-[#c9973e] shadow-[0_6px_0_#1a090b,0_12px_28px_rgba(0,0,0,0.85)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5c259] whitespace-nowrap shrink-0"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -88,7 +91,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 type="button"
                 data-new-game="true"
                 onClick={onStartNew}
-                className="inline-flex items-center gap-2 px-6 py-3.5 bg-[#1b1411]/95 hover:bg-[#2a1f1a] active:bg-[#140f0c] text-[#ecdcc4] font-display font-bold tracking-[0.12em] text-sm md:text-base border-2 border-[#7d5e37] shadow-[0_6px_0_#120b09,0_10px_22px_rgba(0,0,0,0.8)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 min-h-[48px] px-5 sm:px-6 py-3 sm:py-3.5 bg-[#1b1411]/95 hover:bg-[#2a1f1a] active:bg-[#140f0c] text-[#ecdcc4] font-display font-bold tracking-[0.12em] text-sm md:text-base border-2 border-[#7d5e37] shadow-[0_6px_0_#120b09,0_10px_22px_rgba(0,0,0,0.8)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer whitespace-nowrap shrink-0"
               >
                 KHỞI ĐẦU MỚI
               </button>
@@ -98,7 +101,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               type="button"
               data-start="true"
               onClick={onStartNew}
-              className="group relative inline-flex items-center gap-3 px-8 py-3.5 bg-[#7a161e] hover:bg-[#961c26] active:bg-[#5e1017] text-[#f7ebd9] font-display font-bold tracking-[0.12em] text-base md:text-lg border-2 border-[#c9973e] shadow-[0_6px_0_#1a090b,0_12px_28px_rgba(0,0,0,0.85)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5c259] whitespace-nowrap shrink-0"
+              className="group relative inline-flex items-center gap-3 min-h-[48px] px-7 sm:px-8 py-3.5 bg-[#7a161e] hover:bg-[#961c26] active:bg-[#5e1017] text-[#f7ebd9] font-display font-bold tracking-[0.12em] text-base md:text-lg border-2 border-[#c9973e] shadow-[0_6px_0_#1a090b,0_12px_28px_rgba(0,0,0,0.85)] transition-transform duration-150 hover:-translate-y-0.5 active:translate-y-0.5 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#f5c259] whitespace-nowrap shrink-0"
             >
               <svg
                 viewBox="0 0 24 24"
@@ -124,14 +127,14 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 <button
                   type="button"
                   onClick={() => setConfirmAction('act1')}
-                  className="px-3.5 py-1.5 bg-[#1b1510]/92 hover:bg-[#2b2017] border border-[#8f6a3b] text-xs font-semibold text-[#f0d8a8] tracking-wide cursor-pointer transition-colors whitespace-nowrap"
+                  className="min-h-[40px] px-3.5 py-2 bg-[#1b1510]/92 hover:bg-[#2b2017] border border-[#8f6a3b] text-xs font-semibold text-[#f0d8a8] tracking-wide cursor-pointer transition-colors whitespace-nowrap"
                 >
                   Đặt Lại Hồi 1 (Reset Act 1)
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmAction('hard')}
-                  className="px-3.5 py-1.5 bg-[#1a1010]/92 hover:bg-[#331618] border border-[#7d2f33] text-xs font-semibold text-[#f0b4b4] tracking-wide cursor-pointer transition-colors whitespace-nowrap"
+                  className="min-h-[40px] px-3.5 py-2 bg-[#1a1010]/92 hover:bg-[#331618] border border-[#7d2f33] text-xs font-semibold text-[#f0b4b4] tracking-wide cursor-pointer transition-colors whitespace-nowrap"
                 >
                   Xóa Toàn Bộ Dữ Liệu (Hard Reset)
                 </button>
@@ -155,7 +158,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                         onHardReset();
                       }
                     }}
-                    className={`px-4 py-1.5 border text-xs font-display font-bold tracking-wider cursor-pointer ${
+                    className={`min-h-[42px] px-4 py-2 border text-xs font-display font-bold tracking-wider cursor-pointer ${
                       confirmAction === 'act1'
                         ? 'bg-[#7a161e] hover:bg-[#961c26] border-[#d4a64a] text-[#fff2dc]'
                         : 'bg-[#6b141a] hover:bg-[#8a1a22] border-[#e05252] text-[#ffe8e8]'
@@ -166,7 +169,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmAction(null)}
-                    className="px-4 py-1.5 bg-[#1e1713] hover:bg-[#2c221c] border border-[#5c4734] text-xs font-semibold text-[#d6c6b2] cursor-pointer"
+                    className="min-h-[42px] px-4 py-2 bg-[#1e1713] hover:bg-[#2c221c] border border-[#5c4734] text-xs font-semibold text-[#d6c6b2] cursor-pointer"
                   >
                     Hủy
                   </button>
@@ -176,9 +179,15 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
         )}
 
+        <div className="flex flex-wrap items-center justify-center gap-2.5 pointer-events-auto">
+          <PWAInstallButton />
+        </div>
+
         {/* Flat borderless inline control hint in bottom safe margin */}
         <p className="text-xs md:text-sm text-[#bfb2a1] tracking-wide hud-text-shadow text-center">
-          A / D Di chuyển · Space (x2) Nhảy Đôi Lộn Nhào · Shift Né · J Chém · U Đánh Mạnh · K Đỡ Đòn · Q Phản Súng · C Bùa Hỏa Ngục · R Hồ Lô · E Tương tác · I Túi Đồ
+          {isMobileDevice
+            ? 'Chế Độ Cảm Ứng Di Động · Cần Trái Di Chuyển & Xuống Bệ · Nút Phải Đánh, Đỡ, Né, Nhảy & Móc Câu · Chạm Thanh Trái Dùng Hồ Lô & Phép'
+            : 'A / D Di chuyển · Space (x2) Nhảy Đôi Lộn Nhào · Shift Né · J Chém · U Đánh Mạnh · K Đỡ Đòn · Q Phản Súng · C Bùa Hỏa Ngục · R Hồ Lô · E Tương tác · I Túi Đồ'}
         </p>
       </div>
     </div>

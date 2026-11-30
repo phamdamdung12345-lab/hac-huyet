@@ -25,12 +25,16 @@ import { ItemPreviewCanvas } from './ItemPreviewCanvas';
 
 interface GameHudProps {
   hud: HudSnapshot;
+  isMobileDevice?: boolean;
+  showTouchControls?: boolean;
+  onToggleTouchControls?: () => void;
   onToggleInventory: () => void;
   onToggleMute: () => void;
   onCycleBgmVolume: () => void;
   onTogglePause: () => void;
   onAdvanceDialogue: () => void;
   onDismissDialogue: () => void;
+  onDrinkGourd?: () => void;
   onUseActiveQuickItem: () => void;
   onCycleQuickItem: () => void;
   onFireFlintlock?: () => void;
@@ -40,12 +44,16 @@ interface GameHudProps {
 
 export const GameHud: React.FC<GameHudProps> = ({
   hud,
+  isMobileDevice = false,
+  showTouchControls = false,
+  onToggleTouchControls,
   onToggleInventory,
   onToggleMute,
   onCycleBgmVolume,
   onTogglePause,
   onAdvanceDialogue,
   onDismissDialogue,
+  onDrinkGourd,
   onUseActiveQuickItem,
   onCycleQuickItem,
   onFireFlintlock,
@@ -98,8 +106,23 @@ export const GameHud: React.FC<GameHudProps> = ({
   const equippedSpellDef = equippedSpellId ? SPELL_DEFINITIONS[equippedSpellId] : null;
   const activeSpellSlotIdx = equippedSpellId ? equippedSpellsList.indexOf(equippedSpellId) : -1;
 
+  const isTouchUi = showTouchControls || isMobileDevice;
+
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-4 md:p-5">
+    <div
+      className={`fixed inset-0 z-10 pointer-events-none flex flex-col justify-between ${
+        isTouchUi ? 'p-2.5 sm:p-4' : 'p-4 md:p-5'
+      }`}
+      style={
+        isTouchUi
+          ? {
+              paddingLeft: 'max(10px, env(safe-area-inset-left))',
+              paddingRight: 'max(10px, env(safe-area-inset-right))',
+              paddingTop: 'max(10px, env(safe-area-inset-top))',
+            }
+          : undefined
+      }
+    >
       {/* Quên Lãng (Memory Loss) Blurred Jade Screen-Edge Overlay */}
       {hud.quenLangTimer > 0 && (
         <div
@@ -128,15 +151,39 @@ export const GameHud: React.FC<GameHudProps> = ({
         />
       )}
 
+      {/* Bãi Than Hồng Smoldering Scorch Screen-Edge Vignette */}
+      {hud.inAshBed && (
+        <div
+          className="fixed inset-0 pointer-events-none z-0"
+          aria-hidden="true"
+          style={{
+            boxShadow: 'inset 0 0 76px 20px rgba(194, 65, 12, 0.42)',
+          }}
+        />
+      )}
+
       {/* TOP ROW: Left Vitals | Center Elite/Boss Bar | Right Zone & Utility Controls */}
       <div className="relative z-10 flex items-start justify-between gap-4">
         {/* Top-Left Vitals, Gourd & Alchemy Quick-Slot Cluster */}
         <div className="flex items-start gap-3">
-          {/* Bình Hồ Lô SVG Socket + 3 Compact Quick-Item Alchemy Slots ([1][2][3]) */}
-          <div className="flex items-start gap-1.5 pointer-events-auto">
-            <div
-              className="relative flex flex-col items-center justify-center w-14 h-16 bg-[#181210]/92 border-2 border-[#6e5236] shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0"
-              aria-label={`Bình Hồ Lô còn ${hud.gourdCharges} trên ${hud.maxGourdCharges} ngụm`}
+          {/* Bình Hồ Lô SVG Socket + Tappable Quick-Item & Spell Slots */}
+          <div className="flex items-start gap-1.5 pointer-events-auto mobile-touch-surface">
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={(e) => {
+                e.currentTarget.blur();
+                onDrinkGourd?.();
+              }}
+              title="Uống Bình Hồ Lô [R]"
+              className={`relative flex flex-col items-center justify-center w-14 h-16 min-w-[52px] min-h-[60px] bg-[#181210]/92 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0 transition-transform active:scale-95 cursor-pointer ${
+                isTouchUi
+                  ? hud.gourdCharges > 0
+                    ? 'border-[#d4a248] ring-1 ring-[#f5c762]/35 hover:bg-[#291e17]'
+                    : 'border-[#594433] opacity-80'
+                  : 'border-[#6e5236] hover:border-[#a87e44]'
+              }`}
+              aria-label={`Uống Bình Hồ Lô, còn ${hud.gourdCharges} trên ${hud.maxGourdCharges} ngụm`}
             >
               <svg viewBox="0 0 32 36" className="w-8 h-9" aria-hidden="true">
                 {/* Cork & top bulb */}
@@ -155,9 +202,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <span className="font-mono-num text-xs font-bold text-[#f5e6cf]">
                   {hud.gourdCharges}/{hud.maxGourdCharges}
                 </span>
-                <span className="font-mono-num text-[10px] text-[#c9973e]">[R]</span>
+                {!isTouchUi && <span className="font-mono-num text-[10px] text-[#c9973e]">[R]</span>}
               </div>
-            </div>
+            </button>
 
             {/* Single Dark Souls-Style Active Quick-Item Belt Slot ([1] Use / [2] Cycle) */}
             <div className="flex flex-col gap-1 shrink-0" data-testid="alchemy-quick-slots">
@@ -179,9 +226,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                     ? `${activeConsumableDef.name} còn ${activeConsumableQty}, phím 1 để dùng`
                     : 'Ngăn vật phẩm bỏ túi trống'
                 }
-                className={`relative w-14 h-16 flex flex-col items-center justify-between py-1 px-1 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 ${
+                className={`relative w-14 h-16 min-w-[52px] min-h-[60px] flex flex-col items-center justify-between py-1 px-1 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
                   activeConsumableId
-                    ? 'bg-[#1a1310]/94 hover:bg-[#2a1f18] border-[#a87e44] text-[#f5e6cf] cursor-pointer'
+                    ? isTouchUi
+                      ? 'bg-[#1a1310]/94 hover:bg-[#2a1f18] border-[#d4a248] ring-1 ring-[#f5c762]/30 text-[#f5e6cf] cursor-pointer'
+                      : 'bg-[#1a1310]/94 hover:bg-[#2a1f18] border-[#a87e44] text-[#f5e6cf] cursor-pointer'
                     : 'bg-[#120e0c]/82 border-[#47382b] text-[#7a6d60] cursor-default'
                 }`}
               >
@@ -208,9 +257,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                 }}
                 title="Đổi vật phẩm nhanh [2]"
                 aria-label="Đổi vật phẩm bỏ túi bằng phím 2"
-                className={`w-14 h-5 flex items-center justify-center gap-1 border text-[9px] font-mono-num font-bold leading-none transition-colors shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                className={`w-14 ${isTouchUi ? 'min-h-[44px] text-[10px]' : 'h-5 text-[9px]'} flex items-center justify-center gap-1 border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
                   ownedConsumables.length > 1
-                    ? 'bg-[#1b1410]/94 hover:bg-[#2d2118] border-[#82633f] text-[#f5c762] cursor-pointer'
+                    ? 'bg-[#1b1410]/94 hover:bg-[#2d2118] border-[#a87e44] text-[#f5c762] cursor-pointer'
                     : 'bg-[#120e0c]/75 border-[#382b22] text-[#7a6d60] cursor-default'
                 }`}
               >
@@ -232,10 +281,12 @@ export const GameHud: React.FC<GameHudProps> = ({
                   }}
                   title={`${equippedSpellDef.name} (${equippedSpellDef.manaCost} Linh Lực) — [3] Thi Triển Phép · [4] Đổi Phép`}
                   aria-label={`${equippedSpellDef.name}, phím 3 thi triển phép`}
-                  className={`relative w-14 h-16 flex flex-col items-center justify-between py-1 px-1 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 ${
+                  className={`relative w-14 h-16 min-w-[52px] min-h-[60px] flex flex-col items-center justify-between py-1 px-1 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
                     hud.spellCooldown > 0 || hud.mana < equippedSpellDef.manaCost
                       ? 'bg-[#17100e]/88 border-[#5c392d] text-[#9e8a80] cursor-pointer'
-                      : 'bg-[#25120e]/95 hover:bg-[#381b14] border-[#d96b32] text-[#fff2d6] cursor-pointer'
+                      : isTouchUi
+                        ? 'bg-[#25120e]/95 hover:bg-[#381b14] border-[#f0803c] ring-1 ring-[#ffaa5c]/35 text-[#fff2d6] cursor-pointer'
+                        : 'bg-[#25120e]/95 hover:bg-[#381b14] border-[#d96b32] text-[#fff2d6] cursor-pointer'
                   }`}
                 >
                   <div className="w-full flex items-center justify-between leading-none px-0.5">
@@ -276,9 +327,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                   }}
                   title={`Đổi Phép Thuật [4] (${equippedSpellsList.length}/${spellSlotLimit} Ô Phép)`}
                   aria-label="Đổi phép thuật bằng phím 4"
-                  className={`w-14 h-5 flex items-center justify-center gap-1 border text-[9px] font-mono-num font-bold leading-none transition-colors shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                  className={`w-14 ${isTouchUi ? 'min-h-[44px] text-[10px]' : 'h-5 text-[9px]'} flex items-center justify-center gap-1 border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
                     equippedSpellsList.length > 1
-                      ? 'bg-[#21130e]/95 hover:bg-[#361d14] border-[#b86234] text-[#ffbc80] cursor-pointer'
+                      ? 'bg-[#21130e]/95 hover:bg-[#361d14] border-[#d97736] text-[#ffbc80] cursor-pointer'
                       : 'bg-[#140e0c]/78 border-[#3d2b22] text-[#7d6c60] cursor-default'
                   }`}
                 >
@@ -411,9 +462,23 @@ export const GameHud: React.FC<GameHudProps> = ({
               </div>
             </div>
 
-            {/* Unlocked Ranged Weapon & Equipped Spell Action Chips */}
-            {(equippedRangedDef || equippedSpellDef) && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 pointer-events-auto">
+            {/* Unlocked Ranged Weapon, Equipped Spell & Mobile Túi Đồ Quick Action Chips */}
+            {(equippedRangedDef || equippedSpellDef || isTouchUi) && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 pointer-events-auto mobile-touch-surface">
+                {isTouchUi && (
+                  <button
+                    type="button"
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onToggleInventory();
+                    }}
+                    aria-label="Mở Túi Đồ và Trang Bị"
+                    className="min-h-[44px] px-3 py-1.5 bg-[#1d1510]/94 hover:bg-[#2e2119] active:scale-95 border-2 border-[#b58742] text-xs font-bold text-[#f7ead4] tracking-wide cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.85)] whitespace-nowrap shrink-0"
+                  >
+                    [I] Túi Đồ
+                  </button>
+                )}
                 {equippedRangedDef && (
                   <button
                     type="button"
@@ -423,10 +488,12 @@ export const GameHud: React.FC<GameHudProps> = ({
                       onFireFlintlock?.();
                     }}
                     title={`${equippedRangedDef.name} (${equippedRangedDef.manaCost} Linh Lực · ${equippedRangedDef.canGunParry ? 'Phản Đòn 100ms' : 'Không Phản Đòn · Sát Thương Cao'}) — [Ctrl + Chuột Phải] hoặc [Q]`}
-                    className={`flex items-center gap-1.5 px-2 py-1 border text-[11px] cursor-pointer whitespace-nowrap transition-colors ${
+                    className={`flex items-center gap-1.5 border text-[11px] cursor-pointer whitespace-nowrap transition-all active:scale-95 ${
+                      isTouchUi ? 'min-h-[44px] px-3 py-1.5 border-2' : 'px-2 py-1'
+                    } ${
                       hud.gunCooldown > 0 || hud.mana < equippedRangedDef.manaCost
                         ? 'bg-[#17120e]/85 border-[#4d3c2d] text-[#9e8e7c]'
-                        : 'bg-[#241910]/94 hover:bg-[#362516] border-[#c48d3b] text-[#ffe29e]'
+                        : 'bg-[#241910]/94 hover:bg-[#362516] border-[#d49a42] text-[#ffe29e]'
                     }`}
                   >
                     <span className="font-mono-num font-bold text-[#ffd27d]">[Q]</span>
@@ -438,7 +505,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                     </span>
                   </button>
                 )}
-                {equippedSpellDef && (
+                {equippedSpellDef && !isTouchUi && (
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
@@ -560,6 +627,38 @@ export const GameHud: React.FC<GameHudProps> = ({
               );
             })()}
 
+            {/* Bãi Than Hồng / Thiêu Đốt Live Burn Gauge */}
+            {(hud.inAshBed || (hud.ashHeatAccum ?? 0) > 0) && (
+              <div className="mt-0.5 p-1.5 bg-[#261108]/94 border border-[#ea580c] shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
+                <div className="flex items-center justify-between gap-2.5 text-[10px] mb-1">
+                  <span className="font-bold tracking-wider text-[#fb923c]">
+                    THIÊU ĐỐT {hud.inAshBed ? '(LỬA CHÁY · -20% TỐC)' : ''}
+                  </span>
+                  <span className="font-mono-num font-bold text-[#fef08a]">
+                    {Math.min(100, Math.round(hud.ashHeatAccum ?? 0))}%
+                  </span>
+                </div>
+                <div className="h-1.5 bg-[#120704] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#ea580c] via-[#f97316] to-[#fef08a] transition-all duration-75"
+                    style={{ width: `${Math.min(100, Math.round(hud.ashHeatAccum ?? 0))}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Hỏa Vũ Hộ Thân Active Orbiting Fire Aura Badge */}
+            {(hud.emberWardTimer ?? 0) > 0 && (
+              <div className="mt-0.5 px-2.5 py-1 bg-[#2b1208]/94 border border-[#fb923c] shadow-[0_2px_10px_rgba(0,0,0,0.85)] flex items-center justify-between gap-2.5">
+                <span className="text-[10px] font-bold tracking-wider text-[#fed7aa]">
+                  HỎA VŨ HỘ THÂN
+                </span>
+                <span className="font-mono-num text-[10px] font-bold text-[#fef08a]">
+                  {(hud.emberWardTimer ?? 0).toFixed(1)}s
+                </span>
+              </div>
+            )}
+
             {/* Kháng Hắc Thủy Antidote Immunity Buff Badge */}
             {(hud.hacThuyResistTimer ?? 0) > 0 && (
               <div
@@ -635,7 +734,41 @@ export const GameHud: React.FC<GameHudProps> = ({
             <span className="text-[11px] text-[#b8a790] hud-text-shadow">{hud.zoneSubtitle}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 pointer-events-auto">
+          <div className="flex items-center gap-1.5 pointer-events-auto mobile-touch-surface">
+            {/* Discreet Tay Cầm Ảo Toggle (Hidden touch controls by default on Desktop; optional preview toggle) */}
+            {onToggleTouchControls && (
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleTouchControls();
+                }}
+                aria-label={showTouchControls ? 'Ẩn Tay Cầm Ảo' : 'Bật Tay Cầm Ảo'}
+                title={showTouchControls ? 'Tay Cầm Ảo: Đang Bật (Nhấn để tắt)' : 'Tay Cầm Ảo: Đang Tắt (Nhấn để bật)'}
+                data-testid="toggle-virtual-gamepad"
+                className={`${isTouchUi ? 'min-h-[44px] px-2.5' : 'h-9 px-2'} flex items-center gap-1.5 bg-[#181310]/92 hover:bg-[#29201a] border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                  showTouchControls
+                    ? 'border-[#d4a44a] text-[#ffe29e]'
+                    : 'border-[#4a3b30] text-[#9e8d7a]'
+                }`}
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  className="w-4 h-4 shrink-0"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.9"
+                  aria-hidden="true"
+                >
+                  <rect x="2.5" y="7" width="19" height="10" rx="4" />
+                  <path d="M7.5 10v4M5.5 12h4" />
+                  <circle cx="15.5" cy="11" r="0.9" fill="currentColor" />
+                  <circle cx="17.8" cy="13" r="0.9" fill="currentColor" />
+                </svg>
+                <span className="hidden md:inline">Tay Cầm Ảo</span>
+              </button>
+            )}
             {/* BGM Volume / Mute Toggle */}
             <button
               type="button"
@@ -646,7 +779,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               }}
               aria-label={bgmPct === 0 ? 'Bật nhạc nền' : `Chỉnh âm lượng nhạc nền (${bgmPct}%)`}
               title={`Nhạc nền: ${bgmPct === 0 ? 'Tắt' : `${bgmPct}%`} (Nhấn để đổi 70% / 35% / Tắt)`}
-              className={`h-9 px-2.5 flex items-center gap-1.5 bg-[#181310]/92 hover:bg-[#29201a] border text-[11px] font-mono-num cursor-pointer transition-colors whitespace-nowrap ${
+              className={`${isTouchUi ? 'min-h-[44px] px-3' : 'h-9 px-2.5'} flex items-center gap-1.5 bg-[#181310]/92 hover:bg-[#29201a] border text-[11px] font-mono-num cursor-pointer transition-colors whitespace-nowrap ${
                 bgmPct === 0
                   ? 'border-[#4a3b30] text-[#9e8d7a]'
                   : 'border-[#7a5b32] text-[#f5d592]'
@@ -669,7 +802,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               }}
               aria-label={hud.muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
               title="Hiệu ứng âm thanh [M]"
-              className="w-9 h-9 flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors"
+              className={`${isTouchUi ? 'w-11 h-11' : 'w-9 h-9'} flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors`}
             >
               {hud.muted ? (
                 <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
@@ -692,7 +825,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               }}
               aria-label="Tạm dừng trò chơi"
               title="Tạm dừng [P / Esc]"
-              className="w-9 h-9 flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors"
+              className={`${isTouchUi ? 'w-11 h-11' : 'w-9 h-9'} flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors`}
             >
               <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
                 <rect x="6" y="5" width="4" height="14" />
@@ -791,10 +924,14 @@ export const GameHud: React.FC<GameHudProps> = ({
       )}
 
       {/* BOTTOM CLUSTER: Dialogue + Posture Meter + Contextual Hint & Quick Buttons */}
-      <div className="flex flex-col items-center gap-2.5 w-full">
-        {/* Diêm La Vương Opening Dialogue Subtitle Plaque */}
+      <div className={`flex flex-col items-center gap-2.5 w-full ${showTouchControls ? 'pb-1' : ''}`}>
+        {/* Diêm La Vương / NPC Dialogue Subtitle Plaque */}
         {hud.dialogue?.active && (
-          <div className="pointer-events-auto max-w-2xl w-full bg-[#140e0d]/95 border border-[#755331] px-5 py-3 shadow-[0_10px_28px_rgba(0,0,0,0.88)]">
+          <div
+            className={`pointer-events-auto max-w-2xl w-full bg-[#140e0d]/95 border border-[#755331] px-4 sm:px-5 py-2.5 sm:py-3 shadow-[0_10px_28px_rgba(0,0,0,0.88)] max-h-[40dvh] overflow-y-auto mobile-modal-scroll ${
+              showTouchControls ? 'mb-14 sm:mb-16 max-w-lg' : ''
+            }`}
+          >
             <div className="flex items-center justify-between mb-1">
               <span className="font-display font-bold text-xs tracking-[0.18em] text-[#e6b355]">
                 {hud.dialogue.speaker}
@@ -803,7 +940,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 {hud.dialogue.index + 1}/{hud.dialogue.lines.length}
               </span>
             </div>
-            <p className="text-sm text-[#f0e6d8] leading-relaxed">
+            <p className="text-xs sm:text-sm text-[#f0e6d8] leading-relaxed">
               {hud.dialogue.lines[hud.dialogue.index]}
             </p>
             <div className="flex items-center justify-end gap-3 mt-2">
@@ -814,7 +951,9 @@ export const GameHud: React.FC<GameHudProps> = ({
                   e.currentTarget.blur();
                   onDismissDialogue();
                 }}
-                className="text-xs text-[#a89882] hover:text-[#e8dfd1] cursor-pointer px-2 py-1"
+                className={`text-xs text-[#a89882] hover:text-[#e8dfd1] cursor-pointer px-3 ${
+                  isTouchUi ? 'min-h-[40px]' : 'py-1'
+                }`}
               >
                 Bỏ qua
               </button>
@@ -825,9 +964,17 @@ export const GameHud: React.FC<GameHudProps> = ({
                   e.currentTarget.blur();
                   onAdvanceDialogue();
                 }}
-                className="text-xs font-semibold text-[#f5c762] hover:text-[#ffe29e] border border-[#755331] bg-[#261a14] px-3 py-1 cursor-pointer"
+                className={`text-xs font-semibold text-[#f5c762] hover:text-[#ffe29e] border border-[#755331] bg-[#261a14] px-3.5 cursor-pointer ${
+                  isTouchUi ? 'min-h-[40px]' : 'py-1'
+                }`}
               >
-                {hud.dialogue.index + 1 < hud.dialogue.lines.length ? 'Tiếp tục [E]' : 'Đóng [E]'}
+                {hud.dialogue.index + 1 < hud.dialogue.lines.length
+                  ? isTouchUi
+                    ? 'Tiếp tục'
+                    : 'Tiếp tục [E]'
+                  : isTouchUi
+                    ? 'Đóng'
+                    : 'Đóng [E]'}
               </button>
             </div>
           </div>
@@ -1069,68 +1216,97 @@ export const GameHud: React.FC<GameHudProps> = ({
           )
         )}
 
-        {/* Bottom Contextual Prompt + Quick UI Controls (gap-2.5 above keeps Boss bar 10px clear) */}
-        <div className="w-full flex items-center justify-between gap-4">
-          {/* Left Quick Buttons ([I] Túi Đồ only — contextual tutorial cards replace static guide) */}
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <button
-              type="button"
-              tabIndex={-1}
-              onClick={(e) => {
-                e.currentTarget.blur();
-                onToggleInventory();
-              }}
-              className="px-3.5 py-2 bg-[#1c1511]/94 hover:bg-[#2c211a] border border-[#705438] text-xs font-semibold text-[#efe2cf] tracking-wide cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.8)] whitespace-nowrap shrink-0"
-            >
-              [I] Túi Đồ
-            </button>
-          </div>
+        {/* Bottom Contextual Prompt + Quick UI Controls (Desktop shows full bottom strip; Mobile keeps corners clear for virtual controls) */}
+        {!showTouchControls ? (
+          <div className="w-full flex items-center justify-between gap-4">
+            {/* Left Quick Buttons ([I] Túi Đồ only — contextual tutorial cards replace static guide) */}
+            <div className="flex items-center gap-2 pointer-events-auto">
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onToggleInventory();
+                }}
+                className="px-3.5 py-2 bg-[#1c1511]/94 hover:bg-[#2c211a] border border-[#705438] text-xs font-semibold text-[#efe2cf] tracking-wide cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.8)] whitespace-nowrap shrink-0"
+              >
+                [I] Túi Đồ
+              </button>
+            </div>
 
-          {/* Center Contextual Action Prompt */}
-          <div className="flex-1 flex justify-center min-w-0">
-            {hud.prompt && hud.prompt.kind !== 'grapple' ? (
+            {/* Center Contextual Action Prompt */}
+            <div className="flex-1 flex justify-center min-w-0">
+              {hud.prompt && hud.prompt.kind !== 'grapple' ? (
+                <div
+                  className={`inline-flex items-center gap-2.5 px-4 py-1.5 border text-xs md:text-sm font-medium shadow-[0_4px_16px_rgba(0,0,0,0.9)] ${
+                    hud.prompt.kind === 'locked'
+                      ? 'bg-[#211314]/95 border-[#8a2e34] text-[#f0b4b4]'
+                      : 'bg-[#17120e]/95 border-[#b08344] text-[#f5e7d0]'
+                  }`}
+                >
+                  <span className="font-mono-num font-bold text-[#ffd27d] whitespace-nowrap">
+                    [{hud.prompt.key}]
+                  </span>
+                  <span className="truncate">{hud.prompt.text}</span>
+                </div>
+              ) : (
+                <div className="hidden lg:block text-[11px] text-[#b3a492] hud-text-shadow truncate">
+                  A/D Di chuyển · Space x2 Nhảy Đôi · F Móc Câu · Shift Né · J Chém · U Đánh Mạnh · [K / Chuột Phải] Đỡ Đòn · [3] Thi Triển Phép · [4] Đổi Phép · R Hồ Lô · E Tương tác
+                </div>
+              )}
+            </div>
+
+            {/* Right compact weapon/soul status summary */}
+            <div className="hidden md:flex items-center gap-2.5 text-xs text-[#cfc0ab] hud-text-shadow whitespace-nowrap shrink-0">
+              <span>
+                {equippedWeaponDef.name}
+                {equippedWeaponLevel > 0 ? ` +${equippedWeaponLevel}` : ''}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-num text-[#f5c762]">
+                Hồn Phách: {hud.inventory.honPhach}
+              </span>
+              {hud.droppedSoulsAmount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span
+                    data-testid="dropped-souls-hud"
+                    className="font-mono-num text-[#72ffd0] font-semibold"
+                  >
+                    Hồn rơi: {hud.droppedSoulsAmount}
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="w-full flex flex-col items-center justify-center gap-1 pb-1">
+            {hud.prompt && hud.prompt.kind !== 'grapple' && (
               <div
-                className={`inline-flex items-center gap-2.5 px-4 py-1.5 border text-xs md:text-sm font-medium shadow-[0_4px_16px_rgba(0,0,0,0.9)] ${
+                className={`inline-flex items-center gap-2 px-3.5 py-1 border text-[11px] font-medium shadow-[0_4px_14px_rgba(0,0,0,0.9)] max-w-[54vw] ${
                   hud.prompt.kind === 'locked'
                     ? 'bg-[#211314]/95 border-[#8a2e34] text-[#f0b4b4]'
                     : 'bg-[#17120e]/95 border-[#b08344] text-[#f5e7d0]'
                 }`}
               >
-                <span className="font-mono-num font-bold text-[#ffd27d] whitespace-nowrap">
-                  [{hud.prompt.key}]
-                </span>
                 <span className="truncate">{hud.prompt.text}</span>
               </div>
-            ) : (
-              <div className="hidden lg:block text-[11px] text-[#b3a492] hud-text-shadow truncate">
-                A/D Di chuyển · Space x2 Nhảy Đôi · F Móc Câu · Shift Né · J Chém · U Đánh Mạnh · [K / Chuột Phải] Đỡ Đòn · [3] Thi Triển Phép · [4] Đổi Phép · R Hồ Lô · E Tương tác
-              </div>
             )}
+            <div className="flex items-center gap-2 text-[11px] text-[#e0d2be] hud-text-shadow">
+              <span className="font-mono-num text-[#f5c762]">
+                Hồn Phách: {hud.inventory.honPhach}
+              </span>
+              {hud.droppedSoulsAmount > 0 && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-mono-num text-[#72ffd0] font-semibold">
+                    Hồn rơi: {hud.droppedSoulsAmount}
+                  </span>
+                </>
+              )}
+            </div>
           </div>
-
-          {/* Right compact weapon/soul status summary */}
-          <div className="hidden md:flex items-center gap-2.5 text-xs text-[#cfc0ab] hud-text-shadow whitespace-nowrap shrink-0">
-            <span>
-              {equippedWeaponDef.name}
-              {equippedWeaponLevel > 0 ? ` +${equippedWeaponLevel}` : ''}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono-num text-[#f5c762]">
-              Hồn Phách: {hud.inventory.honPhach}
-            </span>
-            {hud.droppedSoulsAmount > 0 && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span
-                  data-testid="dropped-souls-hud"
-                  className="font-mono-num text-[#72ffd0] font-semibold"
-                >
-                  Hồn rơi: {hud.droppedSoulsAmount}
-                </span>
-              </>
-            )}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

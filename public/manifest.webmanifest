@@ -1,0 +1,40 @@
+{
+  "id": "/",
+  "name": "Huyết Lệ Nam Thiên",
+  "short_name": "Huyết Lệ",
+  "description": "Hành trình Soulslike 2D Pixel Art qua Điện Phán Xét, Sông Vong Xuyên và núi rừng Nam Thiên.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b090c",
+  "theme_color": "#1a1216",
+  "lang": "vi",
+  "categories": ["games", "action"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -1,7 +1,8 @@
-import { SoundEngine } from './audio';
+import { BgmTrackId, SoundEngine } from './audio';
 import {
   ACT2_BLACKSMITH_X,
   ACT2_EXIT_GATE_X,
+  ACT2_MUSICIAN_X,
   ACT2_SANCTUARY_START_X,
   ACT2_SHRINE_SUOI_REU_X,
   ACT2_SHRINE_X,
@@ -44,6 +45,26 @@ import {
   ACT2_Z3_SWAMP_FLOOR_Y,
   ACT2_Z3_WATER_SURFACE_Y,
   ACT2_Z3_WIDTH,
+  ACT2_Z4_ARENA_LEFT_X,
+  ACT2_Z4_ARENA_RIGHT_X,
+  ACT2_Z4_ASH_BEDS,
+  ACT2_Z4_BOSS_X,
+  ACT2_Z4_EXIT_GATE_X,
+  ACT2_Z4_FLOOR_Y,
+  ACT2_Z4_LOWER_FLOOR_Y,
+  ACT2_Z4_MINIBOSS_LEFT_X,
+  ACT2_Z4_MINIBOSS_RIGHT_X,
+  ACT2_Z4_MINIBOSS_X,
+  ACT2_Z4_SHORTCUT_X,
+  ACT2_Z4_SHORTCUT_Y,
+  ACT2_Z4_SHRINE1_X,
+  ACT2_Z4_SHRINE2_X,
+  ACT2_Z4_SHRINE3_X,
+  ACT2_Z4_SPAWN_X,
+  ACT2_Z4_STAGE2_X,
+  ACT2_Z4_STAGE3_X,
+  ACT2_Z4_STAGE4_X,
+  ACT2_Z4_WIDTH,
   ALTAR_X,
   AREA_BANNER_DURATION_SEC,
   ARMOR_DEFINITIONS,
@@ -64,6 +85,7 @@ import {
   DEATH_BANNER_DURATION_SEC,
   DEATH_SLOWMO_SEC,
   DEFLECT_WINDOW_SEC,
+  DIEN_PHAN_XET_SHRINE_X,
   DOOR_FADE_DURATION_SEC,
   DOORWAYS,
   DRINK_DURATION_SEC,
@@ -75,6 +97,7 @@ import {
   GATE_X,
   getHacThuySurfaceY,
   getLanternsForMap,
+  getMapProjectileBoundsY,
   getMapWidth,
   getPlatformsForMap,
   getWeaponAttackMoveSpec,
@@ -102,6 +125,7 @@ import {
   INCENSE_OFFERING_SEC,
   INFERNO_FLOOR_Y,
   INFUSION_EMBER_DEFINITIONS,
+  JUKEBOX_TRACKS,
   KNIGHT_NPC_X,
   KNIGHT_NPC_Y,
   KNIGHT_QUEST_COMPLETE_DIALOGUE,
@@ -112,6 +136,7 @@ import {
   LIGHTNING_BLADE_DAMAGE,
   LIGHTNING_HAZARDS,
   MUD_ZONES,
+  MUSICIAN_SHOP_ITEMS,
   NAM_THIEN_ARENA_Y,
   NAM_THIEN_GATE_X,
   NAM_THIEN_PORTAL_X,
@@ -147,9 +172,16 @@ import {
   SOMERSAULT_DURATION_SEC,
   SOUL_ORB_LINGER_SEC,
   SPELL_DEFINITIONS,
+  SPELL_ORDER,
   STAGGER_DURATION_SEC,
   STAND_UP_DURATION_SEC,
   STAT_DEFINITIONS,
+  THACH_CAM_ARENA_LEFT_X,
+  THACH_CAM_ARENA_RIGHT_X,
+  THACH_CAM_FLOOR_Y,
+  THACH_CAM_RETURN_X,
+  THACH_CAM_SHRINE_X,
+  THACH_CAM_WIDTH,
   THUY_TINH_CUTSCENE_LINES,
   UPGRADE_MATERIAL_DEFINITIONS,
   UPPER_BRIDGE_GATE_X,
@@ -165,6 +197,7 @@ import {
   ZONE3_FOG_LEFT_X,
   ZONE3_FOG_RIGHT_X,
   ZONE4_EXIT_DIALOGUE,
+  ZONE5_EXIT_DIALOGUE,
 } from './constants';
 import {
   Afterimage,
@@ -201,6 +234,12 @@ import {
   forgeArmorUpgrade,
   forgeWeaponUpgrade,
   getArmorStats,
+  getBossDamageNegation,
+  getBuffDodgeAgilityMultiplier,
+  getBuffMoveSpeedMultiplier,
+  getBurnResistanceMultiplier,
+  getDeflectManaRestore,
+  getDeflectPostureBonusMultiplier,
   getDeflectStaminaRestore,
   getDeflectWindowSec,
   getDerivedPlayerStats,
@@ -223,12 +262,13 @@ import {
   infuseWeaponInInventory,
   isActionLockedByQuenLang,
   isArmorOverencumbered,
+  isBleedImmuneEnemy,
+  isFireVulnerableEnemy,
   isLethalLightningGrounding,
   isManhBaPhase2,
+  isSpiritOrUndeadEnemy,
   levelUpPlayerStat,
   normalizeItemUpgrades,
-  isFireVulnerableEnemy,
-  isFleshLivingEnemy,
   resolveElementalMatchup,
   resolveEnemyDrop,
   resolveFlintlockShot,
@@ -252,6 +292,7 @@ import {
   buildSaveFromState,
   clearSaveData,
   clearSeenTutorials,
+  deriveWorldState,
   getSaveSummary,
   loadSaveData,
   loadSeenTutorials,
@@ -303,6 +344,7 @@ import {
   WeaponInfusionId,
   WeaponShockBurst,
   WorldItem,
+  WorldState,
 } from './types';
 
 const PARTICLE_POOL_SIZE = 240;
@@ -360,6 +402,8 @@ export class GameEngine {
   private shrineLit = false;
   private shrine2Lit = false;
   private shrine3Lit = false;
+  private shrineDienPhanXetLit = false;
+  private shrineDienPhanXetWaveTimer = 0;
   private shrineSuoiReuLit = false;
   private shrineTanVienLit = false;
   private shrineDauDeLit = false;
@@ -372,10 +416,24 @@ export class GameEngine {
   private shrineRungDuocWaveTimer = 0;
   private shrineThuyCungLit = false;
   private shrineThuyCungWaveTimer = 0;
+  private shrineThachCamLit = false;
+  private shrineThachCamWaveTimer = 0;
+  private shrineBiaRungChayLit = false;
+  private shrineBiaRungChayWaveTimer = 0;
+  private shrineThungLungTroLit = false;
+  private shrineThungLungTroWaveTimer = 0;
+  private shrineRungThiengLit = false;
+  private shrineRungThiengWaveTimer = 0;
+  private shrineEmergeTimers: Record<string, number> = {};
+  private thachCamDongUnsealed = false;
+  private macThanhAmDefeated = false;
+  private thachCamFogGatesActive = false;
+  private jukeboxTrack: BgmTrackId | null = null;
   private tramThuyDrawbridgeDropped = false;
   private tramThuySluiceOpen = false;
   private tramThuySluiceProgress = 0;
   private bachDangShortcutDropped = false;
+  private rungThiengShortcutDropped = false;
   private ferrymanMet = false;
   private winchAmbushSpawned = false;
   private act2Unlocked = false;
@@ -392,6 +450,10 @@ export class GameEngine {
   private thuyTinhDefeated = false;
   private thuyTinhIntroSeen = false;
   private thuyTinhFogGatesActive = false;
+  private chuXichViemDefeated = false;
+  private chuXichViemFogGatesActive = false;
+  private mocVuongDefeated = false;
+  private mocVuongFogGatesActive = false;
   private arenaWaterElectrifiedTimer = 0;
   private arenaShockTickCooldown = 0;
   private blacksmithTalked = false;
@@ -400,6 +462,7 @@ export class GameEngine {
   private fogGatesActive = false;
   private zone3FogGatesActive = false;
   private unlockedShrines: ShrineLocationId[] = ['dai_phan_xet'];
+  private savedWorldState?: WorldState;
   private teleportFadeTimer = 0;
   private teleportTarget: ShrineLocationId | null = null;
   private teleportSwitched = false;
@@ -458,11 +521,16 @@ export class GameEngine {
     perfectDodges: 0,
   };
 
-  // Unified input state (held + edge-triggered)
+  // Unified input state (held + edge-triggered + simultaneous multi-touch virtual state)
   private held = new Set<string>();
   private justPressed = new Set<string>();
   private mouseLeftHeld = false;
   private mouseRightHeld = false;
+  private virtualMoveDir: -1 | 0 | 1 = 0;
+  private virtualDropDown = false;
+  private virtualDeflectHeld = false;
+  private virtualAttackHeld = false;
+  private dropThroughTimer = 0;
 
   // Zero-GC pre-allocated pools
   private particles: Particle[] = [];
@@ -596,6 +664,7 @@ export class GameEngine {
         tan_tro_huyet_ma: 0,
         tan_tro_nguu_ma: 0,
         tan_tro_thuy_tinh: 0,
+        tan_tro_moc_vuong: 0,
       },
       honPhach: 120,
       thanThiet: 0,
@@ -727,12 +796,20 @@ export class GameEngine {
       spellCooldown: 0,
       lavaBurnCooldown: 0,
       blackFireBurnTimer: 0,
+      inAshBed: false,
+      ashBedBurnCooldown: 0,
+      emberWardTimer: 0,
+      emberWardTickCooldown: 0,
       muzzleFlashTimer: 0,
       lightningChargeTimer: 0,
     };
   }
 
   private getActiveShrineX(): number {
+    if (this.activeShrineId === 'rung_thieng') return ACT2_Z4_SHRINE3_X;
+    if (this.activeShrineId === 'thung_lung_tro') return ACT2_Z4_SHRINE2_X;
+    if (this.activeShrineId === 'bia_rung_chay') return ACT2_Z4_SHRINE1_X;
+    if (this.activeShrineId === 'thach_cam_dong') return THACH_CAM_SHRINE_X;
     if (this.activeShrineId === 'thuy_cung') return ACT2_Z3_SHRINE3_X;
     if (this.activeShrineId === 'rung_duoc') return ACT2_Z3_SHRINE2_X;
     if (this.activeShrineId === 'ben_coc_bach_dang') return ACT2_Z3_SHRINE1_X;
@@ -740,22 +817,42 @@ export class GameEngine {
     if (this.activeShrineId === 'dau_de') return ACT2_Z2_SHRINE1_X;
     if (this.activeShrineId === 'den_tan_vien') return ACT2_SHRINE_X;
     if (this.activeShrineId === 'suoi_reu') return ACT2_SHRINE_SUOI_REU_X;
+    if (this.activeShrineId === 'dien_phan_xet') return DIEN_PHAN_XET_SHRINE_X;
     if (this.activeShrineId === 'chan_cong_troi') return SHRINE3_X;
     if (this.activeShrineId === 'cau_nai_ha') return SHRINE2_X;
     return SHRINE_X;
   }
 
   private getActiveShrineY(): number {
+    if (
+      this.activeShrineId === 'bia_rung_chay' ||
+      this.activeShrineId === 'thung_lung_tro' ||
+      this.activeShrineId === 'rung_thieng'
+    ) {
+      return ACT2_Z4_FLOOR_Y;
+    }
+    if (this.activeShrineId === 'thach_cam_dong') return THACH_CAM_FLOOR_Y;
     if (this.activeShrineId === 'thuy_cung') return ACT2_Z3_ARENA_FLOOR_Y;
     if (this.activeShrineId === 'rung_duoc') return ACT2_Z3_SHRINE2_Y;
     if (this.activeShrineId === 'ben_coc_bach_dang') return ACT2_Z3_DRY_DECK_Y;
     if (this.activeShrineId === 'dinh_ngap_nuoc') return ACT2_Z2_SHRINE2_Y;
     if (this.activeShrineId === 'dau_de') return ACT2_Z2_DRY_GROUND_Y;
+    if (this.activeShrineId === 'dien_phan_xet') return NAM_THIEN_ARENA_Y;
     if (this.activeShrineId === 'chan_cong_troi') return SHRINE3_Y;
     return GROUND_Y;
   }
 
   private getActiveShrineMapId(): MapId {
+    if (
+      this.activeShrineId === 'bia_rung_chay' ||
+      this.activeShrineId === 'thung_lung_tro' ||
+      this.activeShrineId === 'rung_thieng'
+    ) {
+      return 'act2_rung_thieng';
+    }
+    if (this.activeShrineId === 'thach_cam_dong') {
+      return 'act2_thach_cam_dong';
+    }
     if (
       this.activeShrineId === 'ben_coc_bach_dang' ||
       this.activeShrineId === 'rung_duoc' ||
@@ -847,6 +944,7 @@ export class GameEngine {
         this.phase === 'guide' ||
         this.phase === 'blacksmith' ||
         this.phase === 'ferryman' ||
+        this.phase === 'musician' ||
         this.phase === 'paused';
 
       if (isModalOverlay) {
@@ -876,8 +974,31 @@ export class GameEngine {
 
   // --- GLOBAL / UI PUBLIC ACTIONS ---
 
+  private getWorldState(): WorldState {
+    return deriveWorldState({
+      existing: this.savedWorldState,
+      manhBaDefeated: this.manhBaDefeated,
+      huyetMaDefeated: this.huyetMaDefeated,
+      duoBossDefeated: this.duoBossDefeated,
+      tranHacThuyDefeated: this.tranHacThuyDefeated,
+      thuyTinhDefeated: this.thuyTinhDefeated,
+      macThanhAmDefeated: this.macThanhAmDefeated,
+      chuXichViemDefeated: this.chuXichViemDefeated,
+      mocVuongDefeated: this.mocVuongDefeated,
+      act2Unlocked: this.act2Unlocked,
+      unlockedEmbers: this.inventory.unlockedEmbers ?? [],
+      thachCamDongUnsealed: this.thachCamDongUnsealed,
+      tramThuySluiceOpen: this.tramThuySluiceOpen,
+      ferrymanMet: this.ferrymanMet,
+      daoSiMet: this.daoSiMet,
+      blacksmithTalked: this.blacksmithTalked,
+    });
+  }
+
   public saveProgress(): SaveDataV1 {
     const collectedItemIds = this.items.filter((i) => i.collected).map((i) => i.id);
+    const liveWorldState = this.getWorldState();
+    this.savedWorldState = liveWorldState;
     const data = buildSaveFromState({
       inventory: this.inventory,
       unlockedShrines: this.unlockedShrines,
@@ -885,6 +1006,7 @@ export class GameEngine {
       shrineLit: this.shrineLit,
       shrine2Lit: this.shrine2Lit,
       shrine3Lit: this.shrine3Lit,
+      shrineDienPhanXetLit: this.shrineDienPhanXetLit,
       shrineSuoiReuLit: this.shrineSuoiReuLit,
       shrineTanVienLit: this.shrineTanVienLit,
       shrineDauDeLit: this.shrineDauDeLit,
@@ -892,9 +1014,16 @@ export class GameEngine {
       shrineBenCocLit: this.shrineBenCocLit,
       shrineRungDuocLit: this.shrineRungDuocLit,
       shrineThuyCungLit: this.shrineThuyCungLit,
+      shrineThachCamLit: this.shrineThachCamLit,
+      shrineBiaRungChayLit: this.shrineBiaRungChayLit,
+      shrineThungLungTroLit: this.shrineThungLungTroLit,
+      shrineRungThiengLit: this.shrineRungThiengLit,
+      thachCamDongUnsealed: this.thachCamDongUnsealed,
+      macThanhAmDefeated: this.macThanhAmDefeated,
       tramThuyDrawbridgeDropped: this.tramThuyDrawbridgeDropped,
       tramThuySluiceOpen: this.tramThuySluiceOpen,
       bachDangShortcutDropped: this.bachDangShortcutDropped,
+      rungThiengShortcutDropped: this.rungThiengShortcutDropped,
       ferrymanMet: this.ferrymanMet,
       act2Unlocked: this.act2Unlocked,
       daoSiMet: this.daoSiMet,
@@ -913,10 +1042,13 @@ export class GameEngine {
       tranHacThuyDefeated: this.tranHacThuyDefeated,
       thuyTinhDefeated: this.thuyTinhDefeated,
       thuyTinhIntroSeen: this.thuyTinhIntroSeen,
+      chuXichViemDefeated: this.chuXichViemDefeated,
+      mocVuongDefeated: this.mocVuongDefeated,
       blacksmithTalked: this.blacksmithTalked,
       knightQuestState: this.knightQuestState,
       oldManMet: this.oldManMet,
       firstQuySaiShardDropped: this.firstQuySaiShardDropped,
+      worldState: liveWorldState,
     });
     writeSaveData(data);
     this.saveSummary = getSaveSummary(data);
@@ -926,16 +1058,7 @@ export class GameEngine {
   private applySaveData(data: SaveDataV1, startPlaying: boolean) {
     const validWeapons: WeaponId[] = [...WEAPON_ORDER];
     const validRanged: RangedWeaponId[] = [...RANGED_WEAPON_ORDER];
-    const validSpells: SpellId[] = [
-      'bua_hoa_nguc',
-      'bua_vong_tinh',
-      'hoa_nguc_xung_kich',
-      'thien_loi_giang_the',
-      'thuy_long_cuong_no',
-      'loi_quang_chu',
-      'han_suong_tran',
-      'huyet_tien_thuat',
-    ];
+    const validSpells: SpellId[] = [...SPELL_ORDER];
     const savedOwnedWeapons: WeaponId[] = Array.isArray(data.ownedWeapons)
       ? Array.from(
           new Set<WeaponId>([
@@ -1031,6 +1154,7 @@ export class GameEngine {
         tan_tro_huyet_ma: data.bossAshes?.tan_tro_huyet_ma ?? 0,
         tan_tro_nguu_ma: data.bossAshes?.tan_tro_nguu_ma ?? 0,
         tan_tro_thuy_tinh: data.bossAshes?.tan_tro_thuy_tinh ?? 0,
+        tan_tro_moc_vuong: data.bossAshes?.tan_tro_moc_vuong ?? 0,
       },
       honPhach: data.honPhach,
       thanThiet: data.upgradeMaterials?.than_thiet ?? data.thanThiet ?? 0,
@@ -1086,17 +1210,27 @@ export class GameEngine {
     this.shrineLit = data.shrineLit;
     this.shrine2Lit = data.shrine2Lit;
     this.shrine3Lit = data.shrine3Lit;
+    this.shrineDienPhanXetLit = Boolean(data.shrineDienPhanXetLit) && Boolean(data.duoBossDefeated);
     this.shrineSuoiReuLit = Boolean(data.shrineSuoiReuLit);
     this.shrineTanVienLit = Boolean(data.shrineTanVienLit);
     this.shrineDauDeLit = Boolean(data.shrineDauDeLit);
     this.shrineDinhNgapNuocLit = Boolean(data.shrineDinhNgapNuocLit);
     this.shrineBenCocLit = Boolean(data.shrineBenCocLit);
     this.shrineRungDuocLit = Boolean(data.shrineRungDuocLit);
-    this.shrineThuyCungLit = Boolean(data.shrineThuyCungLit || data.thuyTinhDefeated);
+    this.shrineThuyCungLit = Boolean(data.shrineThuyCungLit) && Boolean(data.thuyTinhDefeated);
+    this.shrineThachCamLit = Boolean(data.shrineThachCamLit) && Boolean(data.macThanhAmDefeated);
+    this.shrineBiaRungChayLit = Boolean(data.shrineBiaRungChayLit);
+    this.shrineThungLungTroLit = Boolean(data.shrineThungLungTroLit);
+    this.shrineRungThiengLit = Boolean(data.shrineRungThiengLit) && Boolean(data.mocVuongDefeated);
+    this.shrineEmergeTimers = {};
+    this.thachCamDongUnsealed = Boolean(data.thachCamDongUnsealed || data.macThanhAmDefeated);
+    this.macThanhAmDefeated = Boolean(data.macThanhAmDefeated);
+    this.thachCamFogGatesActive = false;
     this.tramThuyDrawbridgeDropped = Boolean(data.tramThuyDrawbridgeDropped);
     this.tramThuySluiceOpen = Boolean(data.tramThuySluiceOpen);
     this.tramThuySluiceProgress = this.tramThuySluiceOpen ? 1 : 0;
     this.bachDangShortcutDropped = Boolean(data.bachDangShortcutDropped);
+    this.rungThiengShortcutDropped = Boolean(data.rungThiengShortcutDropped);
     this.ferrymanMet = Boolean(data.ferrymanMet);
     this.winchAmbushSpawned = this.tramThuySluiceOpen;
     this.act2Unlocked = Boolean(
@@ -1107,7 +1241,11 @@ export class GameEngine {
         data.shrineDinhNgapNuocLit ||
         data.shrineBenCocLit ||
         data.shrineRungDuocLit ||
-        data.shrineThuyCungLit,
+        data.shrineThuyCungLit ||
+        data.shrineThachCamLit ||
+        data.shrineBiaRungChayLit ||
+        data.shrineThungLungTroLit ||
+        data.shrineRungThiengLit,
     );
     this.daoSiMet = Boolean(data.daoSiMet);
     this.visitedAreaBanners = new Set(data.visitedAreaBanners ?? []);
@@ -1131,12 +1269,17 @@ export class GameEngine {
     this.thuyTinhDefeated = Boolean(data.thuyTinhDefeated);
     this.thuyTinhIntroSeen = Boolean(data.thuyTinhIntroSeen || data.thuyTinhDefeated);
     this.thuyTinhFogGatesActive = false;
+    this.chuXichViemDefeated = Boolean(data.chuXichViemDefeated);
+    this.chuXichViemFogGatesActive = false;
+    this.mocVuongDefeated = Boolean(data.mocVuongDefeated);
+    this.mocVuongFogGatesActive = false;
     this.arenaWaterElectrifiedTimer = 0;
     this.arenaShockTickCooldown = 0;
     this.blacksmithTalked = Boolean(data.blacksmithTalked || data.ringSlotsUnlocked);
     this.knightQuestState = data.knightQuestState;
     this.oldManMet = data.oldManMet;
     this.firstQuySaiShardDropped = Boolean(data.firstQuySaiShardDropped);
+    this.savedWorldState = data.worldState;
     this.syncQuickSlot();
 
     const collectedSet = new Set(data.collectedItemIds);
@@ -1160,8 +1303,15 @@ export class GameEngine {
       this.huyetMaDefeated,
       this.tranHacThuyDefeated,
       this.thuyTinhDefeated,
+      this.macThanhAmDefeated,
+      this.chuXichViemDefeated,
+      this.mocVuongDefeated,
     );
 
+    const useRungThieng = this.activeShrineId === 'rung_thieng' && this.shrineRungThiengLit;
+    const useThungLungTro = this.activeShrineId === 'thung_lung_tro' && this.shrineThungLungTroLit;
+    const useBiaRungChay = this.activeShrineId === 'bia_rung_chay' && this.shrineBiaRungChayLit;
+    const useThachCam = this.activeShrineId === 'thach_cam_dong' && this.shrineThachCamLit;
     const useThuyCung = this.activeShrineId === 'thuy_cung' && this.shrineThuyCungLit;
     const useRungDuoc = this.activeShrineId === 'rung_duoc' && this.shrineRungDuocLit;
     const useBenCoc = this.activeShrineId === 'ben_coc_bach_dang' && this.shrineBenCocLit;
@@ -1170,13 +1320,17 @@ export class GameEngine {
     const useTanVien = this.activeShrineId === 'den_tan_vien' && this.shrineTanVienLit;
     const useSuoiReu = this.activeShrineId === 'suoi_reu' && this.shrineSuoiReuLit;
     this.currentMap =
-      useThuyCung || useRungDuoc || useBenCoc
-        ? 'act2_bach_dang'
-        : useDinhNgapNuoc || useDauDe
-          ? 'act2_tram_thuy'
-          : useTanVien || useSuoiReu
-            ? 'act2_tan_vien'
-            : 'main';
+      useRungThieng || useThungLungTro || useBiaRungChay
+        ? 'act2_rung_thieng'
+        : useThachCam
+          ? 'act2_thach_cam_dong'
+          : useThuyCung || useRungDuoc || useBenCoc
+            ? 'act2_bach_dang'
+            : useDinhNgapNuoc || useDauDe
+              ? 'act2_tram_thuy'
+              : useTanVien || useSuoiReu
+                ? 'act2_tan_vien'
+                : 'main';
     this.fogGatesActive = false;
     this.zone3FogGatesActive = false;
     this.projectiles = [];
@@ -1193,44 +1347,72 @@ export class GameEngine {
     this.deathSequenceTimer = 0;
 
     const useAnyAct2 =
-      useThuyCung || useRungDuoc || useBenCoc || useDinhNgapNuoc || useDauDe || useTanVien || useSuoiReu;
+      useRungThieng ||
+      useThungLungTro ||
+      useBiaRungChay ||
+      useThachCam ||
+      useThuyCung ||
+      useRungDuoc ||
+      useBenCoc ||
+      useDinhNgapNuoc ||
+      useDauDe ||
+      useTanVien ||
+      useSuoiReu;
+    const useDienPhanXet = !useAnyAct2 && this.activeShrineId === 'dien_phan_xet' && this.shrineDienPhanXetLit;
     const useShrine3 = !useAnyAct2 && this.activeShrineId === 'chan_cong_troi' && this.shrine3Lit;
     const useShrine2 = !useAnyAct2 && this.activeShrineId === 'cau_nai_ha' && this.shrine2Lit;
     const useShrine1 = !useAnyAct2 && this.activeShrineId === 'bo_song_vong_xuyen' && this.shrineLit;
-    const spawnX = useThuyCung
-      ? ACT2_Z3_SHRINE3_X - 28
-      : useRungDuoc
-        ? ACT2_Z3_SHRINE2_X - 28
-        : useBenCoc
-          ? ACT2_Z3_SHRINE1_X - 28
-          : useDinhNgapNuoc
-            ? ACT2_Z2_SHRINE2_X - 30
-            : useDauDe
-              ? ACT2_Z2_SHRINE1_X - 30
-              : useTanVien
-                ? ACT2_SHRINE_X - 32
-                : useSuoiReu
-                  ? ACT2_SHRINE_SUOI_REU_X - 32
-                  : useShrine3
-                    ? SHRINE3_X - 32
-                    : useShrine2
-                      ? SHRINE2_X - 32
-                      : useShrine1
-                  ? SHRINE_X - 32
-                  : PLAYER_SPAWN_X;
-    const spawnGroundY = useThuyCung
-      ? ACT2_Z3_ARENA_FLOOR_Y
-      : useRungDuoc
-        ? ACT2_Z3_SHRINE2_Y
-        : useBenCoc
-          ? ACT2_Z3_DRY_DECK_Y
-          : useDinhNgapNuoc
-            ? ACT2_Z2_SHRINE2_Y
-            : useDauDe
-              ? ACT2_Z2_DRY_GROUND_Y
-              : useShrine3
-                ? SHRINE3_Y
-                : GROUND_Y;
+    const spawnX = useRungThieng
+      ? ACT2_Z4_SHRINE3_X - 28
+      : useThungLungTro
+        ? ACT2_Z4_SHRINE2_X - 28
+        : useBiaRungChay
+          ? ACT2_Z4_SHRINE1_X - 28
+          : useThachCam
+            ? THACH_CAM_SHRINE_X - 28
+            : useThuyCung
+              ? ACT2_Z3_SHRINE3_X - 28
+              : useRungDuoc
+                ? ACT2_Z3_SHRINE2_X - 28
+                : useBenCoc
+                  ? ACT2_Z3_SHRINE1_X - 28
+                  : useDinhNgapNuoc
+                    ? ACT2_Z2_SHRINE2_X - 30
+                    : useDauDe
+                      ? ACT2_Z2_SHRINE1_X - 30
+                      : useTanVien
+                        ? ACT2_SHRINE_X - 32
+                        : useSuoiReu
+                          ? ACT2_SHRINE_SUOI_REU_X - 32
+                          : useDienPhanXet
+                            ? DIEN_PHAN_XET_SHRINE_X - 28
+                            : useShrine3
+                              ? SHRINE3_X - 32
+                              : useShrine2
+                                ? SHRINE2_X - 32
+                                : useShrine1
+                                  ? SHRINE_X - 32
+                                  : PLAYER_SPAWN_X;
+    const spawnGroundY =
+      useRungThieng || useThungLungTro || useBiaRungChay
+        ? ACT2_Z4_FLOOR_Y
+        : useThachCam
+          ? THACH_CAM_FLOOR_Y
+          : useThuyCung
+            ? ACT2_Z3_ARENA_FLOOR_Y
+            : useRungDuoc
+              ? ACT2_Z3_SHRINE2_Y
+              : useBenCoc
+                ? ACT2_Z3_DRY_DECK_Y
+                : useDinhNgapNuoc
+                  ? ACT2_Z2_SHRINE2_Y
+                  : useDauDe
+                    ? ACT2_Z2_DRY_GROUND_Y
+                    : useDienPhanXet
+                      ? NAM_THIEN_ARENA_Y
+                      : useShrine3
+                        ? SHRINE3_Y
+                        : GROUND_Y;
     const mapW = getMapWidth(this.currentMap);
 
     this.player = this.createInitialPlayer(true);
@@ -1400,7 +1582,6 @@ export class GameEngine {
     this.sound.unlock();
     this.clearInputs();
     this.act2Unlocked = true;
-    this.grantEmber('than_hoa_nguc', false);
     this.currentMap = 'act2_tan_vien';
     this.fogGatesActive = false;
     this.zone3FogGatesActive = false;
@@ -1416,6 +1597,9 @@ export class GameEngine {
       this.huyetMaDefeated,
       this.tranHacThuyDefeated,
       this.thuyTinhDefeated,
+      this.macThanhAmDefeated,
+      this.chuXichViemDefeated,
+      this.mocVuongDefeated,
     );
     this.replenishMapHerbs('act2_tan_vien');
 
@@ -2018,6 +2202,43 @@ export class GameEngine {
       return;
     }
 
+    // Optional Jukebox Override chosen with Nhạc Sư Mạc Thanh Âm
+    if (this.jukeboxTrack) {
+      this.sound.setBgmMode(this.jukeboxTrack);
+      return;
+    }
+
+    // 10. Nhạc Trùm Khu Vực 4 — Cổ Thụ Thành Tinh Mộc Vương & Hỏa Quỷ Tướng Quân Chu Xích Viêm
+    if (this.mocVuongFogGatesActive && !this.mocVuongDefeated) {
+      const mv = this.enemies.find(
+        (e) => e.type === 'moc_vuong' && e.state !== 'dead' && e.state !== 'dying',
+      );
+      if (mv) {
+        this.sound.setBgmMode(mv.phase2Triggered ? 'boss_moc_vuong_p2' : 'boss_moc_vuong');
+        return;
+      }
+    }
+    if (this.chuXichViemFogGatesActive && !this.chuXichViemDefeated) {
+      const cxv = this.enemies.find(
+        (e) => e.type === 'chu_xich_viem' && e.state !== 'dead' && e.state !== 'dying',
+      );
+      if (cxv) {
+        this.sound.setBgmMode('boss_tran_hac_thuy');
+        return;
+      }
+    }
+
+    // 9. Nhạc Trùm Ẩn Hồi 2 — Thạch Cầm Sư Mạc Thanh Âm (2 phases)
+    if (this.thachCamFogGatesActive && !this.macThanhAmDefeated) {
+      const mac = this.enemies.find(
+        (e) => e.type === 'mac_thanh_am' && e.state !== 'dead' && e.state !== 'dying',
+      );
+      if (mac) {
+        this.sound.setBgmMode(mac.phase2Triggered ? 'boss_mac_thanh_am_p2' : 'boss_mac_thanh_am');
+        return;
+      }
+    }
+
     // 8. Nhạc Trùm Hồi 2 — Thủy Tinh – Long Vương Sa Đọa (2 phases)
     if (this.thuyTinhFogGatesActive && !this.thuyTinhDefeated) {
       const thuyTinh = this.enemies.find(
@@ -2083,6 +2304,14 @@ export class GameEngine {
     }
 
     // Zone & Hub Exploration Tracks
+    if (this.currentMap === 'act2_rung_thieng') {
+      this.sound.setBgmMode('act2_rung_thieng');
+      return;
+    }
+    if (this.currentMap === 'act2_thach_cam_dong') {
+      this.sound.setBgmMode('thach_cam_dong');
+      return;
+    }
     if (this.currentMap === 'act2_tan_vien') {
       // Đền Tản Viên Sanctuary Hub vs Bìa Rừng Tản Viên
       if (this.player.x >= ACT2_SANCTUARY_START_X - 40) {
@@ -2181,6 +2410,9 @@ export class GameEngine {
     } else if (this.phase === 'ferryman') {
       this.closeFerryman();
       return;
+    } else if (this.phase === 'musician') {
+      this.closeMusician();
+      return;
     } else if (this.phase === 'tutorial') {
       this.dismissTutorial();
       return;
@@ -2207,6 +2439,93 @@ export class GameEngine {
       this.focusCanvas();
       this.pushHud();
     }
+  }
+
+  public closeMusician() {
+    this.clearInputs();
+    if (this.phase === 'musician') {
+      this.phase = 'playing';
+      this.syncBodyState();
+      this.focusCanvas();
+      this.pushHud();
+    }
+  }
+
+  public buyMusicianGoods(
+    itemId: 'thanh_tam_tinh_thuy' | 'thiet_bo_sam_phu' | 'nhan_hoa_am_ngoc_bich',
+  ): boolean {
+    this.sound.unlock();
+    const entry = MUSICIAN_SHOP_ITEMS.find((item) => item.id === itemId);
+    if (!entry) return false;
+    if (entry.kind === 'spell') {
+      const owned = this.inventory.ownedSpells ?? [];
+      if (owned.includes(itemId as SpellId)) {
+        this.sound.playLockedRattle();
+        this.showToast('ĐÃ SỞ HỮU PHÁP THUẬT', 'Ngươi đã lĩnh hội khúc cầm này rồi.', 'ash');
+        return false;
+      }
+      if (this.inventory.honPhach < entry.soulCost) {
+        this.sound.playLockedRattle();
+        this.showToast('KHÔNG ĐỦ HỒN PHÁCH', `Cần ${entry.soulCost} Hồn Phách để đổi.`, 'ash');
+        return false;
+      }
+      this.inventory.honPhach -= entry.soulCost;
+      const nextOwned: SpellId[] = [...owned, itemId as SpellId];
+      this.inventory.ownedSpells = nextOwned;
+      const spellLimit = getSpellSlotLimit(this.inventory.attributes.intelligence);
+      const currentEquipped = [...(this.inventory.equippedSpells ?? [])];
+      if (currentEquipped.length < spellLimit && !currentEquipped.includes(itemId as SpellId)) {
+        currentEquipped.push(itemId as SpellId);
+        this.inventory.equippedSpells = currentEquipped;
+      }
+      if (!this.inventory.equippedSpell) {
+        this.inventory.equippedSpell = itemId as SpellId;
+      }
+      const def = SPELL_DEFINITIONS[itemId as SpellId];
+      this.sound.playLithophoneNote(7, 1.0);
+      this.showToast(`LĨNH HỘI: ${def.name.toUpperCase()}`, def.school, 'jade');
+      this.saveProgress();
+      this.pushHud();
+      return true;
+    }
+
+    const ownedRings = this.inventory.ownedRings ?? [];
+    if (ownedRings.includes(itemId as RingId)) {
+      this.sound.playLockedRattle();
+      this.showToast('ĐÃ SỞ HỮU NHẪN NGỌC', 'Ngươi đã cất giữ tín vật này rồi.', 'ash');
+      return false;
+    }
+    if (this.inventory.honPhach < entry.soulCost) {
+      this.sound.playLockedRattle();
+      this.showToast('KHÔNG ĐỦ HỒN PHÁCH', `Cần ${entry.soulCost} Hồn Phách để đổi.`, 'ash');
+      return false;
+    }
+    this.inventory.honPhach -= entry.soulCost;
+    this.inventory.ownedRings = [...ownedRings, itemId as RingId];
+    const ringDef = RING_DEFINITIONS[itemId as RingId];
+    this.sound.playLithophoneNote(8, 1.0);
+    this.showToast(`NHẬN TÍN VẬT: ${ringDef.name.toUpperCase()}`, ringDef.shortEffect, 'jade');
+    this.saveProgress();
+    this.pushHud();
+    return true;
+  }
+
+  public selectJukeboxTrack(trackId: string | null) {
+    this.sound.unlock();
+    if (!trackId) {
+      this.jukeboxTrack = null;
+      this.syncBgm();
+      this.showToast('NHẠC NỀN TỰ ĐỘNG', 'Trở về cổ nhạc tự nhiên theo từng vùng đất.', 'jade');
+      this.pushHud();
+      return;
+    }
+    const valid = JUKEBOX_TRACKS.find((t) => t.trackId === trackId);
+    if (!valid) return;
+    this.jukeboxTrack = valid.trackId as BgmTrackId;
+    this.sound.playLithophoneNote(5, 0.9);
+    this.sound.setBgmMode(this.jukeboxTrack);
+    this.showToast(`ĐANG TẤU: ${valid.title.toUpperCase()}`, valid.subtitle, 'jade');
+    this.pushHud();
   }
 
   public buyFerrymanGoods(goodId: FerrymanGoodId): boolean {
@@ -2243,32 +2562,48 @@ export class GameEngine {
     this.clearInputs();
     let chosenId: ShrineLocationId =
       shrineId ??
-      (this.currentMap === 'act2_bach_dang'
-        ? this.shrineThuyCungLit &&
-          Math.abs(this.player.x - ACT2_Z3_SHRINE3_X) < Math.abs(this.player.x - ACT2_Z3_SHRINE2_X)
-          ? 'thuy_cung'
-          : Math.abs(this.player.x - ACT2_Z3_SHRINE2_X) < Math.abs(this.player.x - ACT2_Z3_SHRINE1_X)
-            ? 'rung_duoc'
-            : 'ben_coc_bach_dang'
-        : this.currentMap === 'act2_tram_thuy'
-          ? Math.abs(this.player.x - ACT2_Z2_SHRINE2_X) < Math.abs(this.player.x - ACT2_Z2_SHRINE1_X)
-            ? 'dinh_ngap_nuoc'
-            : 'dau_de'
-          : this.currentMap === 'act2_tan_vien'
-            ? Math.abs(this.player.x - ACT2_SHRINE_SUOI_REU_X) < Math.abs(this.player.x - ACT2_SHRINE_X)
-              ? 'suoi_reu'
-              : 'den_tan_vien'
-            : 'bo_song_vong_xuyen');
+      (this.currentMap === 'act2_rung_thieng'
+        ? (this.shrineRungThiengLit || this.mocVuongDefeated) &&
+          Math.abs(this.player.x - ACT2_Z4_SHRINE3_X) < Math.abs(this.player.x - ACT2_Z4_SHRINE2_X)
+          ? 'rung_thieng'
+          : Math.abs(this.player.x - ACT2_Z4_SHRINE2_X) < Math.abs(this.player.x - ACT2_Z4_SHRINE1_X)
+            ? 'thung_lung_tro'
+            : 'bia_rung_chay'
+        : this.currentMap === 'act2_thach_cam_dong'
+          ? 'thach_cam_dong'
+          : this.currentMap === 'act2_bach_dang'
+            ? (this.shrineThuyCungLit || this.thuyTinhDefeated) &&
+              Math.abs(this.player.x - ACT2_Z3_SHRINE3_X) < Math.abs(this.player.x - ACT2_Z3_SHRINE2_X)
+              ? 'thuy_cung'
+              : Math.abs(this.player.x - ACT2_Z3_SHRINE2_X) < Math.abs(this.player.x - ACT2_Z3_SHRINE1_X)
+                ? 'rung_duoc'
+                : 'ben_coc_bach_dang'
+            : this.currentMap === 'act2_tram_thuy'
+              ? Math.abs(this.player.x - ACT2_Z2_SHRINE2_X) < Math.abs(this.player.x - ACT2_Z2_SHRINE1_X)
+                ? 'dinh_ngap_nuoc'
+                : 'dau_de'
+              : this.currentMap === 'act2_tan_vien'
+                ? Math.abs(this.player.x - ACT2_SHRINE_SUOI_REU_X) < Math.abs(this.player.x - ACT2_SHRINE_X)
+                  ? 'suoi_reu'
+                  : 'den_tan_vien'
+                : 'bo_song_vong_xuyen');
     if (
       !shrineId &&
       this.currentMap !== 'act2_tan_vien' &&
       this.currentMap !== 'act2_tram_thuy' &&
-      this.currentMap !== 'act2_bach_dang'
+      this.currentMap !== 'act2_bach_dang' &&
+      this.currentMap !== 'act2_thach_cam_dong' &&
+      this.currentMap !== 'act2_rung_thieng'
     ) {
       const d1 = Math.hypot(this.player.x - SHRINE_X, this.player.y - GROUND_Y);
       const d2 = Math.hypot(this.player.x - SHRINE2_X, this.player.y - GROUND_Y);
       const d3 = Math.hypot(this.player.x - SHRINE3_X, this.player.y - SHRINE3_Y);
-      if (d3 <= d2 && d3 <= d1) chosenId = 'chan_cong_troi';
+      const d4 =
+        this.duoBossDefeated || this.shrineDienPhanXetLit
+          ? Math.hypot(this.player.x - DIEN_PHAN_XET_SHRINE_X, this.player.y - NAM_THIEN_ARENA_Y)
+          : Infinity;
+      if (d4 <= d3 && d4 <= d2 && d4 <= d1) chosenId = 'dien_phan_xet';
+      else if (d3 <= d2 && d3 <= d1) chosenId = 'chan_cong_troi';
       else if (d2 <= d1) chosenId = 'cau_nai_ha';
       else chosenId = 'bo_song_vong_xuyen';
     }
@@ -2277,7 +2612,23 @@ export class GameEngine {
     const targetShrineY = this.getActiveShrineY();
     const targetMapId = this.getActiveShrineMapId();
 
-    if (chosenId === 'thuy_cung') {
+    if (chosenId === 'rung_thieng') {
+      this.shrineRungThiengLit = true;
+      this.act2Unlocked = true;
+      this.shrineRungThiengWaveTimer = Math.max(this.shrineRungThiengWaveTimer, 0.85);
+    } else if (chosenId === 'thung_lung_tro') {
+      this.shrineThungLungTroLit = true;
+      this.act2Unlocked = true;
+      this.shrineThungLungTroWaveTimer = Math.max(this.shrineThungLungTroWaveTimer, 0.85);
+    } else if (chosenId === 'bia_rung_chay') {
+      this.shrineBiaRungChayLit = true;
+      this.act2Unlocked = true;
+      this.shrineBiaRungChayWaveTimer = Math.max(this.shrineBiaRungChayWaveTimer, 0.85);
+    } else if (chosenId === 'thach_cam_dong') {
+      this.shrineThachCamLit = true;
+      this.act2Unlocked = true;
+      this.shrineThachCamWaveTimer = Math.max(this.shrineThachCamWaveTimer, 0.85);
+    } else if (chosenId === 'thuy_cung') {
       this.shrineThuyCungLit = true;
       this.act2Unlocked = true;
       this.shrineThuyCungWaveTimer = Math.max(this.shrineThuyCungWaveTimer, 0.85);
@@ -2305,6 +2656,9 @@ export class GameEngine {
       this.shrineSuoiReuLit = true;
       this.act2Unlocked = true;
       this.shrineSuoiReuWaveTimer = Math.max(this.shrineSuoiReuWaveTimer, 0.85);
+    } else if (chosenId === 'dien_phan_xet') {
+      this.shrineDienPhanXetLit = true;
+      this.shrineDienPhanXetWaveTimer = Math.max(this.shrineDienPhanXetWaveTimer, 0.85);
     } else if (chosenId === 'chan_cong_troi') {
       this.shrine3Lit = true;
       this.shrine3WaveTimer = Math.max(this.shrine3WaveTimer, 0.85);
@@ -2326,6 +2680,7 @@ export class GameEngine {
     this.player.posture = 0;
     this.player.tramLuan = 0;
     this.player.inHacThuy = false;
+    this.player.inAshBed = false;
     this.player.hacThuyCorrosionTimer = 0;
     this.player.hacThuyResistTimer = 0;
     this.player.quenLangTimer = 0;
@@ -2352,6 +2707,9 @@ export class GameEngine {
       this.huyetMaDefeated,
       this.tranHacThuyDefeated,
       this.thuyTinhDefeated,
+      this.macThanhAmDefeated,
+      this.chuXichViemDefeated,
+      this.mocVuongDefeated,
     );
     this.replenishMapHerbs();
     this.projectiles = [];
@@ -2361,6 +2719,9 @@ export class GameEngine {
     this.fogGatesActive = false;
     this.zone3FogGatesActive = false;
     this.thuyTinhFogGatesActive = false;
+    this.thachCamFogGatesActive = false;
+    this.chuXichViemFogGatesActive = false;
+    this.mocVuongFogGatesActive = false;
     this.arenaWaterElectrifiedTimer = 0;
     this.sound.playShrineKindle();
 
@@ -2389,25 +2750,29 @@ export class GameEngine {
 
     this.phase = 'shrine';
     const shrineTitle =
-      chosenId === 'thuy_cung'
-        ? 'LƯ HƯƠNG THỦY CUNG ĐÃ CHÁY SÁNG'
-        : chosenId === 'rung_duoc'
-          ? 'LƯ HƯƠNG RỪNG ĐƯỚC ĐÃ CHÁY SÁNG'
-          : chosenId === 'ben_coc_bach_dang'
-            ? 'LƯ HƯƠNG BẾN CỌC BẠCH ĐẰNG ĐÃ CHÁY SÁNG'
-            : chosenId === 'dinh_ngap_nuoc'
-              ? 'LƯ HƯƠNG ĐÌNH NGẬP NƯỚC ĐÃ CHÁY SÁNG'
-              : chosenId === 'dau_de'
-                ? 'LƯ HƯƠNG ĐẦU ĐÊ ĐÃ CHÁY SÁNG'
-                : chosenId === 'den_tan_vien'
-                  ? 'LƯ HƯƠNG ĐỀN TẢN VIÊN ĐÃ CHÁY SÁNG'
-                  : chosenId === 'suoi_reu'
-                    ? 'LƯ HƯƠNG SUỐI RÊU ĐÃ CHÁY SÁNG'
-                    : chosenId === 'chan_cong_troi'
-                      ? 'LƯ HƯƠNG CHÂN CỔNG TRỜI ĐÃ CHÁY SÁNG'
-                      : chosenId === 'cau_nai_ha'
-                        ? 'LƯ HƯƠNG ĐẦU CẦU ĐÃ CHÁY SÁNG'
-                        : 'LƯ HƯƠNG CHẤP NIỆM ĐÃ CHÁY SÁNG';
+      chosenId === 'thach_cam_dong'
+        ? 'LƯ HƯƠNG THẠCH CẦM ĐỘNG ĐÃ CHÁY SÁNG'
+        : chosenId === 'thuy_cung'
+          ? 'LƯ HƯƠNG THỦY CUNG ĐÃ CHÁY SÁNG'
+          : chosenId === 'rung_duoc'
+            ? 'LƯ HƯƠNG RỪNG ĐƯỚC ĐÃ CHÁY SÁNG'
+            : chosenId === 'ben_coc_bach_dang'
+              ? 'LƯ HƯƠNG BẾN CỌC BẠCH ĐẰNG ĐÃ CHÁY SÁNG'
+              : chosenId === 'dinh_ngap_nuoc'
+                ? 'LƯ HƯƠNG ĐÌNH NGẬP NƯỚC ĐÃ CHÁY SÁNG'
+                : chosenId === 'dau_de'
+                  ? 'LƯ HƯƠNG ĐẦU ĐÊ ĐÃ CHÁY SÁNG'
+                  : chosenId === 'den_tan_vien'
+                    ? 'LƯ HƯƠNG ĐỀN TẢN VIÊN ĐÃ CHÁY SÁNG'
+                    : chosenId === 'suoi_reu'
+                      ? 'LƯ HƯƠNG SUỐI RÊU ĐÃ CHÁY SÁNG'
+                      : chosenId === 'dien_phan_xet'
+                        ? 'LƯ HƯƠNG ĐIỆN PHÁN XÉT ĐÃ CHÁY SÁNG'
+                        : chosenId === 'chan_cong_troi'
+                          ? 'LƯ HƯƠNG CHÂN CỔNG TRỜI ĐÃ CHÁY SÁNG'
+                          : chosenId === 'cau_nai_ha'
+                            ? 'LƯ HƯƠNG ĐẦU CẦU ĐÃ CHÁY SÁNG'
+                            : 'LƯ HƯƠNG CHẤP NIỆM ĐÃ CHÁY SÁNG';
     this.showToast(
       shrineTitle,
       'Hồi đầy Sinh Lực & Bình Hồ Lô — Quái vật đã hồi sinh',
@@ -2872,8 +3237,6 @@ export class GameEngine {
     this.sound.unlock();
     const firstTime = !this.blacksmithTalked || !this.inventory.ringSlotsUnlocked;
     this.blacksmithTalked = true;
-    this.grantEmber('than_hoa_nguc', false);
-    this.grantEmber('than_tran_ma', false);
     if (firstTime) {
       this.inventory.ringSlotsUnlocked = true;
       const owned = this.inventory.ownedRings ?? [];
@@ -2886,13 +3249,13 @@ export class GameEngine {
         'nhan_ho_tam_dong_co',
         RING_DEFINITIONS.nhan_ho_tam_dong_co.name,
         1,
-        'Mở Khóa 2 Ô Nhẫn & Bùa Hộ Mệnh · Nhận Than Trấn Ma!',
-        'Lão Tượng Thần trao tráp đồng cổ mở khóa 2 Ô Nhẫn & Bùa Hộ Mệnh cùng chiếc Nhẫn Hộ Tâm dưỡng mạch và ngọn Than Trấn Ma cổ.',
+        'Mở Khóa 2 Ô Nhẫn & Bùa Hộ Mệnh',
+        'Lão Tượng Thần trao tráp đồng cổ mở khóa 2 Ô Nhẫn & Bùa Hộ Mệnh cùng chiếc Nhẫn Hộ Tâm dưỡng mạch.',
         'gold',
       );
       this.showToast(
-        'ĐÃ MỞ KHÓA 2 Ô NHẪN & NHẬN THAN TRẤN MA!',
-        'Vào mục Trao Than & Khảm Nguyên Tố để khai mở bí thuật khắc chế yêu ma',
+        'ĐÃ MỞ KHÓA 2 Ô NHẪN & BÙA HỘ MỆNH!',
+        'Nếu tìm thấy Than Cổ nơi các đàn tế ẩn, hãy mang về lò rèn Đền Tản Viên để khai mở cổ pháp khảm nguyên tố.',
         'gold',
       );
       this.saveProgress();
@@ -2952,7 +3315,7 @@ export class GameEngine {
 
   public buyArmor(armorId: ArmorId): boolean {
     this.sound.unlock();
-    const res = buyShopArmor(this.inventory, armorId);
+    const res = buyShopArmor(this.inventory, armorId, this.getWorldState().defeatedBosses);
     if (!res.ok) {
       this.sound.playLockedRattle();
       this.showToast('KHÔNG THỂ MUA GIÁP TRỤ', res.reason ?? 'Thiếu Hồn Phách', 'ash');
@@ -3538,6 +3901,10 @@ export class GameEngine {
   public respawn() {
     this.sound.unlock();
     this.clearInputs();
+    const useRungThieng = this.activeShrineId === 'rung_thieng' && this.shrineRungThiengLit;
+    const useThungLungTro = this.activeShrineId === 'thung_lung_tro' && this.shrineThungLungTroLit;
+    const useBiaRungChay = this.activeShrineId === 'bia_rung_chay' && this.shrineBiaRungChayLit;
+    const useThachCam = this.activeShrineId === 'thach_cam_dong' && this.shrineThachCamLit;
     const useThuyCung = this.activeShrineId === 'thuy_cung' && this.shrineThuyCungLit;
     const useRungDuoc = this.activeShrineId === 'rung_duoc' && this.shrineRungDuocLit;
     const useBenCoc = this.activeShrineId === 'ben_coc_bach_dang' && this.shrineBenCocLit;
@@ -3546,51 +3913,83 @@ export class GameEngine {
     const useTanVien = this.activeShrineId === 'den_tan_vien' && this.shrineTanVienLit;
     const useSuoiReu = this.activeShrineId === 'suoi_reu' && this.shrineSuoiReuLit;
     const useAnyAct2 =
-      useThuyCung || useRungDuoc || useBenCoc || useDinhNgapNuoc || useDauDe || useTanVien || useSuoiReu;
+      useRungThieng ||
+      useThungLungTro ||
+      useBiaRungChay ||
+      useThachCam ||
+      useThuyCung ||
+      useRungDuoc ||
+      useBenCoc ||
+      useDinhNgapNuoc ||
+      useDauDe ||
+      useTanVien ||
+      useSuoiReu;
+    const useDienPhanXet = !useAnyAct2 && this.activeShrineId === 'dien_phan_xet' && this.shrineDienPhanXetLit;
     const useShrine3 = !useAnyAct2 && this.activeShrineId === 'chan_cong_troi' && this.shrine3Lit;
     const useShrine2 = !useAnyAct2 && this.activeShrineId === 'cau_nai_ha' && this.shrine2Lit;
     const spawnMap: MapId =
-      useThuyCung || useRungDuoc || useBenCoc
-        ? 'act2_bach_dang'
-        : useDinhNgapNuoc || useDauDe
-          ? 'act2_tram_thuy'
-          : useTanVien || useSuoiReu
-            ? 'act2_tan_vien'
-            : 'main';
-    const spawnX = useThuyCung
-      ? ACT2_Z3_SHRINE3_X - 28
-      : useRungDuoc
-        ? ACT2_Z3_SHRINE2_X - 28
-        : useBenCoc
-          ? ACT2_Z3_SHRINE1_X - 28
-          : useDinhNgapNuoc
-            ? ACT2_Z2_SHRINE2_X - 30
-            : useDauDe
-              ? ACT2_Z2_SHRINE1_X - 30
-              : useTanVien
-                ? ACT2_SHRINE_X - 32
-                : useSuoiReu
-                  ? ACT2_SHRINE_SUOI_REU_X - 32
-                  : useShrine3
-                    ? SHRINE3_X - 32
-                    : useShrine2
-                      ? SHRINE2_X - 32
-                      : this.shrineLit
-                        ? SHRINE_X - 32
-                        : PLAYER_SPAWN_X;
-    const spawnGroundY = useThuyCung
-      ? ACT2_Z3_ARENA_FLOOR_Y
-      : useRungDuoc
-        ? ACT2_Z3_SHRINE2_Y
-        : useBenCoc
-          ? ACT2_Z3_DRY_DECK_Y
-          : useDinhNgapNuoc
-            ? ACT2_Z2_SHRINE2_Y
-            : useDauDe
-              ? ACT2_Z2_DRY_GROUND_Y
-              : useShrine3
-                ? SHRINE3_Y
-                : GROUND_Y;
+      useRungThieng || useThungLungTro || useBiaRungChay
+        ? 'act2_rung_thieng'
+        : useThachCam
+          ? 'act2_thach_cam_dong'
+          : useThuyCung || useRungDuoc || useBenCoc
+            ? 'act2_bach_dang'
+            : useDinhNgapNuoc || useDauDe
+              ? 'act2_tram_thuy'
+              : useTanVien || useSuoiReu
+                ? 'act2_tan_vien'
+                : 'main';
+    const spawnX = useRungThieng
+      ? ACT2_Z4_SHRINE3_X - 28
+      : useThungLungTro
+        ? ACT2_Z4_SHRINE2_X - 28
+        : useBiaRungChay
+          ? ACT2_Z4_SHRINE1_X - 28
+          : useThachCam
+            ? THACH_CAM_SHRINE_X - 28
+            : useThuyCung
+              ? ACT2_Z3_SHRINE3_X - 28
+              : useRungDuoc
+                ? ACT2_Z3_SHRINE2_X - 28
+                : useBenCoc
+                  ? ACT2_Z3_SHRINE1_X - 28
+                  : useDinhNgapNuoc
+                    ? ACT2_Z2_SHRINE2_X - 30
+                    : useDauDe
+                      ? ACT2_Z2_SHRINE1_X - 30
+                      : useTanVien
+                        ? ACT2_SHRINE_X - 32
+                        : useSuoiReu
+                          ? ACT2_SHRINE_SUOI_REU_X - 32
+                          : useDienPhanXet
+                            ? DIEN_PHAN_XET_SHRINE_X - 28
+                            : useShrine3
+                              ? SHRINE3_X - 32
+                              : useShrine2
+                                ? SHRINE2_X - 32
+                                : this.shrineLit
+                                  ? SHRINE_X - 32
+                                  : PLAYER_SPAWN_X;
+    const spawnGroundY =
+      useRungThieng || useThungLungTro || useBiaRungChay
+        ? ACT2_Z4_FLOOR_Y
+        : useThachCam
+          ? THACH_CAM_FLOOR_Y
+          : useThuyCung
+            ? ACT2_Z3_ARENA_FLOOR_Y
+            : useRungDuoc
+              ? ACT2_Z3_SHRINE2_Y
+              : useBenCoc
+                ? ACT2_Z3_DRY_DECK_Y
+                : useDinhNgapNuoc
+                  ? ACT2_Z2_SHRINE2_Y
+                  : useDauDe
+                    ? ACT2_Z2_DRY_GROUND_Y
+                    : useDienPhanXet
+                      ? NAM_THIEN_ARENA_Y
+                      : useShrine3
+                        ? SHRINE3_Y
+                        : GROUND_Y;
     const mapW = getMapWidth(spawnMap);
     this.currentMap = spawnMap;
     this.player = this.createInitialPlayer(true);
@@ -3607,6 +4006,9 @@ export class GameEngine {
       this.huyetMaDefeated,
       this.tranHacThuyDefeated,
       this.thuyTinhDefeated,
+      this.macThanhAmDefeated,
+      this.chuXichViemDefeated,
+      this.mocVuongDefeated,
     );
     this.replenishMapHerbs();
     this.projectiles = [];
@@ -3617,6 +4019,9 @@ export class GameEngine {
     this.fogGatesActive = false;
     this.zone3FogGatesActive = false;
     this.thuyTinhFogGatesActive = false;
+    this.thachCamFogGatesActive = false;
+    this.chuXichViemFogGatesActive = false;
+    this.mocVuongFogGatesActive = false;
     this.arenaWaterElectrifiedTimer = 0;
     this.deathSlowMoTimer = 0;
     this.deathSequenceTimer = 0;
@@ -3624,27 +4029,37 @@ export class GameEngine {
     this.combatTimer = 0;
     this.syncBgm();
     this.showToast(
-      useThuyCung
-        ? 'HỒI SINH TẠI LƯ HƯƠNG THỦY CUNG'
-        : useRungDuoc
-          ? 'HỒI SINH TẠI LƯ HƯƠNG RỪNG ĐƯỚC'
-          : useBenCoc
-            ? 'HỒI SINH TẠI LƯ HƯƠNG BẾN CỌC BẠCH ĐẰNG'
-            : useDinhNgapNuoc
-              ? 'HỒI SINH TẠI LƯ HƯƠNG ĐÌNH NGẬP NƯỚC'
-              : useDauDe
-                ? 'HỒI SINH TẠI LƯ HƯƠNG ĐẦU ĐÊ'
-                : useTanVien
-                  ? 'HỒI SINH TẠI LƯ HƯƠNG ĐỀN TẢN VIÊN'
-                  : useSuoiReu
-                    ? 'HỒI SINH TẠI LƯ HƯƠNG SUỐI RÊU'
-                    : useShrine3
-                      ? 'HỒI SINH TẠI LƯ HƯƠNG CHÂN CỔNG TRỜI'
-                      : useShrine2
-                        ? 'HỒI SINH TẠI LƯ HƯƠNG ĐẦU CẦU'
-                        : this.shrineLit
-                          ? 'HỒI SINH TẠI LƯ HƯƠNG'
-                          : 'HỒI SINH TẠI ĐÀI PHÁN XÉT',
+      useRungThieng
+        ? 'HỒI SINH TẠI LƯ HƯƠNG RỪNG THIÊNG'
+        : useThungLungTro
+          ? 'HỒI SINH TẠI LƯ HƯƠNG THUNG LŨNG TRO'
+          : useBiaRungChay
+            ? 'HỒI SINH TẠI LƯ HƯƠNG BÌA RỪNG CHÁY'
+            : useThachCam
+              ? 'HỒI SINH TẠI LƯ HƯƠNG THẠCH CẦM ĐỘNG'
+              : useThuyCung
+                ? 'HỒI SINH TẠI LƯ HƯƠNG THỦY CUNG'
+                : useRungDuoc
+                  ? 'HỒI SINH TẠI LƯ HƯƠNG RỪNG ĐƯỚC'
+                  : useBenCoc
+                    ? 'HỒI SINH TẠI LƯ HƯƠNG BẾN CỌC BẠCH ĐẰNG'
+                    : useDinhNgapNuoc
+                      ? 'HỒI SINH TẠI LƯ HƯƠNG ĐÌNH NGẬP NƯỚC'
+                      : useDauDe
+                        ? 'HỒI SINH TẠI LƯ HƯƠNG ĐẦU ĐÊ'
+                        : useTanVien
+                          ? 'HỒI SINH TẠI LƯ HƯƠNG ĐỀN TẢN VIÊN'
+                          : useSuoiReu
+                            ? 'HỒI SINH TẠI LƯ HƯƠNG SUỐI RÊU'
+                            : useDienPhanXet
+                              ? 'HỒI SINH TẠI LƯ HƯƠNG ĐIỆN PHÁN XÉT'
+                              : useShrine3
+                                ? 'HỒI SINH TẠI LƯ HƯƠNG CHÂN CỔNG TRỜI'
+                                : useShrine2
+                                  ? 'HỒI SINH TẠI LƯ HƯƠNG ĐẦU CẦU'
+                                  : this.shrineLit
+                                    ? 'HỒI SINH TẠI LƯ HƯƠNG'
+                                    : 'HỒI SINH TẠI ĐÀI PHÁN XÉT',
       this.droppedSouls
         ? `Quay lại nơi tử trận để thu hồi ${this.droppedSouls.amount} Hồn Phách`
         : 'Sinh Lực và Bình Hồ Lô đã được phục hồi',
@@ -3698,6 +4113,7 @@ export class GameEngine {
         tan_tro_huyet_ma: 0,
         tan_tro_nguu_ma: 0,
         tan_tro_thuy_tinh: 0,
+        tan_tro_moc_vuong: 0,
       },
       honPhach: 120,
       thanThiet: 0,
@@ -3732,6 +4148,7 @@ export class GameEngine {
     };
     this.selectedConsumable = null;
     this.firstQuySaiShardDropped = false;
+    this.savedWorldState = undefined;
     this.currentMap = 'main';
     this.cameraX = 0;
     this.cameraY = 0;
@@ -3751,6 +4168,8 @@ export class GameEngine {
     this.shrineLit = false;
     this.shrine2Lit = false;
     this.shrine3Lit = false;
+    this.shrineDienPhanXetLit = false;
+    this.shrineDienPhanXetWaveTimer = 0;
     this.shrineSuoiReuLit = false;
     this.shrineTanVienLit = false;
     this.shrineDauDeLit = false;
@@ -3763,10 +4182,24 @@ export class GameEngine {
     this.shrineRungDuocWaveTimer = 0;
     this.shrineThuyCungLit = false;
     this.shrineThuyCungWaveTimer = 0;
+    this.shrineThachCamLit = false;
+    this.shrineThachCamWaveTimer = 0;
+    this.shrineBiaRungChayLit = false;
+    this.shrineBiaRungChayWaveTimer = 0;
+    this.shrineThungLungTroLit = false;
+    this.shrineThungLungTroWaveTimer = 0;
+    this.shrineRungThiengLit = false;
+    this.shrineRungThiengWaveTimer = 0;
+    this.shrineEmergeTimers = {};
+    this.thachCamDongUnsealed = false;
+    this.macThanhAmDefeated = false;
+    this.thachCamFogGatesActive = false;
+    this.jukeboxTrack = null;
     this.tramThuyDrawbridgeDropped = false;
     this.tramThuySluiceOpen = false;
     this.tramThuySluiceProgress = 0;
     this.bachDangShortcutDropped = false;
+    this.rungThiengShortcutDropped = false;
     this.ferrymanMet = false;
     this.winchAmbushSpawned = false;
     this.act2Unlocked = false;
@@ -3782,6 +4215,10 @@ export class GameEngine {
     this.thuyTinhDefeated = false;
     this.thuyTinhIntroSeen = false;
     this.thuyTinhFogGatesActive = false;
+    this.chuXichViemDefeated = false;
+    this.chuXichViemFogGatesActive = false;
+    this.mocVuongDefeated = false;
+    this.mocVuongFogGatesActive = false;
     this.arenaWaterElectrifiedTimer = 0;
     this.arenaShockTickCooldown = 0;
     this.blacksmithTalked = false;
@@ -3817,7 +4254,7 @@ export class GameEngine {
     this.items = createInitialWorldItems();
     this.projectiles = [];
     this.clearSoulOrbs();
-    this.enemies = createInitialEnemies(false, false, false, false, false);
+    this.enemies = createInitialEnemies(false, false, false, false, false, false, false, false);
     this.player = this.createInitialPlayer(startPlaying);
     this.dialogue = startPlaying
       ? {
@@ -3910,6 +4347,11 @@ export class GameEngine {
     this.justPressed.clear();
     this.mouseLeftHeld = false;
     this.mouseRightHeld = false;
+    this.virtualMoveDir = 0;
+    this.virtualDropDown = false;
+    this.virtualDeflectHeld = false;
+    this.virtualAttackHeld = false;
+    this.dropThroughTimer = 0;
   }
 
   private showToast(title: string, subtitle: string, tone: ToastNotice['tone']) {
@@ -4092,6 +4534,109 @@ export class GameEngine {
     this.tryCastSpell();
   }
 
+  public drinkGourd() {
+    if (this.phase !== 'playing') return;
+    this.sound.unlock();
+    this.tryDrinkGourd();
+  }
+
+  // --- SIMULTANEOUS MULTI-TOUCH VIRTUAL INPUT BRIDGE ---
+  public setVirtualAxis(dir: -1 | 0 | 1, dropDown = false) {
+    this.sound.unlock();
+    if (this.phase !== 'playing') {
+      this.virtualMoveDir = 0;
+      this.virtualDropDown = false;
+      return;
+    }
+    if (dir !== 0 && !this.seenTutorials.has('movement')) {
+      this.triggerTutorial('movement');
+      this.virtualMoveDir = 0;
+      this.virtualDropDown = false;
+      return;
+    }
+    this.virtualMoveDir = dir;
+    this.virtualDropDown = dropDown;
+  }
+
+  public triggerVirtualJump(pressed: boolean) {
+    this.sound.unlock();
+    if (this.phase !== 'playing') return;
+    if (pressed) {
+      if (!this.seenTutorials.has('movement')) {
+        this.triggerTutorial('movement');
+        return;
+      }
+      this.player.jumpBufferTimer = 0.12;
+    } else if (this.player.vy < -85) {
+      this.player.vy *= 0.48;
+    }
+  }
+
+  public triggerVirtualAttack(pressed: boolean) {
+    this.sound.unlock();
+    if (this.phase !== 'playing') {
+      this.virtualAttackHeld = false;
+      return;
+    }
+    if (pressed) {
+      this.virtualAttackHeld = true;
+      this.player.attackBufferTimer = 0.14;
+      this.player.heavyChargeHoldTimer = 0;
+    } else {
+      this.virtualAttackHeld = false;
+    }
+  }
+
+  public triggerVirtualHeavyAttack() {
+    this.sound.unlock();
+    if (this.phase !== 'playing') return;
+    this.player.heavyAttackBufferTimer = 0.16;
+  }
+
+  public triggerVirtualDeflect(pressed: boolean) {
+    this.sound.unlock();
+    if (this.phase !== 'playing') {
+      this.virtualDeflectHeld = false;
+      return;
+    }
+    if (pressed) {
+      this.virtualDeflectHeld = true;
+      this.tryStartDeflect();
+    } else {
+      this.virtualDeflectHeld = false;
+    }
+  }
+
+  public triggerVirtualDash() {
+    this.sound.unlock();
+    if (this.phase !== 'playing') return;
+    this.player.dashBufferTimer = 0.12;
+  }
+
+  public triggerVirtualGrapple() {
+    this.sound.unlock();
+    if (this.phase !== 'playing') return;
+    this.tryStartGrapple();
+  }
+
+  public triggerVirtualInteract() {
+    this.sound.unlock();
+    if (this.phase === 'cutscene') {
+      this.advanceCutscene();
+      return;
+    }
+    if (this.phase === 'statue') {
+      this.closeStatueModal();
+      return;
+    }
+    if (this.phase !== 'playing') return;
+    if (this.dialogue?.active) {
+      this.advanceDialogue();
+      return;
+    }
+    this.tryInteract();
+  }
+
   private tryFireFlintlock() {
     const p = this.player;
     const activeRanged: RangedWeaponId | null =
@@ -4199,8 +4744,19 @@ export class GameEngine {
 
   private tryCastSpell() {
     const p = this.player;
-    const spellId = this.inventory.equippedSpell;
+    const spellId: SpellId | null =
+      this.inventory.equippedSpell ??
+      (this.inventory.equippedSpells && this.inventory.equippedSpells.length > 0
+        ? this.inventory.equippedSpells[0]
+        : this.inventory.ownedSpells && this.inventory.ownedSpells.length > 0
+          ? this.inventory.ownedSpells[0]
+          : this.inventory.hasBuaHoaNguc
+            ? 'bua_hoa_nguc'
+            : null);
     if (!spellId) return;
+    if (!this.inventory.equippedSpell) {
+      this.inventory.equippedSpell = spellId;
+    }
     if (
       p.spellCooldown > 0 ||
       p.action === 'dead' ||
@@ -4222,7 +4778,12 @@ export class GameEngine {
     this.sound.playSpellCast();
     this.shakeTrauma = Math.max(this.shakeTrauma, 0.3);
 
-    const spellDmg = getSpellDamage(spellId, this.inventory.attributes, p.activeBuffs);
+    const spellDmg = getSpellDamage(
+      spellId,
+      this.inventory.attributes,
+      p.activeBuffs,
+      this.inventory.equippedRings,
+    );
     const castX = p.x + p.w / 2 + p.facing * 12;
     const castY = p.y + 8;
 
@@ -4378,120 +4939,276 @@ export class GameEngine {
           'spark',
         );
       }
-    } else if (spellId === 'loi_quang_chu') {
-      // High-velocity golden-cyan lightning spear that conducts across Hắc Thủy water pools!
+    } else if (spellId === 'kim_cang_phu') {
+      // Kim Cang Hộ Thể Phù — Taoist Golden-Bell Ward: reduces incoming damage & bolsters poise!
+      const duration = 14;
+      const existing = p.activeBuffs.find((b) => b.effectId === 'kim_cang_phu');
+      if (existing) {
+        existing.remaining = duration;
+        existing.duration = duration;
+        existing.physicalDefenseDelta = 0.28;
+        existing.poiseProtection = true;
+        existing.postureDamageMult = 0.7;
+      } else {
+        p.activeBuffs.push({
+          herbId: 'tro_tan',
+          effectId: 'kim_cang_phu',
+          label: 'Kim Cang Hộ Thể',
+          remaining: duration,
+          duration,
+          physicalDefenseDelta: 0.28,
+          poiseProtection: true,
+          postureDamageMult: 0.7,
+        });
+      }
+      this.sound.playDeflectClang(true);
+      this.shakeTrauma = Math.max(this.shakeTrauma, 0.28);
+      this.spawnFloatingText(p.x + p.w / 2, p.y - 18, 'KIM CANG HỘ THỂ!', '#f5c762');
+      for (let k = 0; k < 20; k++) {
+        const ang = (Math.PI * 2 * k) / 20;
+        this.spawnParticle(
+          p.x + p.w / 2 + Math.cos(ang) * 14,
+          p.y + p.h * 0.5 + Math.sin(ang) * 16,
+          Math.cos(ang) * 38,
+          Math.sin(ang) * 38 - 18,
+          0.48,
+          2,
+          k % 2 === 0 ? '#fde047' : '#f59e0b',
+          -12,
+          'spark',
+        );
+      }
+    } else if (spellId === 'than_hanh_phu') {
+      // Thần Hành Phong Phù — Folk Wind-Stride Talisman: boosts move speed, dodge agility & stamina recovery!
+      const duration = 14;
+      const existing = p.activeBuffs.find((b) => b.effectId === 'than_hanh_phu');
+      if (existing) {
+        existing.remaining = duration;
+        existing.duration = duration;
+        existing.moveSpeedMult = 1.28;
+        existing.dodgeAgilityMult = 1.24;
+        existing.staminaRegenMult = 1.45;
+      } else {
+        p.activeBuffs.push({
+          herbId: 're_da_ngan_nam',
+          effectId: 'than_hanh_phu',
+          label: 'Thần Hành Phong',
+          remaining: duration,
+          duration,
+          moveSpeedMult: 1.28,
+          dodgeAgilityMult: 1.24,
+          staminaRegenMult: 1.45,
+        });
+      }
+      this.sound.playDash();
+      this.spawnFloatingText(p.x + p.w / 2, p.y - 18, 'THẦN HÀNH PHONG PHÙ!', '#34d399');
+      for (let k = 0; k < 16; k++) {
+        this.spawnParticle(
+          p.x + p.w / 2 + (Math.random() - 0.5) * 18,
+          p.y + p.h - 4 - Math.random() * 14,
+          -p.facing * (45 + Math.random() * 85),
+          -14 - Math.random() * 28,
+          0.42,
+          2,
+          k % 2 === 0 ? '#6ee7b7' : '#ecfdf5',
+          -18,
+          'spirit',
+        );
+      }
+    } else if (spellId === 'tran_ta_chu') {
+      // Trấn Tà Chu Sa Chú — Blazing Vermilion Cinnabar Seal: heavy Posture damage & banishes Âm Linh / Oan Hồn!
       this.projectiles.push({
-        id: `lspear_${this.projectileSeq++}`,
-        kind: 'player_lightning_spear',
+        id: `cinnabar_${this.projectileSeq++}`,
+        kind: 'player_cinnabar_seal',
         mapId: this.currentMap,
-        x: castX - 14,
-        y: castY - 5,
-        vx: p.facing * 440,
+        x: castX - 11,
+        y: castY - 10,
+        vx: p.facing * 355,
         vy: 0,
-        w: 32,
-        h: 12,
+        w: 24,
+        h: 22,
         damage: spellDmg,
         postureDamage: def.postureDamage,
         reflected: true,
         piercing: true,
         hitIds: [],
         ownerEnemyId: 'player',
-        life: 1.25,
-        maxLife: 1.25,
+        life: 1.35,
+        maxLife: 1.35,
       });
-      this.sound.playThunderStrike();
-      this.shakeTrauma = Math.max(this.shakeTrauma, 0.42);
-      this.spawnFloatingText(p.x + p.w / 2, p.y - 16, 'LÔI QUANG CHÚ!', '#fde047');
-      for (let k = 0; k < 14; k++) {
-        this.spawnParticle(
-          castX,
-          castY,
-          p.facing * (55 + Math.random() * 110),
-          (Math.random() - 0.5) * 60,
-          0.3,
-          2,
-          k % 2 === 0 ? '#fde047' : '#38bdf8',
-          0,
-          'spark',
-        );
-      }
-    } else if (spellId === 'han_suong_tran') {
-      // Sweeping fan of 5 razor-sharp frost shards that chill & build Hàn Sương (Tê Cóng)
-      const fanVy = [-96, -48, 0, 48, 96];
-      for (let s = 0; s < fanVy.length; s++) {
-        this.projectiles.push({
-          id: `fshard_${this.projectileSeq++}`,
-          kind: 'player_frost_shard',
-          mapId: this.currentMap,
-          x: castX - 6,
-          y: castY - 4 + (s - 2) * 3,
-          vx: p.facing * (285 - Math.abs(s - 2) * 18),
-          vy: fanVy[s],
-          w: 16,
-          h: 10,
-          damage: spellDmg,
-          postureDamage: def.postureDamage,
-          reflected: true,
-          piercing: false,
-          hitIds: [],
-          ownerEnemyId: 'player',
-          life: 0.92,
-          maxLife: 0.92,
-        });
-      }
       this.sound.playDeflectClang(false);
-      this.spawnFloatingText(p.x + p.w / 2, p.y - 16, 'HÀN SƯƠNG TRẬN!', '#7dd3fc');
+      this.shakeTrauma = Math.max(this.shakeTrauma, 0.34);
+      this.spawnFloatingText(p.x + p.w / 2, p.y - 18, 'TRẤN TÀ CHU SA CHÚ!', '#f87171');
       for (let k = 0; k < 16; k++) {
         this.spawnParticle(
           castX,
           castY,
-          p.facing * (40 + Math.random() * 90),
-          (Math.random() - 0.5) * 95,
-          0.38,
+          p.facing * (40 + Math.random() * 95),
+          (Math.random() - 0.5) * 65,
+          0.36,
           2,
-          k % 2 === 0 ? '#bae6fd' : '#38bdf8',
-          15,
-          'spirit',
+          k % 2 === 0 ? '#ef4444' : '#fde047',
+          -10,
+          'ember',
         );
       }
-    } else if (spellId === 'huyet_tien_thuat') {
-      // Burst of 3 homing crimson blood-needles that rapidly build Xuất Huyết (Bạo Huyết)
-      const dartOffsets = [-10, 0, 10];
-      const dartVy = [-54, 0, 54];
-      for (let d = 0; d < 3; d++) {
+    } else if (spellId === 'thach_cam_chan_hon') {
+      // Thạch Cầm Chấn Hồn Khúc — Twin radial lithophone shockwaves pushing enemies back, heavy posture dmg, cleanses Hắc Thủy!
+      p.hacThuyCorrosionTimer = 0;
+      const centerX = p.x + p.w / 2;
+      for (const waveDir of [-1, 1] as const) {
         this.projectiles.push({
-          id: `bdart_${this.projectileSeq++}`,
-          kind: 'player_blood_dart',
+          id: `acoustic_burst_${this.projectileSeq++}`,
+          kind: 'player_acoustic_burst',
           mapId: this.currentMap,
-          x: castX - 6,
-          y: castY - 4 + dartOffsets[d],
-          vx: p.facing * 265,
-          vy: dartVy[d],
-          w: 14,
-          h: 8,
+          x: centerX - 18 + waveDir * 10,
+          y: p.y - 10,
+          vx: waveDir * 295,
+          vy: 0,
+          w: 36,
+          h: 38,
           damage: spellDmg,
           postureDamage: def.postureDamage,
           reflected: true,
-          piercing: false,
+          piercing: true,
+          knockback: 185,
           hitIds: [],
           ownerEnemyId: 'player',
-          life: 1.55,
-          maxLife: 1.55,
+          life: 0.72,
+          maxLife: 0.72,
         });
       }
-      this.sound.playSlash(2);
-      this.spawnFloatingText(p.x + p.w / 2, p.y - 16, 'HUYẾT TIỄN THUẬT!', '#fb7185');
-      for (let k = 0; k < 12; k++) {
+      this.sound.playLithophoneNote(4, 1.0);
+      this.sound.playLithophoneNote(7, 0.85);
+      this.shakeTrauma = Math.max(this.shakeTrauma, 0.48);
+      this.spawnFloatingText(centerX, p.y - 20, 'THẠCH CẦM CHẤN HỒN KHÚC!', '#2dd4bf');
+      for (let k = 0; k < 24; k++) {
+        const ang = (Math.PI * 2 * k) / 24;
         this.spawnParticle(
-          castX,
-          castY,
-          p.facing * (35 + Math.random() * 85),
-          (Math.random() - 0.5) * 65,
-          0.32,
+          centerX,
+          p.y + p.h * 0.5,
+          Math.cos(ang) * (75 + Math.random() * 55),
+          Math.sin(ang) * 45,
+          0.42,
           2,
-          k % 2 === 0 ? '#f43f5e' : '#fda4af',
-          20,
-          'blood',
+          k % 2 === 0 ? '#5eead4' : '#fde047',
+          0,
+          'spark',
+        );
+      }
+    } else if (spellId === 'thanh_tam_tinh_thuy') {
+      // Thanh Tâm Tĩnh Thủy Khúc — Purifies all afflictions and restores abundant jade Mana!
+      p.hacThuyCorrosionTimer = 0;
+      p.quenLangTimer = 0;
+      p.blackFireBurnTimer = 0;
+      p.tramLuan = 0;
+      p.hacThuyResistTimer = Math.max(p.hacThuyResistTimer ?? 0, 12);
+      const manaGain = Math.round(42 + this.inventory.attributes.intelligence * 0.9);
+      p.mana = Math.min(p.maxMana, p.mana + manaGain);
+      const duration = 12;
+      const existing = p.activeBuffs.find((b) => b.effectId === 'thanh_tam_tinh_thuy');
+      if (existing) {
+        existing.remaining = duration;
+        existing.duration = duration;
+        existing.staminaRegenMult = 1.25;
+      } else {
+        p.activeBuffs.push({
+          herbId: 'hoa_u_lan',
+          effectId: 'thanh_tam_tinh_thuy',
+          label: 'Thanh Tâm Tĩnh Thủy',
+          remaining: duration,
+          duration,
+          staminaRegenMult: 1.25,
+        });
+      }
+      this.sound.playLithophoneNote(8, 0.95);
+      this.spawnFloatingText(p.x + p.w / 2, p.y - 20, `THANH TÂM TĨNH THỦY! +${manaGain} LL`, '#67e8f9');
+      for (let k = 0; k < 20; k++) {
+        const ang = (Math.PI * 2 * k) / 20;
+        this.spawnParticle(
+          p.x + p.w / 2 + Math.cos(ang) * 14,
+          p.y + p.h * 0.5 + Math.sin(ang) * 14,
+          Math.cos(ang) * 32,
+          -24 - Math.random() * 28,
+          0.52,
+          2,
+          k % 2 === 0 ? '#67e8f9' : '#ccfbf1',
+          -14,
+          'spirit',
+        );
+      }
+    } else if (spellId === 'thiet_bo_sam_phu') {
+      // Thiết Bố Sam Đạo Phù — Iron-shirt ward drastically reducing posture loss on block and reinforcing stance!
+      const duration = 16;
+      const existing = p.activeBuffs.find((b) => b.effectId === 'thiet_bo_sam_phu');
+      if (existing) {
+        existing.remaining = duration;
+        existing.duration = duration;
+        existing.poiseProtection = true;
+        existing.postureDamageMult = 0.45;
+        existing.physicalDefenseDelta = 0.16;
+      } else {
+        p.activeBuffs.push({
+          herbId: 'tro_tan',
+          effectId: 'thiet_bo_sam_phu',
+          label: 'Thiết Bố Sam',
+          remaining: duration,
+          duration,
+          poiseProtection: true,
+          postureDamageMult: 0.45,
+          physicalDefenseDelta: 0.16,
+        });
+      }
+      this.sound.playLithophoneNote(2, 1.0);
+      this.sound.playDeflectClang(true);
+      this.shakeTrauma = Math.max(this.shakeTrauma, 0.25);
+      this.spawnFloatingText(p.x + p.w / 2, p.y - 20, 'THIẾT BỐ SAM ĐẠO PHÙ!', '#fbbf24');
+      for (let k = 0; k < 18; k++) {
+        const ang = (Math.PI * 2 * k) / 18;
+        this.spawnParticle(
+          p.x + p.w / 2 + Math.cos(ang) * 14,
+          p.y + p.h * 0.5 + Math.sin(ang) * 15,
+          Math.cos(ang) * 28,
+          Math.sin(ang) * 28 - 10,
+          0.45,
+          2,
+          k % 2 === 0 ? '#fbbf24' : '#fef08a',
+          -8,
+          'spark',
+        );
+      }
+    } else if (spellId === 'hoa_vu_ho_than_chu') {
+      // Hỏa Vũ Hộ Thân Chú — Ring of 5 orbiting crimson-gold fire talismans burning nearby foes!
+      p.emberWardTimer = 10.0;
+      p.emberWardTickCooldown = 0.05;
+      const existing = p.activeBuffs.find((b) => b.effectId === 'hoa_vu_ho_than_chu');
+      if (existing) {
+        existing.remaining = 10.0;
+        existing.duration = 10.0;
+      } else {
+        p.activeBuffs.push({
+          herbId: 'tro_tan',
+          effectId: 'hoa_vu_ho_than_chu',
+          label: 'Hỏa Vũ Hộ Thân',
+          remaining: 10.0,
+          duration: 10.0,
+        });
+      }
+      this.sound.playGunshot();
+      this.shakeTrauma = Math.max(this.shakeTrauma, 0.3);
+      this.spawnFloatingText(p.x + p.w / 2, p.y - 20, 'HỎA VŨ HỘ THÂN CHÚ!', '#fb923c');
+      for (let k = 0; k < 22; k++) {
+        const ang = (Math.PI * 2 * k) / 22;
+        this.spawnParticle(
+          p.x + p.w / 2 + Math.cos(ang) * 16,
+          p.y + p.h * 0.5 + Math.sin(ang) * 16,
+          Math.cos(ang) * 48,
+          Math.sin(ang) * 42 - 14,
+          0.42,
+          2,
+          k % 2 === 0 ? '#fb923c' : '#fef08a',
+          -18,
+          'ember',
         );
       }
     }
@@ -4545,6 +5262,13 @@ export class GameEngine {
     e.preventDefault();
   };
 
+  private handleCanvasTouchStart = (e: TouchEvent) => {
+    this.sound.unlock();
+    if (this.phase === 'playing') {
+      e.preventDefault();
+    }
+  };
+
   private handleBlur = () => {
     this.clearInputs();
   };
@@ -4563,6 +5287,7 @@ export class GameEngine {
     this.canvas.addEventListener('mousedown', this.handleMouseDown);
     window.addEventListener('mouseup', this.handleMouseUp);
     this.canvas.addEventListener('contextmenu', this.handleContextMenu);
+    this.canvas.addEventListener('touchstart', this.handleCanvasTouchStart, { passive: false });
   }
 
   private unbindEvents() {
@@ -4573,6 +5298,7 @@ export class GameEngine {
     this.canvas.removeEventListener('mousedown', this.handleMouseDown);
     window.removeEventListener('mouseup', this.handleMouseUp);
     this.canvas.removeEventListener('contextmenu', this.handleContextMenu);
+    this.canvas.removeEventListener('touchstart', this.handleCanvasTouchStart);
   }
 
   // --- MAIN SIMULATION LOOP ---
@@ -4692,6 +5418,26 @@ export class GameEngine {
     if (this.shrineThuyCungWaveTimer > 0) {
       this.shrineThuyCungWaveTimer = Math.max(0, this.shrineThuyCungWaveTimer - dt);
     }
+    if (this.shrineDienPhanXetWaveTimer > 0) {
+      this.shrineDienPhanXetWaveTimer = Math.max(0, this.shrineDienPhanXetWaveTimer - dt);
+    }
+    if (this.shrineThachCamWaveTimer > 0) {
+      this.shrineThachCamWaveTimer = Math.max(0, this.shrineThachCamWaveTimer - dt);
+    }
+    if (this.shrineBiaRungChayWaveTimer > 0) {
+      this.shrineBiaRungChayWaveTimer = Math.max(0, this.shrineBiaRungChayWaveTimer - dt);
+    }
+    if (this.shrineThungLungTroWaveTimer > 0) {
+      this.shrineThungLungTroWaveTimer = Math.max(0, this.shrineThungLungTroWaveTimer - dt);
+    }
+    if (this.shrineRungThiengWaveTimer > 0) {
+      this.shrineRungThiengWaveTimer = Math.max(0, this.shrineRungThiengWaveTimer - dt);
+    }
+    for (const key of Object.keys(this.shrineEmergeTimers)) {
+      const rem = this.shrineEmergeTimers[key] - dt;
+      if (rem <= 0) delete this.shrineEmergeTimers[key];
+      else this.shrineEmergeTimers[key] = rem;
+    }
     if (this.tramThuySluiceOpen && this.tramThuySluiceProgress < 1) {
       this.tramThuySluiceProgress = Math.min(1, this.tramThuySluiceProgress + dt * 0.65);
     }
@@ -4727,6 +5473,46 @@ export class GameEngine {
       !this.visitedAreaBanners.has('act2_den_tan_vien')
     ) {
       this.triggerAreaBanner('act2_den_tan_vien', 'THÁNH ĐỊA ĐỀN TẢN VIÊN', 'Khu An Toàn · Đền Thờ Thánh Tản');
+    }
+
+    // Trigger Dark Souls-style Area Title Banners across Act 2 Zone 4 (Rừng Thiêng Cháy Rụi)!
+    if (this.currentMap === 'act2_rung_thieng') {
+      if (this.player.x < ACT2_Z4_STAGE2_X && !this.visitedAreaBanners.has('act2_z4_bia_rung')) {
+        this.triggerAreaBanner(
+          'act2_z4_bia_rung',
+          'RỪNG THIÊNG CHÁY RỤI',
+          'Hồi II – Khu Vực 4 · Bìa Rừng Cháy',
+        );
+      } else if (
+        this.player.x >= ACT2_Z4_STAGE2_X &&
+        this.player.x < ACT2_Z4_STAGE3_X &&
+        !this.visitedAreaBanners.has('act2_z4_mieu_than')
+      ) {
+        this.triggerAreaBanner(
+          'act2_z4_mieu_than',
+          'MIẾU THẦN BỊ THIÊU RỤI',
+          'Tàn Tích Miếu Cổ · Hỏa Quỷ Trấn Thủ',
+        );
+      } else if (
+        this.player.x >= ACT2_Z4_STAGE3_X &&
+        this.player.x < ACT2_Z4_STAGE4_X &&
+        !this.visitedAreaBanners.has('act2_z4_thung_lung_re')
+      ) {
+        this.triggerAreaBanner(
+          'act2_z4_thung_lung_re',
+          'THUNG LŨNG RỄ CỔ THỤ',
+          'Động Rễ Than Hồng · Khói Lửa Ngút Ngàn',
+        );
+      } else if (
+        this.player.x >= ACT2_Z4_STAGE4_X &&
+        !this.visitedAreaBanners.has('act2_z4_co_moc_te_dan')
+      ) {
+        this.triggerAreaBanner(
+          'act2_z4_co_moc_te_dan',
+          'CỔ MỘC TẾ ĐÀN',
+          'Thánh Địa Cổ Thụ Thành Tinh',
+        );
+      }
     }
 
     // Tick Ghost Spirit Lantern recharge timers & Bell sway damping
@@ -4806,13 +5592,18 @@ export class GameEngine {
             loc.id === 'cau_nai_ha' ||
             loc.id === 'bo_song_vong_xuyen' ||
             loc.id === 'chan_cong_troi' ||
+            loc.id === 'dien_phan_xet' ||
             loc.id === 'suoi_reu' ||
             loc.id === 'den_tan_vien' ||
             loc.id === 'dau_de' ||
             loc.id === 'dinh_ngap_nuoc' ||
             loc.id === 'ben_coc_bach_dang' ||
             loc.id === 'rung_duoc' ||
-            loc.id === 'thuy_cung'
+            loc.id === 'thuy_cung' ||
+            loc.id === 'thach_cam_dong' ||
+            loc.id === 'bia_rung_chay' ||
+            loc.id === 'thung_lung_tro' ||
+            loc.id === 'rung_thieng'
           ) {
             this.activeShrineId = loc.id;
           }
@@ -4825,6 +5616,9 @@ export class GameEngine {
             this.huyetMaDefeated,
             this.tranHacThuyDefeated,
             this.thuyTinhDefeated,
+            this.macThanhAmDefeated,
+            this.chuXichViemDefeated,
+            this.mocVuongDefeated,
           );
           this.replenishMapHerbs(targetMap);
           this.projectiles = [];
@@ -4834,6 +5628,9 @@ export class GameEngine {
           this.fogGatesActive = false;
           this.zone3FogGatesActive = false;
           this.thuyTinhFogGatesActive = false;
+          this.thachCamFogGatesActive = false;
+          this.chuXichViemFogGatesActive = false;
+          this.mocVuongFogGatesActive = false;
           this.arenaWaterElectrifiedTimer = 0;
           this.cameraX = Math.max(
             0,
@@ -4926,6 +5723,79 @@ export class GameEngine {
     if ((p.hacThuyResistTimer ?? 0) > 0) {
       p.hacThuyResistTimer = Math.max(0, (p.hacThuyResistTimer ?? 0) - dt);
     }
+    if ((p.ashBedBurnCooldown ?? 0) > 0) {
+      p.ashBedBurnCooldown = Math.max(0, (p.ashBedBurnCooldown ?? 0) - dt);
+    }
+    if ((p.emberWardTimer ?? 0) > 0) {
+      p.emberWardTimer = Math.max(0, (p.emberWardTimer ?? 0) - dt);
+      p.emberWardTickCooldown = Math.max(0, (p.emberWardTickCooldown ?? 0) - dt);
+      if (Math.random() < dt * 20) {
+        const ang = this.elapsedTime * 5.2 + Math.random() * Math.PI * 2;
+        this.spawnParticle(
+          p.x + p.w / 2 + Math.cos(ang) * 26,
+          p.y + p.h * 0.45 + Math.sin(ang) * 18,
+          Math.cos(ang + 1.5) * 22,
+          -14 - Math.random() * 18,
+          0.3,
+          2,
+          Math.random() > 0.4 ? '#fb923c' : '#fef08a',
+          -12,
+          'ember',
+        );
+      }
+      if ((p.emberWardTickCooldown ?? 0) <= 0) {
+        p.emberWardTickCooldown = 0.45;
+        const baseAuraDmg = Math.max(
+          8,
+          Math.round(
+            getSpellDamage(
+              'hoa_vu_ho_than_chu',
+              this.inventory.attributes,
+              p.activeBuffs,
+              this.inventory.equippedRings,
+            ) * 0.42,
+          ),
+        );
+        const pxC = p.x + p.w / 2;
+        const pyC = p.y + p.h / 2;
+        for (const en of this.enemies) {
+          if (en.mapId !== this.currentMap || en.state === 'dead' || en.state === 'dying') continue;
+          const dist = Math.hypot(en.x + en.w / 2 - pxC, en.y + en.h / 2 - pyC);
+          if (dist <= 72 + en.w * 0.35) {
+            const fireVuln = isFireVulnerableEnemy(en.type);
+            const finalDmg = fireVuln ? Math.round(baseAuraDmg * 1.65) : baseAuraDmg;
+            const prevHp = en.hp;
+            en.hp = Math.max(0, en.hp - finalDmg);
+            applyEnemyDamageTrail(en, finalDmg, prevHp);
+            en.hitFlashTimer = 0.14;
+            en.burnTimer = Math.max(en.burnTimer ?? 0, fireVuln ? 5.2 : 3.2);
+            this.combatTimer = 5;
+            this.spawnFloatingText(
+              en.x + en.w / 2,
+              en.y - 10,
+              fireVuln ? `-${finalDmg} THIÊU RỤI!` : `-${finalDmg} HỎA`,
+              fireVuln ? '#fde047' : '#fb923c',
+            );
+            for (let k = 0; k < (fireVuln ? 10 : 5); k++) {
+              this.spawnParticle(
+                en.x + en.w / 2 + (Math.random() - 0.5) * en.w * 0.7,
+                en.y + en.h * 0.45 + (Math.random() - 0.5) * 14,
+                (Math.random() - 0.5) * 48,
+                -24 - Math.random() * 44,
+                0.36,
+                2,
+                k % 2 === 0 ? '#f97316' : '#fef08a',
+                -20,
+                'ember',
+              );
+            }
+            if (en.hp <= 0) {
+              this.killEnemy(en);
+            }
+          }
+        }
+      }
+    }
     if (p.muzzleFlashTimer > 0) p.muzzleFlashTimer = Math.max(0, p.muzzleFlashTimer - dt);
     if ((p.rangedAimTimer ?? 0) > 0) {
       p.rangedAimTimer = Math.max(0, (p.rangedAimTimer ?? 0) - dt);
@@ -4956,8 +5826,8 @@ export class GameEngine {
       if (p.comboWindowTimer <= 0) p.comboStep = 0;
     }
 
-    // Hold J (or Left Mouse) >= 0.28s triggers Heavy Attack!
-    const holdingHeavyTrigger = this.held.has('KeyJ') || this.mouseLeftHeld;
+    // Hold J (or Left Mouse / Virtual Attack) >= 0.28s triggers Heavy Attack!
+    const holdingHeavyTrigger = this.held.has('KeyJ') || this.mouseLeftHeld || this.virtualAttackHeld;
     if (
       holdingHeavyTrigger &&
       p.action !== 'heavy_windup' &&
@@ -5176,9 +6046,99 @@ export class GameEngine {
       return;
     }
 
-    // Horizontal directional intent
-    const moveLeft = this.held.has('KeyA') || this.held.has('ArrowLeft');
-    const moveRight = this.held.has('KeyD') || this.held.has('ArrowRight');
+    // ACT 2 ZONE 4: Bãi Than Hồng / Lửa Cháy (Smoldering Fire & Ember Beds) — Active DoT + Thiêu Đốt Gauge!
+    let onAshBed = false;
+    if (this.currentMap === 'act2_rung_thieng') {
+      const pxC = p.x + p.w / 2;
+      const footY = p.y + p.h;
+      for (const bed of ACT2_Z4_ASH_BEDS) {
+        if (pxC >= bed.x - 4 && pxC <= bed.x + bed.w + 4 && footY >= bed.y - 12 && footY <= bed.y + 8) {
+          onAshBed = true;
+          break;
+        }
+      }
+      if (!onAshBed) {
+        for (const ft of this.fireTrails) {
+          if (
+            ft.mapId === 'act2_rung_thieng' &&
+            pxC >= ft.x - 4 &&
+            pxC <= ft.x + ft.w + 4 &&
+            footY >= ft.y - 14 &&
+            footY <= ft.y + 8
+          ) {
+            onAshBed = true;
+            break;
+          }
+        }
+      }
+    }
+    p.inAshBed = onAshBed;
+    if (onAshBed) {
+      const resistMult = getBurnResistanceMultiplier(this.inventory.equippedRings);
+      // Spawn dense rising flame & spark particles under player's feet
+      if (Math.random() < dt * 22) {
+        this.spawnParticle(
+          p.x + p.w / 2 + (Math.random() - 0.5) * 18,
+          p.y + p.h - 2,
+          (Math.random() - 0.5) * 32,
+          -26 - Math.random() * 44,
+          0.42,
+          Math.random() > 0.45 ? 2 : 1,
+          Math.random() > 0.55 ? '#fef08a' : Math.random() > 0.35 ? '#fb923c' : '#ef4444',
+          -22,
+          'ember',
+        );
+      }
+      // Rapidly build Thiêu Đốt status gauge (0 -> 100) while standing/walking on fire
+      if (p.invulnTimer <= 0 && p.action !== 'dash') {
+        p.ashHeatAccum = Math.min(100, (p.ashHeatAccum ?? 0) + dt * 40 * resistMult);
+        if (p.ashHeatAccum >= 100) {
+          p.ashHeatAccum = 0;
+          const burstDmg = Math.max(8, Math.round(22 * resistMult));
+          p.hp = Math.max(0, p.hp - burstDmg);
+          p.blackFireBurnTimer = Math.max(p.blackFireBurnTimer, 4.5);
+          p.hitFlashTimer = Math.max(p.hitFlashTimer, 0.24);
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.35);
+          this.sound.playLavaBurn();
+          this.spawnFloatingText(p.x + p.w / 2, p.y - 18, `THIÊU ĐỐT! -${burstDmg}`, '#ff4d24');
+          for (let f = 0; f < 14; f++) {
+            this.spawnParticle(
+              p.x + p.w / 2 + (Math.random() - 0.5) * 16,
+              p.y + p.h * 0.6,
+              (Math.random() - 0.5) * 85,
+              -45 - Math.random() * 65,
+              0.45,
+              2,
+              f % 2 === 0 ? '#fef08a' : '#ef4444',
+              -15,
+              'ember',
+            );
+          }
+          if (p.hp <= 0) {
+            this.triggerPlayerDeath();
+            return;
+          }
+        }
+        if ((p.ashBedBurnCooldown ?? 0) <= 0) {
+          p.ashBedBurnCooldown = 0.55;
+          const scorchDmg = Math.max(2, Math.round(7 * resistMult));
+          p.hp = Math.max(0, p.hp - scorchDmg);
+          p.hitFlashTimer = Math.max(p.hitFlashTimer, 0.14);
+          this.sound.playLavaBurn();
+          this.spawnFloatingText(p.x + p.w / 2, p.y - 10, `-${scorchDmg} LỬA CHÁY`, '#fb923c');
+          if (p.hp <= 0) {
+            this.triggerPlayerDeath();
+            return;
+          }
+        }
+      }
+    } else if ((p.ashHeatAccum ?? 0) > 0) {
+      p.ashHeatAccum = Math.max(0, (p.ashHeatAccum ?? 0) - dt * 16);
+    }
+
+    // Horizontal directional intent (Keyboard + Virtual Joystick)
+    const moveLeft = this.held.has('KeyA') || this.held.has('ArrowLeft') || this.virtualMoveDir === -1;
+    const moveRight = this.held.has('KeyD') || this.held.has('ArrowRight') || this.virtualMoveDir === 1;
     const dir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
 
     // Handle active locked actions
@@ -5428,15 +6388,19 @@ export class GameEngine {
     } else if (p.action === 'deflect') {
       p.deflectTimer += dt;
       p.vx *= Math.pow(0.02, dt);
-      const holdingDeflect = this.held.has('KeyK') || this.mouseRightHeld;
+      const holdingDeflect = this.held.has('KeyK') || this.mouseRightHeld || this.virtualDeflectHeld;
       if (!holdingDeflect && p.deflectTimer >= 0.16) {
         p.action = p.onGround ? 'idle' : 'fall';
         p.deflectCooldown = 0.08;
       }
     } else {
-      // Free movement state (scales with Hắc Thủy slow & Heavy Armor moveSpeedMult)
+      // Free movement state (scales with Hắc Thủy slow, Heavy Armor moveSpeedMult & Thần Hành Phong Phù!)
       const armorMoveMult = getArmorStats(p.armorLevel, p.equippedArmor).moveSpeedMult;
-      const baseSpeed = Math.round((p.inMud ? 66 : 124 * hacThuyFx.moveSpeedMult) * armorMoveMult);
+      const buffMoveMult = getBuffMoveSpeedMultiplier(p.activeBuffs);
+      const ashSlowMult = p.inAshBed ? 0.8 : 1.0;
+      const baseSpeed = Math.round(
+        (p.inMud ? 66 : 124 * hacThuyFx.moveSpeedMult * ashSlowMult) * armorMoveMult * buffMoveMult,
+      );
       if (dir !== 0) {
         p.facing = dir as 1 | -1;
         p.vx += (dir * baseSpeed - p.vx) * Math.min(1, dt * 16);
@@ -5705,6 +6669,125 @@ export class GameEngine {
       }
     }
 
+    // ACT 2 SECRET SUB-ZONE: Thạch Cầm Cổ Động — Mạc Thanh Âm Arena Trigger & Fog Gate Bounds
+    if (this.currentMap === 'act2_thach_cam_dong') {
+      if (
+        !this.macThanhAmDefeated &&
+        !this.thachCamFogGatesActive &&
+        p.x >= THACH_CAM_ARENA_LEFT_X + 18
+      ) {
+        this.thachCamFogGatesActive = true;
+        const boss = this.enemies.find(
+          (en) => en.type === 'mac_thanh_am' && en.mapId === 'act2_thach_cam_dong' && en.state !== 'dead',
+        );
+        if (boss) {
+          boss.state = 'chase';
+          boss.stateTimer = 0.65;
+          boss.facing = -1;
+        }
+        this.sound.playLithophoneNote(0, 1.0);
+        this.sound.playLithophoneNote(4, 0.9);
+        this.shakeTrauma = Math.max(this.shakeTrauma, 0.45);
+        this.showToast(
+          'THẠCH CẦM SƯ — MẠC THANH ÂM',
+          'Màn sương ngọc khép chặt Điện Cổ Nhạc! Hãy lắng nghe nhịp đàn đá để Đỡ [K] phản chấn!',
+          'jade',
+        );
+        this.syncBgm();
+        this.pushHud();
+      }
+      if (this.thachCamFogGatesActive) {
+        if (p.x < THACH_CAM_ARENA_LEFT_X + 8) {
+          p.x = THACH_CAM_ARENA_LEFT_X + 8;
+          p.vx = Math.max(0, p.vx);
+        }
+        if (p.x + p.w > THACH_CAM_ARENA_RIGHT_X - 8) {
+          p.x = THACH_CAM_ARENA_RIGHT_X - 8 - p.w;
+          p.vx = Math.min(0, p.vx);
+        }
+      }
+    }
+
+    // ACT 2 ZONE 4: Rừng Thiêng Cháy Rụi — Chu Xích Viêm Mini-Boss & Mộc Vương Boss Fog Gates
+    if (this.currentMap === 'act2_rung_thieng') {
+      if (
+        !this.chuXichViemDefeated &&
+        !this.chuXichViemFogGatesActive &&
+        p.x >= ACT2_Z4_MINIBOSS_LEFT_X + 20 &&
+        p.x <= ACT2_Z4_MINIBOSS_RIGHT_X - 20
+      ) {
+        this.chuXichViemFogGatesActive = true;
+        const mini = this.enemies.find(
+          (en) => en.type === 'chu_xich_viem' && en.mapId === 'act2_rung_thieng' && en.state !== 'dead',
+        );
+        if (mini) {
+          mini.state = 'chase';
+          mini.stateTimer = 0.5;
+          mini.facing = -1;
+        }
+        this.sound.playGateOpen();
+        this.shakeTrauma = Math.max(this.shakeTrauma, 0.5);
+        this.showToast(
+          'HỎA QUỶ TƯỚNG QUÂN — CHU XÍCH VIÊM',
+          'Màn sương lửa khép chặt Miếu Thần Bị Thiêu Rụi! Cẩn trọng Xung Kích Lửa & Chấn Địa Hỏa Ba!',
+          'crimson',
+        );
+        this.syncBgm();
+        this.pushHud();
+      }
+      if (this.chuXichViemFogGatesActive) {
+        if (p.x < ACT2_Z4_MINIBOSS_LEFT_X + 8) {
+          p.x = ACT2_Z4_MINIBOSS_LEFT_X + 8;
+          p.vx = Math.max(0, p.vx);
+        }
+        if (p.x + p.w > ACT2_Z4_MINIBOSS_RIGHT_X - 8) {
+          p.x = ACT2_Z4_MINIBOSS_RIGHT_X - 8 - p.w;
+          p.vx = Math.min(0, p.vx);
+        }
+      }
+
+      if (
+        !this.mocVuongDefeated &&
+        !this.mocVuongFogGatesActive &&
+        p.x >= ACT2_Z4_ARENA_LEFT_X + 22
+      ) {
+        this.mocVuongFogGatesActive = true;
+        const boss = this.enemies.find(
+          (en) => en.type === 'moc_vuong' && en.mapId === 'act2_rung_thieng' && en.state !== 'dead',
+        );
+        if (boss) {
+          boss.state = 'chase';
+          boss.stateTimer = 0.65;
+          boss.facing = -1;
+        }
+        this.sound.playGateOpen();
+        this.shakeTrauma = Math.max(this.shakeTrauma, 0.62);
+        this.showToast(
+          'CỔ THỤ THÀNH TINH — MỘC VƯƠNG THẦN MỘC',
+          'Cổ Mộc Tế Đàn khép màn sương! Dùng hỏa công để thiêu rụi lớp vỏ cổ thụ ngàn năm!',
+          'crimson',
+        );
+        this.syncBgm();
+        this.pushHud();
+      }
+      if (this.mocVuongFogGatesActive) {
+        if (p.x < ACT2_Z4_ARENA_LEFT_X + 8) {
+          p.x = ACT2_Z4_ARENA_LEFT_X + 8;
+          p.vx = Math.max(0, p.vx);
+        }
+        if (p.x + p.w > ACT2_Z4_ARENA_RIGHT_X - 8) {
+          p.x = ACT2_Z4_ARENA_RIGHT_X - 8 - p.w;
+          p.vx = Math.min(0, p.vx);
+        }
+      }
+    }
+
+    if (this.dropThroughTimer > 0) {
+      this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
+    }
+    const wantDropThrough =
+      this.virtualDropDown || this.held.has('KeyS') || this.held.has('ArrowDown');
+
     const prevX = p.x - p.vx * dt;
     // Platform & Ground Collision per currentMap!
     const wasOnGround = p.onGround;
@@ -5713,6 +6796,7 @@ export class GameEngine {
       this.currentMap,
       this.tramThuyDrawbridgeDropped,
       this.bachDangShortcutDropped,
+      this.rungThiengShortcutDropped,
     );
     const activeWaterLineY =
       this.currentMap === 'act2_bach_dang' ? ACT2_Z3_WATER_SURFACE_Y : ACT2_Z2_WATER_SURFACE_Y;
@@ -5743,18 +6827,46 @@ export class GameEngine {
           p.onGround = true;
         }
       } else {
-        // One-way elevated broken stone / bridge / watchtower / crypt platforms
-        if (p.vy >= 0 && prevBottom <= plat.y + 6 && p.y + p.h >= plat.y) {
-          p.y = plat.y - p.h;
-          p.vy = 0;
-          p.onGround = true;
+        // One-way elevated broken stone / wooden bridge / watchtower / crypt platforms
+        if (
+          this.dropThroughTimer <= 0 &&
+          p.vy >= 0 &&
+          prevBottom <= plat.y + 6 &&
+          p.y + p.h >= plat.y
+        ) {
+          if (wantDropThrough && wasOnGround) {
+            this.dropThroughTimer = 0.24;
+            p.y = plat.y - p.h + 3;
+            p.vy = Math.max(p.vy, 95);
+          } else {
+            p.y = plat.y - p.h;
+            p.vy = 0;
+            p.onGround = true;
+          }
         }
       }
     }
 
-    // Abyssal fall lethal pit safety (below Huyết Hỏa Địa Ngục floor Y: +2400)
+    // Abyssal fall lethal pit safety (Act 1 Huyết Hỏa Địa Ngục & Act 2 Bottomless Chasms!)
     if (this.currentMap === 'main' && p.y > 2480) {
-      this.triggerPlayerDeath();
+      this.spawnFloatingText(p.x + p.w / 2, p.y - 14, 'RƠI XUỐNG VỰC SÂU!', '#ff3845');
+      this.triggerPlayerDeath(true);
+      return;
+    }
+    if (this.currentMap === 'act2_rung_thieng' && p.y > ACT2_Z4_LOWER_FLOOR_Y + 70) {
+      this.spawnFloatingText(p.x + p.w / 2, ACT2_Z4_LOWER_FLOOR_Y + 20, 'RƠI XUỐNG VỰC SÂU!', '#ff3845');
+      this.triggerPlayerDeath(true);
+      return;
+    }
+    if (
+      (this.currentMap === 'act2_tan_vien' ||
+        this.currentMap === 'act2_tram_thuy' ||
+        this.currentMap === 'act2_bach_dang' ||
+        this.currentMap === 'act2_thach_cam_dong') &&
+      p.y > VIRTUAL_HEIGHT + 180
+    ) {
+      this.spawnFloatingText(p.x + p.w / 2, VIRTUAL_HEIGHT + 120, 'RƠI XUỐNG VỰC SÂU!', '#ff3845');
+      this.triggerPlayerDeath(true);
       return;
     }
 
@@ -5797,8 +6909,8 @@ export class GameEngine {
           }
         }
       }
-      // Record last safe stone ledge for lava safe-respawn
-      if (!p.inMud && p.action !== 'hurt' && p.action !== 'guard_break') {
+      // Record last safe solid ground ledge for abyss/lava soul drop & safe-respawn
+      if (!p.inMud && !p.inAshBed && p.action !== 'hurt' && p.action !== 'guard_break') {
         const nearLava =
           this.currentMap === 'main' &&
           LAVA_ZONES.some(
@@ -6025,9 +7137,7 @@ export class GameEngine {
       return;
     }
 
-    if (this.currentMap !== 'main') return;
-
-    // 3. Huyết Mã burning ground fire trails
+    // 3. Blazing ground fire trails (Act 1 Huyết Mã & Act 2 Zone 4 Chu Xích Viêm!)
     for (let i = this.fireTrails.length - 1; i >= 0; i--) {
       const ft = this.fireTrails[i];
       ft.life -= dt;
@@ -6035,19 +7145,39 @@ export class GameEngine {
         this.fireTrails.splice(i, 1);
         continue;
       }
+      if (ft.mapId !== this.currentMap) continue;
+      if (Math.random() < dt * 10) {
+        this.spawnParticle(
+          ft.x + Math.random() * ft.w,
+          ft.y - 2,
+          (Math.random() - 0.5) * 18,
+          -24 - Math.random() * 34,
+          0.36,
+          2,
+          Math.random() > 0.4 ? '#fb923c' : '#fef08a',
+          -18,
+          'ember',
+        );
+      }
       if (
         p.lavaBurnCooldown <= 0 &&
         p.invulnTimer <= 0 &&
+        p.action !== 'dash' &&
         p.x + p.w > ft.x &&
         p.x < ft.x + ft.w &&
-        p.y + p.h >= ft.y - 10 &&
-        p.y <= ft.y + 4
+        p.y + p.h >= ft.y - 12 &&
+        p.y <= ft.y + 6
       ) {
-        p.lavaBurnCooldown = 0.55;
-        const burnDmg = 12;
+        const resistMult = getBurnResistanceMultiplier(this.inventory.equippedRings);
+        p.lavaBurnCooldown = 0.52;
+        const burnDmg = Math.max(2, Math.round(12 * resistMult));
         p.hp = Math.max(0, p.hp - burnDmg);
         p.hitFlashTimer = 0.18;
+        if (this.currentMap === 'act2_rung_thieng') {
+          p.ashHeatAccum = Math.min(100, (p.ashHeatAccum ?? 0) + 26 * resistMult);
+        }
         this.sound.playLavaBurn();
+        this.spawnFloatingText(p.x + p.w / 2, p.y - 12, `-${burnDmg} HỎA NGỤC`, '#fb923c');
         if (p.hp <= 0) {
           this.triggerPlayerDeath();
           return;
@@ -6056,6 +7186,7 @@ export class GameEngine {
       }
     }
 
+    if (this.currentMap !== 'main') return;
     if (this.player.x < 8200) return;
 
     // 3. Huyết Hỏa Địa Ngục — Sông Lửa Âm Ti (Lava Basins + Safe Ledge Respawn)
@@ -6208,17 +7339,20 @@ export class GameEngine {
       return;
     }
     const fatRoll = isArmorOverencumbered(p.equippedArmor, this.inventory.attributes.endurance);
+    const windAgility = getBuffDodgeAgilityMultiplier(p.activeBuffs);
     const dodgeMult = fatRoll ? 1 : getArmorStats(p.armorLevel, p.equippedArmor).dodgeDurationMult;
     p.facing = dir;
     p.action = 'dash';
     p.actionDuration = (fatRoll ? 0.3 : 0.2) * dodgeMult;
     p.actionTimer = p.actionDuration;
-    p.invulnTimer = (fatRoll ? 0.18 : 0.26) * dodgeMult;
-    p.perfectDodgeWindowTimer = fatRoll ? 0.12 : PERFECT_DODGE_WINDOW_SEC;
-    p.dashCooldown = fatRoll ? 1.15 : DASH_COOLDOWN_SEC;
-    p.stamina = Math.max(0, p.stamina - (fatRoll ? 30 : 22));
-    p.staminaRegenDelay = fatRoll ? 0.68 : 0.48;
-    const dodgeSpeedBoost = 1 + (dodgeMult - 1) * 0.4;
+    p.invulnTimer = (fatRoll ? 0.18 : 0.26) * dodgeMult * (windAgility > 1 ? 1.12 : 1);
+    p.perfectDodgeWindowTimer = fatRoll
+      ? 0.12
+      : PERFECT_DODGE_WINDOW_SEC * (windAgility > 1 ? 1.15 : 1);
+    p.dashCooldown = fatRoll ? 1.15 : DASH_COOLDOWN_SEC / windAgility;
+    p.stamina = Math.max(0, p.stamina - Math.round((fatRoll ? 30 : 22) / (windAgility > 1 ? 1.2 : 1)));
+    p.staminaRegenDelay = fatRoll ? 0.68 : 0.48 / windAgility;
+    const dodgeSpeedBoost = (1 + (dodgeMult - 1) * 0.4) * (1 + (windAgility - 1) * 0.65);
     p.vx = dir * (fatRoll ? (p.inMud ? 128 : 172) : Math.round((p.inMud ? 185 : 270) * dodgeSpeedBoost));
     p.vy = 0;
     p.scaleX = fatRoll ? 1.12 : 1.26;
@@ -6227,7 +7361,22 @@ export class GameEngine {
     if (fatRoll) {
       this.spawnFloatingText(p.x + p.w / 2, p.y - 10, 'LĂN NẶNG!', '#ff8f70');
     } else {
-      this.spawnAfterimage(p.x, p.y, p.facing, 'crimson');
+      this.spawnAfterimage(p.x, p.y, p.facing, windAgility > 1 ? 'silver' : 'crimson');
+      if (windAgility > 1) {
+        for (let w = 0; w < 6; w++) {
+          this.spawnParticle(
+            p.x + p.w / 2,
+            p.y + p.h - 6 - Math.random() * 10,
+            -dir * (40 + Math.random() * 60),
+            (Math.random() - 0.5) * 24,
+            0.28,
+            2,
+            w % 2 === 0 ? '#6ee7b7' : '#d1fae5',
+            0,
+            'spirit',
+          );
+        }
+      }
     }
   }
 
@@ -6464,25 +7613,29 @@ export class GameEngine {
     this.spawnFloatingText(
       shrineX - 8,
       shrineY - 40,
-      shrineId === 'thuy_cung'
-        ? 'THẮP NHANG THỦY CUNG...'
-        : shrineId === 'rung_duoc'
-          ? 'THẮP NHANG RỪNG ĐƯỚC...'
-          : shrineId === 'ben_coc_bach_dang'
-            ? 'THẮP NHANG BẾN CỌC BẠCH ĐẰNG...'
-            : shrineId === 'dinh_ngap_nuoc'
-              ? 'THẮP NHANG ĐÌNH NGẬP NƯỚC...'
-              : shrineId === 'dau_de'
-                ? 'THẮP NHANG ĐẦU ĐÊ...'
-                : shrineId === 'den_tan_vien'
-                  ? 'THẮP NHANG ĐỀN TẢN VIÊN...'
-                  : shrineId === 'suoi_reu'
-                    ? 'THẮP NHANG SUỐI RÊU...'
-                    : shrineId === 'chan_cong_troi'
-                      ? 'THẮP NHANG CHÂN CỔNG TRỜI...'
-                      : shrineId === 'cau_nai_ha'
-                        ? 'THẮP NHANG ĐẦU CẦU...'
-                        : 'THẮP NHANG CHẤP NIỆM...',
+      shrineId === 'thach_cam_dong'
+        ? 'THẮP NHANG THẠCH CẦM ĐỘNG...'
+        : shrineId === 'thuy_cung'
+          ? 'THẮP NHANG THỦY CUNG...'
+          : shrineId === 'rung_duoc'
+            ? 'THẮP NHANG RỪNG ĐƯỚC...'
+            : shrineId === 'ben_coc_bach_dang'
+              ? 'THẮP NHANG BẾN CỌC BẠCH ĐẰNG...'
+              : shrineId === 'dinh_ngap_nuoc'
+                ? 'THẮP NHANG ĐÌNH NGẬP NƯỚC...'
+                : shrineId === 'dau_de'
+                  ? 'THẮP NHANG ĐẦU ĐÊ...'
+                  : shrineId === 'den_tan_vien'
+                    ? 'THẮP NHANG ĐỀN TẢN VIÊN...'
+                    : shrineId === 'suoi_reu'
+                      ? 'THẮP NHANG SUỐI RÊU...'
+                      : shrineId === 'dien_phan_xet'
+                        ? 'THẮP NHANG ĐIỆN PHÁN XÉT...'
+                        : shrineId === 'chan_cong_troi'
+                          ? 'THẮP NHANG CHÂN CỔNG TRỜI...'
+                          : shrineId === 'cau_nai_ha'
+                            ? 'THẮP NHANG ĐẦU CẦU...'
+                            : 'THẮP NHANG CHẤP NIỆM...',
       '#ffd27d',
     );
     this.pushHud();
@@ -6673,6 +7826,16 @@ export class GameEngine {
     for (const item of this.items) {
       if (item.collected || item.mapId !== this.currentMap) continue;
       if (Math.abs(pxCenter - item.x) < 36 && Math.abs(footY - item.y) < 42) {
+        if (item.kind === 'ruong_than_loi_dinh' && !this.thuyTinhDefeated) {
+          this.sound.playLockedRattle();
+          this.showToast(
+            'ĐÀN RỒNG CHÌM ĐANG BỊ PHONG ẤN',
+            'Hãy hạ gục Thủy Tinh trước để phá giải thủy ấn bảo vệ Than Lôi Đình.',
+            'ash',
+          );
+          this.pushHud();
+          return;
+        }
         item.collected = true;
         this.triggerPickupAnim();
         this.sound.playPickup();
@@ -6866,25 +8029,89 @@ export class GameEngine {
           if (!(this.inventory.ownedRings ?? []).includes('ngoc_boi_long_vuong')) {
             this.inventory.ownedRings = [...(this.inventory.ownedRings ?? []), 'ngoc_boi_long_vuong'];
           }
-          this.grantEmber('than_loi_dinh', false);
           this.sound.playShrineKindle();
           this.showPickupBanner(
             'hat_giong_co_thu',
-            'Hạt Giống Cổ Thụ · Ngọc Bội Long Vương · Than Lôi Đình',
+            'Hạt Giống Cổ Thụ · Ngọc Bội Long Vương',
             1,
             'Rương Sắt Cổ Hang Ngầm Rễ Đước',
-            'Cường hóa dược tính Hồ Lô, hóa giải thủy lôi và trao Than Lôi Đình cho Lão Tượng Thần để khảm Sét!',
+            'Cường hóa dược tính Hồ Lô và hóa giải thủy lôi từ các loài thủy tộc Bạch Đằng.',
             'gold',
           );
           this.spawnFloatingText(
             item.x,
             item.y - 22,
-            '+ HẠT GIỐNG · NGỌC BỘI LONG VƯƠNG · THAN LÔI ĐÌNH!',
+            '+ HẠT GIỐNG CỔ THỤ · NGỌC BỘI LONG VƯƠNG!',
             '#fde047',
           );
           this.showToast(
             'KHO BÁU HANG NGẦM RỄ ĐƯỚC!',
-            'Nhận 1x Hạt Giống Cổ Thụ, Ngọc Bội Long Vương & Than Lôi Đình (Trao cho Thợ Rèn để khảm Lôi khắc chế Thủy Tinh!)',
+            'Nhận Hạt Giống Cổ Thụ và Ngọc Bội Long Vương!',
+            'gold',
+          );
+          this.saveProgress();
+        } else if (item.kind === 'ruong_rung_thieng_secret') {
+          this.inventory.hatGiongCoThu = (this.inventory.hatGiongCoThu ?? 0) + 1;
+          if (!(this.inventory.ownedRings ?? []).includes('hoa_tinh_ngoc_boi')) {
+            this.inventory.ownedRings = [...(this.inventory.ownedRings ?? []), 'hoa_tinh_ngoc_boi'];
+          }
+          const ringDef = RING_DEFINITIONS.hoa_tinh_ngoc_boi;
+          this.sound.playShrineKindle();
+          this.showPickupBanner(
+            'hoa_tinh_ngoc_boi',
+            `Hạt Giống Cổ Thụ · ${ringDef.name}`,
+            1,
+            'Rương Sắt Cổ Động Rễ Than Hồng',
+            ringDef.shortEffect,
+            'gold',
+          );
+          this.spawnFloatingText(
+            item.x,
+            item.y - 22,
+            `+ HẠT GIỐNG CỔ THỤ · ${ringDef.name.toUpperCase()}!`,
+            '#fb923c',
+          );
+          this.showToast(
+            'KHO BÁU ĐỘNG RỄ THAN HỒNG!',
+            `Nhận Hạt Giống Cổ Thụ và ${ringDef.name}!`,
+            'gold',
+          );
+          this.saveProgress();
+        } else if (item.kind === 'ruong_than_huyet_sat') {
+          this.grantEmber('than_huyet_sat', false);
+          const eDef = INFUSION_EMBER_DEFINITIONS.than_huyet_sat;
+          this.sound.playShrineKindle();
+          this.showPickupBanner(
+            'than_huyet_sat',
+            eDef.name,
+            1,
+            'Đàn Tế Ẩn Hồi I · Trao Cho Lão Tượng Thần',
+            eDef.description,
+            'crimson',
+          );
+          this.spawnFloatingText(item.x, item.y - 22, '+ THAN HUYẾT SÁT!', '#fca5a5');
+          this.showToast(
+            'KHÁM PHÁ THAN CỔ HỒI I: THAN HUYẾT SÁT!',
+            'Mang về lò rèn Lão Tượng Thần tại Đền Tản Viên để khai mở cổ pháp khảm Xuất Huyết.',
+            'crimson',
+          );
+          this.saveProgress();
+        } else if (item.kind === 'ruong_than_loi_dinh') {
+          this.grantEmber('than_loi_dinh', false);
+          const eDef = INFUSION_EMBER_DEFINITIONS.than_loi_dinh;
+          this.sound.playShrineKindle();
+          this.showPickupBanner(
+            'than_loi_dinh',
+            eDef.name,
+            1,
+            'Đàn Rồng Chìm Hồi II · Trao Cho Lão Tượng Thần',
+            eDef.description,
+            'gold',
+          );
+          this.spawnFloatingText(item.x, item.y - 22, '+ THAN LÔI ĐÌNH!', '#fde047');
+          this.showToast(
+            'KHÁM PHÁ THAN CỔ HỒI II: THAN LÔI ĐÌNH!',
+            'Mang về lò rèn Lão Tượng Thần tại Đền Tản Viên để khai mở cổ pháp khảm Lôi Điện.',
             'gold',
           );
           this.saveProgress();
@@ -6901,7 +8128,7 @@ export class GameEngine {
             equippedSpell: this.inventory.equippedSpell,
             intelligence: this.inventory.attributes.intelligence,
           });
-          const maxSlots = getSpellMemorySlotCount(this.inventory.attributes.intelligence);
+          const maxSlots = getSpellSlotLimit(this.inventory.attributes.intelligence);
           if (!synced.equippedSpells.includes(spellId) && synced.equippedSpells.length < maxSlots) {
             this.inventory.equippedSpells = [...synced.equippedSpells, spellId];
             if (!this.inventory.equippedSpell) {
@@ -6913,20 +8140,20 @@ export class GameEngine {
           }
           this.sound.playShrineKindle();
           const bannerTone =
-            spellId === 'loi_quang_chu'
+            spellId === 'kim_cang_phu'
               ? 'gold'
-              : spellId === 'han_suong_tran'
-                ? 'silver'
+              : spellId === 'than_hanh_phu'
+                ? 'jade'
                 : 'crimson';
           this.showPickupBanner(
             spellId,
             sDef.name,
             1,
-            `Phép Thuật Cổ · ${sDef.school}`,
+            `Bùa Chú Dân Gian · ${sDef.school}`,
             'Trang bị tại Lư Hương (Thay Đổi Phép Thuật), chuyển nhanh bằng phím [4] và thi triển bằng [3]',
             bannerTone,
           );
-          this.spawnFloatingText(item.x, item.y - 20, `+ PHÉP THUẬT: ${sDef.name.toUpperCase()}!`, sDef.accent);
+          this.spawnFloatingText(item.x, item.y - 20, `+ BÙA CHÚ: ${sDef.name.toUpperCase()}!`, sDef.accent);
           this.showToast(
             `LĨNH NGỘ ${sDef.name.toUpperCase()}!`,
             'Có thể thay đổi phép tại Lư Hương (Thay Đổi Phép Thuật), đổi nhanh bằng [4] và xuất chiêu bằng [3].',
@@ -7121,6 +8348,14 @@ export class GameEngine {
         this.beginIncenseOffering('chan_cong_troi');
         return;
       }
+      if (
+        (this.duoBossDefeated || this.shrineDienPhanXetLit) &&
+        Math.abs(pxCenter - DIEN_PHAN_XET_SHRINE_X) < 52 &&
+        Math.abs(footY - NAM_THIEN_ARENA_Y) < 38
+      ) {
+        this.beginIncenseOffering('dien_phan_xet');
+        return;
+      }
 
       // 3B. NPC Linh Hồn Kỵ Sĩ Vô Danh (Huyết Hỏa Địa Ngục Quest)
       if (Math.abs(pxCenter - KNIGHT_NPC_X) < 50 && Math.abs(footY - KNIGHT_NPC_Y) < 46) {
@@ -7266,6 +8501,18 @@ export class GameEngine {
         this.beginIncenseOffering('den_tan_vien');
         return;
       }
+      if (
+        (this.macThanhAmDefeated || this.getWorldState().defeatedBosses.includes('mac_thanh_am')) &&
+        Math.abs(pxCenter - ACT2_MUSICIAN_X) < 56 &&
+        Math.abs(footY - GROUND_Y) < 36
+      ) {
+        this.sound.playLithophoneNote(4, 0.9);
+        this.clearInputs();
+        this.phase = 'musician';
+        this.syncBodyState();
+        this.pushHud();
+        return;
+      }
       if (Math.abs(pxCenter - ACT2_BLACKSMITH_X) < 56 && Math.abs(footY - GROUND_Y) < 34) {
         this.sound.playAnvilForge();
         this.clearInputs();
@@ -7346,7 +8593,71 @@ export class GameEngine {
         this.beginIncenseOffering('dinh_ngap_nuoc');
         return;
       }
-      if (Math.abs(pxCenter - ACT2_Z2_SEALED_DOCK_X) < 56 && Math.abs(footY - ACT2_Z2_DRY_GROUND_Y) < 55) {
+      if (Math.abs(pxCenter - ACT2_Z2_SEALED_DOCK_X) < 64 && Math.abs(footY - ACT2_Z2_DRY_GROUND_Y) < 55) {
+        if (this.thachCamDongUnsealed) {
+          this.sound.playDoorTransition();
+          this.sound.playLithophoneNote(5, 0.9);
+          this.currentMap = 'act2_thach_cam_dong';
+          this.replenishMapHerbs('act2_thach_cam_dong');
+          p.x = THACH_CAM_RETURN_X + 34;
+          p.y = THACH_CAM_FLOOR_Y - p.h;
+          p.vx = 0;
+          p.vy = 0;
+          p.facing = 1;
+          this.lastSafeLedgeX = p.x;
+          this.lastSafeLedgeY = p.y;
+          this.lastSafeLedgeMap = 'act2_thach_cam_dong';
+          this.projectiles = [];
+          this.fireTrails = [];
+          this.skyPillars = [];
+          this.thachCamFogGatesActive = false;
+          this.cameraX = 0;
+          this.cameraY = 0;
+          this.triggerAreaBanner(
+            'act2_thach_cam_dong',
+            'THẠCH CẦM CỔ ĐỘNG',
+            'Hồi II · Hang Thạch Nhũ Đáy Đầm & Tinh Thể Thanh Âm',
+          );
+          this.syncBgm();
+          this.saveProgress();
+          this.pushHud();
+          return;
+        }
+        const canUnseal =
+          this.thuyTinhDefeated || (this.inventory.bossAshes?.tan_tro_thuy_tinh ?? 0) > 0;
+        if (canUnseal) {
+          this.thachCamDongUnsealed = true;
+          this.triggerPickupAnim();
+          this.sound.playLithophoneUnseal();
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.72);
+          for (let k = 0; k < 32; k++) {
+            this.spawnParticle(
+              ACT2_Z2_SEALED_DOCK_X + 18 + (Math.random() - 0.5) * 44,
+              ACT2_Z2_DRY_GROUND_Y - 12 - Math.random() * 26,
+              (Math.random() - 0.5) * 90,
+              -45 - Math.random() * 75,
+              0.8 + Math.random() * 0.5,
+              2,
+              k % 2 === 0 ? '#5eead4' : '#fde047',
+              30,
+              'spark',
+            );
+          }
+          this.spawnFloatingText(
+            ACT2_Z2_SEALED_DOCK_X + 16,
+            ACT2_Z2_DRY_GROUND_Y - 46,
+            'PHONG ẤN HẮC THỦY ĐÃ TAN!',
+            '#5eead4',
+          );
+          this.showToast(
+            'KHAI MỞ LỐI VÀO THẠCH CẦM CỔ ĐỘNG!',
+            'Tàn Tro Thủy Tinh cộng hưởng tiếng đàn đá, rẽ đôi làn nước đen lộ bậc đá ngọc. Nhấn [E] để xuống động!',
+            'jade',
+          );
+          this.saveProgress();
+          this.pushHud();
+          return;
+        }
         this.sound.playLockedRattle();
         this.dialogue = {
           speaker: SEALED_DOCK_DIALOGUE.speaker,
@@ -7567,17 +8878,171 @@ export class GameEngine {
       if (Math.abs(pxCenter - ACT2_Z3_EXIT_GATE_X) < 62 && Math.abs(footY - ACT2_Z3_ARENA_FLOOR_Y) < 46) {
         if (this.thuyTinhDefeated) {
           this.sound.playDoorTransition();
+          this.currentMap = 'act2_rung_thieng';
+          p.x = ACT2_Z4_SPAWN_X;
+          p.y = ACT2_Z4_FLOOR_Y - p.h;
+          p.vx = 0;
+          p.vy = 0;
+          p.facing = 1;
+          this.lastSafeLedgeX = p.x;
+          this.lastSafeLedgeY = p.y;
+          this.lastSafeLedgeMap = 'act2_rung_thieng';
+          this.projectiles = [];
+          this.fireTrails = [];
+          this.skyPillars = [];
+          this.thuyTinhFogGatesActive = false;
+          this.chuXichViemFogGatesActive = false;
+          this.mocVuongFogGatesActive = false;
+          this.replenishMapHerbs('act2_rung_thieng');
+          this.cameraX = 0;
+          this.cameraY = computeVerticalCameraTarget('act2_rung_thieng', p.x, p.y + p.h / 2);
+          this.triggerAreaBanner(
+            'act2_z4_bia_rung',
+            'RỪNG THIÊNG CHÁY RỤI',
+            'Hồi II – Khu Vực 4 · Bìa Rừng Cháy',
+          );
+          this.showToast(
+            'TIẾN VÀO RỪNG THIÊNG CHÁY RỤI',
+            'Hồi II – Khu Vực 4 · Cẩn trọng Bãi Than Hồng và Mộc Tinh cháy xém!',
+            'crimson',
+          );
+          this.syncBgm();
+          this.saveProgress();
+        } else {
+          this.sound.playLockedRattle();
+          this.showToast(
+            'CỔNG RỪNG THIÊNG BỊ THỦY ẤN PHONG TỎA',
+            'Hạ gục Thủy Tinh — Hắc Thủy Long Vương để khai mở lối vào Rừng Thiêng Cháy Rụi!',
+            'crimson',
+          );
+        }
+        this.pushHud();
+        return;
+      }
+    }
+
+    // 4F. ACT 2 SECRET SUB-ZONE: THẠCH CẦM CỔ ĐỘNG Interactions
+    if (this.currentMap === 'act2_thach_cam_dong') {
+      if (Math.abs(pxCenter - THACH_CAM_RETURN_X) < 58 && Math.abs(footY - THACH_CAM_FLOOR_Y) < 46) {
+        this.sound.playDoorTransition();
+        this.currentMap = 'act2_tram_thuy';
+        p.x = ACT2_Z2_SEALED_DOCK_X + 16;
+        p.y = ACT2_Z2_DRY_GROUND_Y - p.h;
+        p.vx = 0;
+        p.vy = 0;
+        p.facing = -1;
+        this.lastSafeLedgeX = p.x;
+        this.lastSafeLedgeY = p.y;
+        this.lastSafeLedgeMap = 'act2_tram_thuy';
+        this.projectiles = [];
+        this.thachCamFogGatesActive = false;
+        this.cameraX = Math.max(
+          0,
+          Math.min(ACT2_Z2_WIDTH - VIRTUAL_WIDTH, p.x - VIRTUAL_WIDTH * 0.48),
+        );
+        this.cameraY = 0;
+        this.showToast('TRỞ LẠI BẾN ĐÒ SƯƠNG MÙ', 'Cánh Đồng Trầm Thủy · Hồi II – Khu Vực 2', 'jade');
+        this.syncBgm();
+        this.saveProgress();
+        this.pushHud();
+        return;
+      }
+      if (
+        (this.macThanhAmDefeated || this.shrineThachCamLit) &&
+        Math.abs(pxCenter - THACH_CAM_SHRINE_X) < 50 &&
+        Math.abs(footY - THACH_CAM_FLOOR_Y) < 38
+      ) {
+        this.beginIncenseOffering('thach_cam_dong');
+        return;
+      }
+    }
+
+    // 4G. ACT 2 ZONE 4: RỪNG THIÊNG CHÁY RỤI Interactions
+    if (this.currentMap === 'act2_rung_thieng') {
+      // Return archway back to Bạch Đằng Đầm Lầy (Zone 3 Thủy Cung)
+      if (pxCenter < 96 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 48) {
+        this.sound.playDoorTransition();
+        this.currentMap = 'act2_bach_dang';
+        p.x = ACT2_Z3_EXIT_GATE_X - 42;
+        p.y = ACT2_Z3_ARENA_FLOOR_Y - p.h;
+        p.vx = 0;
+        p.vy = 0;
+        p.facing = -1;
+        this.lastSafeLedgeX = p.x;
+        this.lastSafeLedgeY = p.y;
+        this.lastSafeLedgeMap = 'act2_bach_dang';
+        this.projectiles = [];
+        this.fireTrails = [];
+        this.chuXichViemFogGatesActive = false;
+        this.mocVuongFogGatesActive = false;
+        this.cameraX = Math.max(0, Math.min(ACT2_Z3_WIDTH - VIRTUAL_WIDTH, p.x - VIRTUAL_WIDTH * 0.6));
+        this.cameraY = 0;
+        this.showToast('TRỞ LẠI THỦY CUNG SỤP ĐỔ', 'Bạch Đằng Đầm Lầy · Hồi II – Khu Vực 3', 'jade');
+        this.syncBgm();
+        this.saveProgress();
+        this.pushHud();
+        return;
+      }
+      // Shrine 1: Lư Hương Bìa Rừng Cháy
+      if (Math.abs(pxCenter - ACT2_Z4_SHRINE1_X) < 48 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 40) {
+        this.beginIncenseOffering('bia_rung_chay');
+        return;
+      }
+      // Shrine 2: Lư Hương Thung Lũng Tro
+      if (Math.abs(pxCenter - ACT2_Z4_SHRINE2_X) < 48 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 40) {
+        this.beginIncenseOffering('thung_lung_tro');
+        return;
+      }
+      // Shrine 3: Lư Hương Rừng Thiêng (after Mộc Vương defeat)
+      if (
+        (this.mocVuongDefeated || this.shrineRungThiengLit) &&
+        Math.abs(pxCenter - ACT2_Z4_SHRINE3_X) < 52 &&
+        Math.abs(footY - ACT2_Z4_FLOOR_Y) < 42
+      ) {
+        this.beginIncenseOffering('rung_thieng');
+        return;
+      }
+      // Shortcut: Topple charred snag tree ([E] or slash [J])
+      if (
+        !this.rungThiengShortcutDropped &&
+        Math.abs(pxCenter - ACT2_Z4_SHORTCUT_X) < 54 &&
+        Math.abs(footY - ACT2_Z4_SHORTCUT_Y) < 46
+      ) {
+        this.rungThiengShortcutDropped = true;
+        this.triggerPickupAnim();
+        this.sound.playLeverPull();
+        this.sound.playGateOpen();
+        this.shakeTrauma = Math.max(this.shakeTrauma, 0.58);
+        this.spawnFloatingText(
+          ACT2_Z4_SHORTCUT_X,
+          ACT2_Z4_SHORTCUT_Y - 26,
+          'ĐẨY ĐỔ CÂY CHÁY KHÔ!',
+          '#fb923c',
+        );
+        this.showToast(
+          'ĐÃ MỞ LỐI TẮT CẦU GỖ CHÁY!',
+          'Thân cây đổ bắc thẳng lối tắt nối giữa Miếu Thần và Thung Lũng Tro!',
+          'gold',
+        );
+        this.saveProgress();
+        this.pushHud();
+        return;
+      }
+      // Eastern Zone 5 Exit Gate
+      if (Math.abs(pxCenter - ACT2_Z4_EXIT_GATE_X) < 62 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 48) {
+        if (this.mocVuongDefeated) {
+          this.sound.playDoorTransition();
           this.dialogue = {
-            speaker: ZONE4_EXIT_DIALOGUE.speaker,
-            lines: ZONE4_EXIT_DIALOGUE.lines,
+            speaker: ZONE5_EXIT_DIALOGUE.speaker,
+            lines: ZONE5_EXIT_DIALOGUE.lines,
             index: 0,
             active: true,
           };
         } else {
           this.sound.playLockedRattle();
           this.showToast(
-            'CỔNG RỪNG THIÊNG BỊ THỦY ẤN PHONG TỎA',
-            'Hạ gục Thủy Tinh — Hắc Thủy Long Vương để khai mở lối vào Rừng Thiêng Cháy Rụi!',
+            'CỔNG NÚI TẢN BỊ RỄ CỔ THỤ PHONG ẤN',
+            'Hạ gục Cổ Thụ Thành Tinh — Mộc Vương Thần Mộc để khai mở lối lên Đỉnh Tản Viên!',
             'crimson',
           );
         }
@@ -7745,6 +9210,49 @@ export class GameEngine {
       }
     }
 
+    // ACT 2 ZONE 4 SHORTCUT: Strike charred snag tree ([J]) to topple shortcut log bridge!
+    if (this.currentMap === 'act2_rung_thieng' && !this.rungThiengShortcutDropped) {
+      const snagOverlaps =
+        hitX < ACT2_Z4_SHORTCUT_X + 26 &&
+        hitX + hitW > ACT2_Z4_SHORTCUT_X - 26 &&
+        hitY < ACT2_Z4_SHORTCUT_Y + 22 &&
+        hitY + hitH > ACT2_Z4_SHORTCUT_Y - 34;
+      if (snagOverlaps) {
+        this.rungThiengShortcutDropped = true;
+        this.sound.playDeflectClang(true);
+        this.sound.playGateOpen();
+        this.shakeTrauma = Math.max(this.shakeTrauma, 0.65);
+        this.hitstopTimer = 0.07;
+        for (let k = 0; k < 18; k++) {
+          const ang = (Math.PI * 2 * k) / 18;
+          this.spawnParticle(
+            ACT2_Z4_SHORTCUT_X,
+            ACT2_Z4_SHORTCUT_Y - 12,
+            Math.cos(ang) * (50 + Math.random() * 82),
+            Math.sin(ang) * (50 + Math.random() * 82) - 20,
+            0.42,
+            2,
+            k % 2 === 0 ? '#fb923c' : '#78350f',
+            135,
+            'ember',
+          );
+        }
+        this.spawnFloatingText(
+          ACT2_Z4_SHORTCUT_X,
+          ACT2_Z4_SHORTCUT_Y - 26,
+          'CHẶT ĐỔ THÂN CÂY CHÁY!',
+          '#fb923c',
+        );
+        this.showToast(
+          'ĐÃ MỞ LỐI TẮT CẦU GỖ CHÁY!',
+          'Thân cây đổ bắc thẳng lối tắt nối giữa Miếu Thần và Thung Lũng Tro!',
+          'gold',
+        );
+        this.saveProgress();
+        this.pushHud();
+      }
+    }
+
     for (const e of this.enemies) {
       if (e.mapId !== this.currentMap || e.state === 'dead' || e.state === 'dying') continue;
       if (p.attackHitIds.includes(e.id)) continue;
@@ -7817,7 +9325,22 @@ export class GameEngine {
         !outcome.wasBlocked && isHeavy && activeWeaponDef?.heavyLightningBurst ? 22 : 0;
       const heavyTranThuyBonus =
         !outcome.wasBlocked && isHeavy && activeWeaponId === 'than_kich_tran_thuy' ? 24 : 0;
-      let baseHpDmg = Math.max(1, Math.round(outcome.hpDamage * moveSpec.damageMult * elemFx.damageMult));
+      const isPlungingStrike = !p.onGround && p.vy > 30;
+      const plungeMult = isPlungingStrike ? 1.36 : 1.0;
+      const bossNegation =
+        e.isBoss && !outcome.wasBlocked && e.state !== 'staggered'
+          ? getBossDamageNegation(e.type)
+          : 0;
+      let baseHpDmg = Math.max(
+        1,
+        Math.round(
+          outcome.hpDamage *
+            moveSpec.damageMult *
+            elemFx.damageMult *
+            plungeMult *
+            (1 - bossNegation),
+        ),
+      );
       if (outcome.wasBlocked && moveSpec.guardPierceBonus) {
         baseHpDmg = Math.round(baseHpDmg * (1 + moveSpec.guardPierceBonus));
       }
@@ -7831,10 +9354,14 @@ export class GameEngine {
       const extraPosture =
         !outcome.wasBlocked && isHeavy && activeWeaponDef?.heavyLightningBurst ? 34 : 0;
       const totalPostureDmg =
-        Math.round(outcome.postureDamage * moveSpec.postureMult * elemFx.postureMult) + extraPosture;
+        Math.round(outcome.postureDamage * moveSpec.postureMult * elemFx.postureMult * plungeMult) +
+        extraPosture;
       e.posture = Math.min(e.maxPosture, e.posture + totalPostureDmg);
       e.postureDecayDelay = 3.2;
       e.hitFlashTimer = isHeavy ? 0.16 : 0.09;
+      if (isPlungingStrike && !outcome.wasBlocked) {
+        this.spawnFloatingText(e.x + e.w / 2, e.y - 34, 'ĐÒN ĐÁNH XUỐNG!', '#fef08a');
+      }
 
       // Weapon & elemental infusion matched spark palette
       const sparkPrimary =
@@ -7861,17 +9388,23 @@ export class GameEngine {
       // Unique Boss Weapon Passives, Elemental Infusion Procs & Archetype Special Effects!
       if (!outcome.wasBlocked) {
         if (activeInfusion !== 'none') {
-          if (elemFx.burnSec) {
+          if (elemFx.burnSec && e.type !== 'thuy_tinh' && e.type !== 'chu_xich_viem') {
             e.burnTimer = Math.max(e.burnTimer ?? 0, elemFx.burnSec);
           }
           if (elemFx.slowSec) {
             e.slowTimer = Math.max(e.slowTimer ?? 0, elemFx.slowSec);
           }
-          if (elemFx.bleedBuild && elemFx.bleedBuild > 0) {
-            e.bleedAccum = (e.bleedAccum ?? 0) + elemFx.bleedBuild;
-            if (e.bleedAccum >= 100) {
+          if (elemFx.bleedBuild && elemFx.bleedBuild > 0 && !isBleedImmuneEnemy(e.type)) {
+            const starterBleedNerf = activeWeaponId === 'huyet_linh_dao' ? 0.55 : 1.0;
+            const bleedThreshold =
+              e.type === 'thuy_tinh' ? 380 : e.isBoss ? 310 : e.isElite ? 135 : 100;
+            e.bleedAccum = (e.bleedAccum ?? 0) + elemFx.bleedBuild * starterBleedNerf;
+            if (e.bleedAccum >= bleedThreshold) {
               e.bleedAccum = 0;
-              const bleedDmg = Math.min(e.isBoss ? 140 : 120, Math.round(e.maxHp * 0.14));
+              // Nerfed Bạo Huyết burst against bosses (~60% reduction) so Bleed cannot melt bosses
+              const bleedPct = e.isBoss ? 0.032 : 0.11;
+              const bleedCap = e.isBoss ? 55 : 100;
+              const bleedDmg = Math.min(bleedCap, Math.round(e.maxHp * bleedPct));
               const preBleedHp = e.hp;
               e.hp = Math.max(0, e.hp - bleedDmg);
               applyEnemyDamageTrail(e, bleedDmg, preBleedHp);
@@ -7893,7 +9426,7 @@ export class GameEngine {
               }
             }
           }
-          if (elemFx.relation === 'weak' && elemFx.procLabel) {
+          if ((elemFx.relation === 'weak' || elemFx.relation === 'resist') && elemFx.procLabel) {
             this.spawnFloatingText(e.x + e.w / 2, e.y - 24, elemFx.procLabel, elemFx.accentColor);
           }
         }
@@ -8244,10 +9777,10 @@ export class GameEngine {
             tan_tro_huyet_ma: 0,
             tan_tro_nguu_ma: 0,
             tan_tro_thuy_tinh: 0,
+            tan_tro_moc_vuong: 0,
           };
         }
         this.inventory.bossAshes.tan_tro_manh_ba += 1;
-        this.grantEmber('than_huyet_sat', false);
         this.spawnSoulOrbs(e.x + e.w / 2, e.y + e.h * 0.45, Math.round(320 * soulMult), e.mapId);
         this.sound.playShrineKindle();
         this.showPickupBanner(
@@ -8261,7 +9794,7 @@ export class GameEngine {
         this.spawnFloatingText(e.x + e.w / 2, e.y - 26, '+ TÀN TRO MẠNH BÀ · +2 MẬT ĐẮNG', '#4ade80');
         this.showToast(
           'HẠ GỤC MẠNH BÀ (BIẾN DỊ)',
-          'Nhận Tàn Tro Mạnh Bà & Than Huyết Sát — Cổng Tam Quan đã khai mở sang Khu Vực 3!',
+          'Nhận Tàn Tro Mạnh Bà — Cổng Tam Quan đã khai mở sang Khu Vực 3!',
           'jade',
         );
         this.saveProgress();
@@ -8275,10 +9808,10 @@ export class GameEngine {
             tan_tro_huyet_ma: 0,
             tan_tro_nguu_ma: 0,
             tan_tro_thuy_tinh: 0,
+            tan_tro_moc_vuong: 0,
           };
         }
         this.inventory.bossAshes.tan_tro_huyet_ma += 1;
-        this.grantEmber('than_huyet_sat', false);
         this.inventory.consumables.huyet_dan_cap_toc += 2;
         this.syncQuickSlot();
         this.spawnSoulOrbs(e.x + e.w / 2, e.y + e.h * 0.45, Math.round(380 * soulMult), e.mapId);
@@ -8294,14 +9827,13 @@ export class GameEngine {
         this.spawnFloatingText(e.x + e.w / 2, e.y - 26, '+ TÀN TRO HUYẾT MÃ · + VÒNG CƯƠNG', '#ef4444');
         this.showToast(
           'ĐÃ HẠ GỤC HUYẾT MÃ (QUỶ HÚT MÁU)!',
-          'Nhận Tàn Tro Huyết Mã, Vòng Cương & Than Huyết Sát — Quay lên gặp Linh Hồn Kỵ Sĩ!',
+          'Nhận Tàn Tro Huyết Mã & Vòng Cương — Quay lên gặp Linh Hồn Kỵ Sĩ!',
           'gold',
         );
         this.saveProgress();
       } else if (e.isBoss && e.type === 'tran_hac_thuy') {
         this.tranHacThuyDefeated = true;
         this.grantUpgradeMaterial('khoi_than_thiet_lon', 2);
-        this.grantEmber('than_han_suong', false);
         if (!(this.inventory.ownedRings ?? []).includes('an_do_doc_tram_thuy')) {
           this.inventory.ownedRings = [...(this.inventory.ownedRings ?? []), 'an_do_doc_tram_thuy'];
         }
@@ -8312,19 +9844,19 @@ export class GameEngine {
           'an_do_doc_tram_thuy',
           RING_DEFINITIONS.an_do_doc_tram_thuy.name,
           1,
-          `Hạ Gục Đô Đốc Trần Hắc Thủy (+${admiralSouls} Hồn · +2 Khối Thần Thiết Lớn · +Than Hàn Sương)`,
+          `Hạ Gục Đô Đốc Trần Hắc Thủy (+${admiralSouls} Hồn · +2 Khối Thần Thiết Lớn)`,
           RING_DEFINITIONS.an_do_doc_tram_thuy.shortEffect,
           'jade',
         );
         this.spawnFloatingText(
           e.x + e.w / 2,
           e.y - 28,
-          '+ ẤN ĐÔ ĐỐC · THAN HÀN SƯƠNG · +2 THẦN THIẾT LỚN!',
+          '+ ẤN ĐÔ ĐỐC · +2 THẦN THIẾT LỚN!',
           '#5eead4',
         );
         this.showToast(
           'ĐÃ HẠ GỤC ĐÔ ĐỐC SA NGÃ – TRẦN HẮC THỦY!',
-          `Thu ${admiralSouls} Hồn Phách, 2x Khối Thần Thiết Lớn, Than Hàn Sương & Ấn Đô Đốc Trầm Thủy!`,
+          `Thu ${admiralSouls} Hồn Phách, 2x Khối Thần Thiết Lớn & Ấn Đô Đốc Trầm Thủy!`,
           'jade',
         );
         this.saveProgress();
@@ -8334,6 +9866,7 @@ export class GameEngine {
         this.arenaWaterElectrifiedTimer = 0;
         this.shrineThuyCungLit = true;
         this.shrineThuyCungWaveTimer = 1.1;
+        this.shrineEmergeTimers.thuy_cung = 1.6;
         if (!this.unlockedShrines.includes('thuy_cung')) {
           this.unlockedShrines.push('thuy_cung');
         }
@@ -8343,6 +9876,7 @@ export class GameEngine {
             tan_tro_huyet_ma: 0,
             tan_tro_nguu_ma: 0,
             tan_tro_thuy_tinh: 0,
+            tan_tro_moc_vuong: 0,
           };
         }
         this.inventory.bossAshes.tan_tro_thuy_tinh =
@@ -8375,6 +9909,170 @@ export class GameEngine {
         this.showToast(
           'THỦY THẦN ĐÃ NGÃ XUỐNG!',
           `Thu Tàn Tro Thủy Tinh, ${bossSouls} Hồn Phách & Mảnh Thần Thiết Cổ — Lư Hương Thủy Cung đã thắp sáng!`,
+          'gold',
+        );
+        this.syncBgm();
+        this.saveProgress();
+      } else if (e.isBoss && e.type === 'mac_thanh_am') {
+        this.macThanhAmDefeated = true;
+        this.thachCamFogGatesActive = false;
+        this.shrineThachCamLit = true;
+        this.shrineThachCamWaveTimer = 1.2;
+        this.shrineEmergeTimers.thach_cam_dong = 1.6;
+        if (!this.unlockedShrines.includes('thach_cam_dong')) {
+          this.unlockedShrines.push('thach_cam_dong');
+        }
+        // Grant Thạch Cầm Chấn Hồn Khúc spell & Ngọc Bội Thanh Âm ring
+        const ownedSpells = [...(this.inventory.ownedSpells ?? [])];
+        if (!ownedSpells.includes('thach_cam_chan_hon')) {
+          ownedSpells.push('thach_cam_chan_hon');
+          this.inventory.ownedSpells = ownedSpells;
+          const spellLimit = getSpellSlotLimit(this.inventory.attributes.intelligence);
+          const curEquipped = [...(this.inventory.equippedSpells ?? [])];
+          if (curEquipped.length < spellLimit && !curEquipped.includes('thach_cam_chan_hon')) {
+            curEquipped.push('thach_cam_chan_hon');
+            this.inventory.equippedSpells = curEquipped;
+          }
+          if (!this.inventory.equippedSpell) {
+            this.inventory.equippedSpell = 'thach_cam_chan_hon';
+          }
+        }
+        const ownedRings = [...(this.inventory.ownedRings ?? [])];
+        if (!ownedRings.includes('ngoc_boi_thanh_am')) {
+          ownedRings.push('ngoc_boi_thanh_am');
+          this.inventory.ownedRings = ownedRings;
+        }
+        this.grantUpgradeMaterial('khoi_than_thiet_lon', 2);
+        this.grantUpgradeMaterial('manh_than_thiet_co', 1);
+        const bossSouls = Math.round(1600 * soulMult);
+        this.spawnSoulOrbs(e.x + e.w / 2, e.y + e.h * 0.45, bossSouls, e.mapId);
+        this.sound.playLithophoneUnseal();
+        this.sound.playShrineKindle();
+        this.sound.playAreaBannerSting();
+        this.triggerAreaBanner(
+          'mac_thanh_am_freed',
+          'CHẤP NIỆM TAN BIẾN — MẠC THANH ÂM GIẢI THOÁT',
+          'Lư Hương Thạch Cầm Động Trồi Lên · Nhạc Sư Mạc Thanh Âm Đã Trở Về Đền Tản Viên',
+        );
+        this.showPickupBanner(
+          'thach_cam_chan_hon',
+          SPELL_DEFINITIONS.thach_cam_chan_hon.name,
+          1,
+          `Giải Thoát Mạc Thanh Âm (+${bossSouls} Hồn · +Ngọc Bội Thanh Âm · +1 Mảnh Cổ)`,
+          'Nhạc Sư Mạc Thanh Âm đã mang bộ Đàn Đá Cổ trở về an tọa tại Đền Tản Viên. Hãy ghé thăm lão nơi Thánh Địa!',
+          'jade',
+        );
+        this.spawnFloatingText(
+          e.x + e.w / 2,
+          e.y - 32,
+          '+ THẠCH CẦM CHẤN HỒN KHÚC · + NGỌC BỘI THANH ÂM!',
+          '#5eead4',
+        );
+        this.showToast(
+          'ĐÃ GIẢI THOÁT THẠCH CẦM SƯ – MẠC THANH ÂM!',
+          'Lư Hương Thạch Cầm Động đã trồi lên · Mạc Thanh Âm đã hồi quy về Đền Tản Viên bên Đàn Đá Cổ!',
+          'jade',
+        );
+        this.syncBgm();
+        this.saveProgress();
+      } else if (e.type === 'chu_xich_viem') {
+        // Mini-Boss: Hỏa Quỷ Tướng Quân – Chu Xích Viêm defeated!
+        this.chuXichViemDefeated = true;
+        this.chuXichViemFogGatesActive = false;
+        const ownedSpells = [...(this.inventory.ownedSpells ?? [])];
+        if (!ownedSpells.includes('hoa_vu_ho_than_chu')) {
+          ownedSpells.push('hoa_vu_ho_than_chu');
+          this.inventory.ownedSpells = ownedSpells;
+          const spellLimit = getSpellSlotLimit(this.inventory.attributes.intelligence);
+          const curEquipped = [...(this.inventory.equippedSpells ?? [])];
+          if (curEquipped.length < spellLimit && !curEquipped.includes('hoa_vu_ho_than_chu')) {
+            curEquipped.push('hoa_vu_ho_than_chu');
+            this.inventory.equippedSpells = curEquipped;
+          }
+          if (!this.inventory.equippedSpell) {
+            this.inventory.equippedSpell = 'hoa_vu_ho_than_chu';
+          }
+        }
+        this.grantUpgradeMaterial('khoi_than_thiet_lon', 2);
+        this.grantUpgradeMaterial('manh_than_thiet_co', 1);
+        const bossSouls = Math.round(900 * soulMult);
+        this.spawnSoulOrbs(e.x + e.w / 2, e.y + e.h * 0.45, bossSouls, e.mapId);
+        this.sound.playShrineKindle();
+        this.showPickupBanner(
+          'hoa_vu_ho_than_chu',
+          SPELL_DEFINITIONS.hoa_vu_ho_than_chu.name,
+          1,
+          `Hạ Gục Chu Xích Viêm (+${bossSouls} Hồn · +2 Khối Thần Thiết Lớn · +1 Mảnh Cổ)`,
+          SPELL_DEFINITIONS.hoa_vu_ho_than_chu.description,
+          'crimson',
+        );
+        this.spawnFloatingText(
+          e.x + e.w / 2,
+          e.y - 28,
+          '+ HỎA VŨ HỘ THÂN CHÚ · +1 MẢNH CỔ!',
+          '#fb923c',
+        );
+        this.showToast(
+          'HẠ GỤC HỎA QUỶ TƯỚNG QUÂN — CHU XÍCH VIÊM!',
+          'Thu Hỏa Vũ Hộ Thân Chú, 2x Khối Thần Thiết Lớn và 1x Mảnh Thần Thiết Cổ!',
+          'gold',
+        );
+        this.syncBgm();
+        this.saveProgress();
+      } else if (e.isBoss && e.type === 'moc_vuong') {
+        // Major Boss: Cổ Thụ Thành Tinh – Mộc Vương Thần Mộc defeated!
+        e.eruptSpikes = [];
+        e.canopyVines = [];
+        e.branchTelegraphs = [];
+        e.thornVolleySecondPending = 0;
+        e.inhaleTimer = 0;
+        this.mocVuongDefeated = true;
+        this.mocVuongFogGatesActive = false;
+        this.shrineRungThiengLit = true;
+        this.shrineRungThiengWaveTimer = 1.25;
+        this.shrineEmergeTimers.rung_thieng = 1.6;
+        if (!this.unlockedShrines.includes('rung_thieng')) {
+          this.unlockedShrines.push('rung_thieng');
+        }
+        if (!this.inventory.bossAshes) {
+          this.inventory.bossAshes = {
+            tan_tro_manh_ba: 0,
+            tan_tro_huyet_ma: 0,
+            tan_tro_nguu_ma: 0,
+            tan_tro_thuy_tinh: 0,
+            tan_tro_moc_vuong: 0,
+          };
+        }
+        this.inventory.bossAshes.tan_tro_moc_vuong =
+          (this.inventory.bossAshes.tan_tro_moc_vuong ?? 0) + 1;
+        this.grantUpgradeMaterial('manh_than_thiet_co', 2);
+        this.grantUpgradeMaterial('than_thiet_nguyen_khoi', 1);
+        const bossSouls = Math.round(2200 * soulMult);
+        this.spawnSoulOrbs(e.x + e.w / 2, e.y + e.h * 0.45, bossSouls, e.mapId);
+        this.sound.playShrineKindle();
+        this.sound.playAreaBannerSting();
+        this.triggerAreaBanner(
+          'moc_vuong_defeated',
+          'THẦN MỘC ĐÃ GỤC NGÃ',
+          'Lư Hương Rừng Thiêng Trồi Lên · Cổng Núi Tản Đã Khai Mở',
+        );
+        this.showPickupBanner(
+          'tan_tro_moc_vuong',
+          BOSS_ASH_DEFINITIONS.tan_tro_moc_vuong.name,
+          1,
+          `Tàn Tro Linh Hồn Trùm (+${bossSouls} Hồn · +2 Mảnh Cổ · +1 Nguyên Khối)`,
+          'Mang về lò rèn Lão Tượng Thần tại Đền Tản Viên để đúc thần khí từ lõi cổ thụ ngàn năm.',
+          'gold',
+        );
+        this.spawnFloatingText(
+          e.x + e.w / 2,
+          e.y - 34,
+          '+ TÀN TRO MỘC VƯƠNG · +1 THẦN THIẾT NGUYÊN KHỐI!',
+          '#fde047',
+        );
+        this.showToast(
+          'HẠ GỤC MỘC VƯƠNG THẦN MỘC!',
+          `Thu Tàn Tro Mộc Vương, ${bossSouls} Hồn Phách & Thần Thiết Nguyên Khối — Lư Hương Rừng Thiêng đã trồi lên!`,
           'gold',
         );
         this.syncBgm();
@@ -8416,9 +10114,15 @@ export class GameEngine {
             );
           }
         } else {
-          // BOTH DUO BOSSES DEFEATED — ACT 1 FINAL VICTORY + ÔNG LÃO QUÉT LÁ SPAWN!
+          // BOTH DUO BOSSES DEFEATED — ACT 1 FINAL VICTORY + LƯ HƯƠNG ĐIỆN PHÁN XÉT + ÔNG LÃO QUÉT LÁ SPAWN!
           this.duoBossDefeated = true;
           this.zone3FogGatesActive = false;
+          this.shrineDienPhanXetLit = true;
+          this.shrineDienPhanXetWaveTimer = 1.1;
+          this.shrineEmergeTimers.dien_phan_xet = 1.6;
+          if (!this.unlockedShrines.includes('dien_phan_xet')) {
+            this.unlockedShrines.push('dien_phan_xet');
+          }
           this.inventory.hasAnTinNamThienMon = true;
           this.grantUpgradeMaterial('than_thiet', 1);
           if (!this.inventory.bossAshes) {
@@ -8427,6 +10131,7 @@ export class GameEngine {
               tan_tro_huyet_ma: 0,
               tan_tro_nguu_ma: 0,
               tan_tro_thuy_tinh: 0,
+              tan_tro_moc_vuong: 0,
             };
           }
           this.inventory.bossAshes.tan_tro_nguu_ma += 1;
@@ -8437,12 +10142,12 @@ export class GameEngine {
             'Tàn Tro Song Hộ Pháp Ngưu – Mã',
             1,
             'Tàn Tro Linh Hồn Trùm Cuối Hồi 1 (+Ấn Tín Nam Thiên Môn · +1 Mảnh Vỡ Thần Thiết)',
-            'Một Ông Lão Quét Lá bí ẩn vừa xuất hiện gần Cổng Ánh Sáng Nam Thiên Môn!',
+            'Lư Hương Điện Phán Xét vừa trồi lên cùng Ông Lão Quét Lá bên Cổng Ánh Sáng Nam Thiên Môn!',
             'gold',
           );
           this.showToast(
-            'HẠ GỤC NGƯU ĐẦU – MÃ DIỆN! NHẬN TÀN TRO SONG HỘ PHÁP',
-            'Trò chuyện với Ông Lão Quét Lá gần Cổng Nam Thiên Môn [E] trước khi rời Hồi 1!',
+            'HẠ GỤC NGƯU ĐẦU – MÃ DIỆN! LƯ HƯƠNG ĐIỆN PHÁN XÉT ĐÃ TRỒI LÊN',
+            'Nghỉ chân tại Lư Hương Điện Phán Xét hoặc trò chuyện với Ông Lão Quét Lá [E]!',
             'gold',
           );
           this.saveProgress();
@@ -8451,25 +10156,33 @@ export class GameEngine {
         const baseSoulReward =
           e.type === 'quy_sai_hac_am'
             ? 180
-            : e.type === 'tuong_dam_tau'
-              ? 150
-              : e.isElite
-                ? 140
-                : e.type === 'giao_long_con'
-                  ? 125
-                  : e.type === 'xa_thu_ngon_coc'
-                    ? 95
-                    : e.type === 'linh_thuy_binh' || e.type === 'tan_binh'
-                      ? 95
-                      : e.type === 'phu_thuy_suong_mu' || e.type === 'thuy_quy_phuc_kich'
-                        ? 85
-                        : e.type === 'moc_tinh' || e.type === 'cung_thu_lua_den'
-                          ? 80
-                          : e.type === 'cung_thu'
-                            ? 60
-                            : e.type === 'oan_hon'
-                              ? 65
-                              : 45;
+            : e.type === 'thach_linh_ho_ve'
+              ? 165
+              : e.type === 'tuong_dam_tau'
+                ? 150
+                : e.isElite
+                  ? 140
+                  : e.type === 'giao_long_con'
+                    ? 125
+                    : e.type === 'yeu_cay_gai_doc'
+                      ? 120
+                      : e.type === 'tan_binh_hoa_nguc'
+                        ? 115
+                        : e.type === 'moc_tinh_kho_heo'
+                          ? 105
+                          : e.type === 'xa_thu_ngon_coc'
+                            ? 95
+                            : e.type === 'linh_thuy_binh' || e.type === 'tan_binh'
+                              ? 95
+                              : e.type === 'phu_thuy_suong_mu' || e.type === 'thuy_quy_phuc_kich'
+                                ? 85
+                                : e.type === 'moc_tinh' || e.type === 'cung_thu_lua_den'
+                                  ? 80
+                                  : e.type === 'cung_thu'
+                                    ? 60
+                                    : e.type === 'oan_hon'
+                                      ? 65
+                                      : 45;
         const soulReward = Math.round(baseSoulReward * soulMult);
         // Dark Souls-style physical Soul Orbs burst out instead of instant invisible increment!
         this.spawnSoulOrbs(e.x + e.w / 2, e.y + e.h * 0.45, soulReward, e.mapId);
@@ -8574,34 +10287,44 @@ export class GameEngine {
       }
       stepEnemyDamageTrail(e, dt);
 
+      // Bleed accumulation decay over time so Xuất Huyết requires sustained pressure
+      if ((e.bleedAccum ?? 0) > 0 && e.state !== 'dying') {
+        e.bleedAccum = Math.max(0, (e.bleedAccum ?? 0) - dt * (e.isBoss ? 6.5 : 4.5));
+      }
+
       // Fire Elemental / Bùa Hỏa Ngục Burn DoT (Thiêu Đốt / Cháy Rụi)
       if ((e.burnTimer ?? 0) > 0 && e.state !== 'dying') {
-        e.burnTimer = Math.max(0, (e.burnTimer ?? 0) - dt);
-        const dps = e.burnRate ?? (isFireVulnerableEnemy(e.type) ? 18 : 11);
-        const burnTick = dps * dt;
-        const preBurn = e.hp;
-        e.hp = Math.max(0, e.hp - burnTick);
-        applyEnemyDamageTrail(e, burnTick, preBurn);
-        if (Math.random() < dt * 20) {
-          this.spawnParticle(
-            e.x + Math.random() * e.w,
-            e.y + e.h * (0.15 + Math.random() * 0.65),
-            (Math.random() - 0.5) * 24,
-            -26 - Math.random() * 32,
-            0.34,
-            2,
-            Math.random() > 0.55 ? '#ff4500' : Math.random() > 0.35 ? '#fb923c' : '#fde047',
-            -14,
-            'ember',
-          );
-        }
-        if (e.burnTimer <= 0) {
+        if (e.type === 'thuy_tinh') {
+          e.burnTimer = 0;
           e.burnRate = undefined;
-        }
-        if (e.hp <= 0) {
-          this.killEnemy(e);
-          this.pushHud();
-          continue;
+        } else {
+          e.burnTimer = Math.max(0, (e.burnTimer ?? 0) - dt);
+          const dps = e.burnRate ?? (isFireVulnerableEnemy(e.type) ? 11 : 7);
+          const burnTick = dps * dt;
+          const preBurn = e.hp;
+          e.hp = Math.max(0, e.hp - burnTick);
+          applyEnemyDamageTrail(e, burnTick, preBurn);
+          if (Math.random() < dt * 20) {
+            this.spawnParticle(
+              e.x + Math.random() * e.w,
+              e.y + e.h * (0.15 + Math.random() * 0.65),
+              (Math.random() - 0.5) * 24,
+              -26 - Math.random() * 32,
+              0.34,
+              2,
+              Math.random() > 0.55 ? '#ff4500' : Math.random() > 0.35 ? '#fb923c' : '#fde047',
+              -14,
+              'ember',
+            );
+          }
+          if (e.burnTimer <= 0) {
+            e.burnRate = undefined;
+          }
+          if (e.hp <= 0) {
+            this.killEnemy(e);
+            this.pushHud();
+            continue;
+          }
         }
       }
 
@@ -8747,6 +10470,289 @@ export class GameEngine {
         this.pushHud();
       }
 
+      // Phase 2 Transition (< 50% HP) for Thạch Cầm Sư – Mạc Thanh Âm!
+      if (e.type === 'mac_thanh_am') {
+        if ((e.orbitSlabsTimer ?? 0) > 0) {
+          e.orbitSlabsTimer = Math.max(0, (e.orbitSlabsTimer ?? 0) - dt);
+        }
+        if ((e.counterStanceTimer ?? 0) > 0) {
+          e.counterStanceTimer = Math.max(0, (e.counterStanceTimer ?? 0) - dt);
+        }
+        if ((e.beamTelegraphTimer ?? 0) > 0) {
+          e.beamTelegraphTimer = Math.max(0, (e.beamTelegraphTimer ?? 0) - dt);
+        }
+        if (!e.phase2Triggered && e.hp <= e.maxHp * 0.5) {
+          e.phase2Triggered = true;
+          e.posture = 0;
+          if (e.state === 'staggered') e.state = 'chase';
+          this.sound.playLithophoneUnseal();
+          this.sound.playBossEnrage();
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.72);
+          this.spawnFloatingText(
+            e.x + e.w / 2,
+            e.y - 36,
+            'TUYỆT KHÚC TRẤN THỦY — GIAI ĐOẠN II!',
+            '#5eead4',
+          );
+          this.showToast(
+            'MẠC THANH ÂM — TUYỆT KHÚC TRẤN THỦY (GIAI ĐOẠN II)!',
+            'Ngũ cung cộng hưởng dồn dập! Cẩn trọng Đoạn Hồn Âm Tiễn & Thiên Địa Cộng Hưởng!',
+            'jade',
+          );
+          for (let k = 0; k < 28; k++) {
+            const ang = (Math.PI * 2 * k) / 28;
+            this.spawnParticle(
+              e.x + e.w / 2,
+              e.y + e.h * 0.4,
+              Math.cos(ang) * (60 + Math.random() * 100),
+              Math.sin(ang) * (60 + Math.random() * 100) - 20,
+              0.6,
+              3,
+              k % 2 === 0 ? '#5eead4' : '#fde047',
+              40,
+              'spark',
+            );
+          }
+          this.syncBgm();
+          this.pushHud();
+        }
+      }
+
+      // Phase 2 Transition (< 50% HP) & Full 8-Move Hazard Timers for Cổ Thụ Thành Tinh – Mộc Vương!
+      if (e.type === 'moc_vuong') {
+        const mvCenterX = e.x + e.w / 2;
+        // 1. Sequential 4-fissure Địa Mạch Xuyên Tâm (eruptSpikes)
+        if (e.eruptSpikes && e.eruptSpikes.length > 0) {
+          for (let si = e.eruptSpikes.length - 1; si >= 0; si--) {
+            const sp = e.eruptSpikes[si];
+            if (sp.telegraph > 0) {
+              sp.telegraph -= dt;
+              if (sp.telegraph <= 0) {
+                this.sound.playGateOpen();
+                this.shakeTrauma = Math.max(this.shakeTrauma, 0.48);
+                for (let k = 0; k < 12; k++) {
+                  this.spawnParticle(
+                    sp.x + (Math.random() - 0.5) * 34,
+                    ACT2_Z4_FLOOR_Y - 4,
+                    (Math.random() - 0.5) * 65,
+                    -75 - Math.random() * 90,
+                    0.42,
+                    2,
+                    k % 2 === 0 ? '#fb923c' : '#573620',
+                    180,
+                    'ember',
+                  );
+                }
+              }
+            } else {
+              sp.activeTimer -= dt;
+              if (
+                !sp.hasHit &&
+                p.action !== 'dead' &&
+                p.invulnTimer <= 0 &&
+                Math.abs(pxCenter - sp.x) <= 24 &&
+                p.y + p.h >= ACT2_Z4_FLOOR_Y - 52
+              ) {
+                sp.hasHit = true;
+                const dmg = e.phase2Triggered ? 28 : 22;
+                p.hp = Math.max(0, p.hp - dmg);
+                p.hitFlashTimer = 0.24;
+                p.invulnTimer = 0.45;
+                p.vy = -195;
+                p.vx = (pxCenter >= sp.x ? 1 : -1) * 115;
+                p.action = 'hurt';
+                p.actionTimer = HIT_STUN_DURATION_SEC;
+                p.actionDuration = HIT_STUN_DURATION_SEC;
+                this.sound.playPlayerHurt();
+                this.spawnFloatingText(pxCenter, p.y - 18, `-${dmg} ĐỊA MẠCH XUYÊN TÂM!`, '#ff3845');
+                if (p.hp <= 0) {
+                  this.triggerPlayerDeath();
+                }
+              }
+              if (sp.activeTimer <= 0) {
+                e.eruptSpikes.splice(si, 1);
+              }
+            }
+          }
+        }
+
+        // 2. Thiên La Dây Leo (3 lashing hanging thorny vines across floor while Đèn Hồn glow!)
+        if (e.canopyVines && e.canopyVines.length > 0) {
+          for (let vi = e.canopyVines.length - 1; vi >= 0; vi--) {
+            const v = e.canopyVines[vi];
+            v.timer -= dt;
+            const swayX = v.x + Math.sin(e.animTime * 6.5 + v.phase) * 34;
+            if (
+              v.timer < 1.35 &&
+              v.timer > 0.15 &&
+              !v.hasHit &&
+              p.action !== 'dead' &&
+              p.invulnTimer <= 0 &&
+              Math.abs(pxCenter - swayX) <= 22 &&
+              p.y + p.h >= ACT2_Z4_FLOOR_Y - 62
+            ) {
+              v.hasHit = true;
+              const dmg = e.phase2Triggered ? 24 : 19;
+              p.hp = Math.max(0, p.hp - dmg);
+              p.hitFlashTimer = 0.22;
+              p.invulnTimer = 0.42;
+              p.vx = (pxCenter >= swayX ? 1 : -1) * 110;
+              p.action = 'hurt';
+              p.actionTimer = HIT_STUN_DURATION_SEC;
+              p.actionDuration = HIT_STUN_DURATION_SEC;
+              this.sound.playPlayerHurt();
+              this.spawnFloatingText(pxCenter, p.y - 18, `-${dmg} DÂY LEO GAI!`, '#fb923c');
+              if (p.hp <= 0) {
+                this.triggerPlayerDeath();
+              }
+            }
+            if (v.timer <= 0) {
+              e.canopyVines.splice(vi, 1);
+            }
+          }
+        }
+
+        // 3. Tận Thế Rừng Thiêng: Vertical Ash-Beam Telegraphs -> Falling Burning Branches!
+        if (e.branchTelegraphs && e.branchTelegraphs.length > 0) {
+          for (let bi = e.branchTelegraphs.length - 1; bi >= 0; bi--) {
+            const bt = e.branchTelegraphs[bi];
+            bt.telegraph -= dt;
+            if (bt.telegraph <= 0 && !bt.spawned) {
+              bt.spawned = true;
+              this.projectiles.push({
+                id: `fbranch_${this.projectileSeq++}`,
+                kind: 'falling_branch',
+                mapId: e.mapId,
+                x: bt.x - 9,
+                y: -26,
+                vx: (Math.random() - 0.5) * 10,
+                vy: 235 + Math.random() * 35,
+                w: 18,
+                h: 22,
+                damage: 24,
+                postureDamage: 22,
+                reflected: false,
+                ownerEnemyId: e.id,
+                life: 2.2,
+                maxLife: 2.2,
+              });
+            }
+            if (bt.telegraph <= -0.18) {
+              e.branchTelegraphs.splice(bi, 1);
+            }
+          }
+        }
+
+        // 4. Bão Gai Thiết Mộc: 2nd staggered deflectable thorn volley
+        if ((e.thornVolleySecondPending ?? 0) > 0) {
+          e.thornVolleySecondPending = Math.max(0, (e.thornVolleySecondPending ?? 0) - dt);
+          if (e.thornVolleySecondPending <= 0 && e.state !== 'staggered') {
+            this.sound.playSlash(2);
+            const count = e.phase2Triggered ? 6 : 5;
+            for (let idx = 0; idx < count; idx++) {
+              const spread = ((idx / (count - 1)) - 0.5) * 0.58;
+              this.projectiles.push({
+                id: `mvthorn2_${this.projectileSeq++}`,
+                kind: 'thorn_spike',
+                mapId: e.mapId,
+                x: mvCenterX + e.facing * 24 - 7,
+                y: e.y + e.h * 0.34,
+                vx: e.facing * Math.cos(spread) * 260,
+                vy: Math.sin(spread) * 195 - 10,
+                w: 14,
+                h: 6,
+                damage: 18,
+                postureDamage: 18,
+                reflected: false,
+                ownerEnemyId: e.id,
+                life: 1.85,
+                maxLife: 1.85,
+              });
+            }
+          }
+        }
+
+        // 5. Hơi Thở Tro Tàn: Ember suction inhale particle telegraph
+        if ((e.inhaleTimer ?? 0) > 0) {
+          e.inhaleTimer = Math.max(0, (e.inhaleTimer ?? 0) - dt);
+          if (Math.random() < dt * 28) {
+            const ang = Math.random() * Math.PI * 2;
+            const dist = 36 + Math.random() * 48;
+            const coreX = mvCenterX + e.facing * 8;
+            const coreY = e.y + e.h * 0.42;
+            const sx = coreX + Math.cos(ang) * dist;
+            const sy = coreY + Math.sin(ang) * dist;
+            this.spawnParticle(
+              sx,
+              sy,
+              (coreX - sx) * 2.8,
+              (coreY - sy) * 2.8,
+              0.34,
+              2,
+              Math.random() > 0.4 ? '#fb923c' : '#fef08a',
+              0,
+              'ember',
+            );
+          }
+        }
+
+        // 6. Phase 2 Transition (< 50% HP): "Hắc Linh Cổ Mộc Thức Tỉnh" — Crimson-Violet Shockwave + Knockback!
+        if (!e.phase2Triggered && e.hp <= e.maxHp * 0.5) {
+          e.phase2Triggered = true;
+          e.posture = 0;
+          if (e.state === 'staggered') e.state = 'chase';
+          this.sound.playBossEnrage();
+          this.shakeTrauma = Math.max(this.shakeTrauma, 0.88);
+          this.spawnFloatingText(
+            mvCenterX,
+            e.y - 44,
+            'HẮC LINH CỔ MỘC THỨC TỈNH — GIAI ĐOẠN II!',
+            '#e879f9',
+          );
+          this.showToast(
+            'HẮC LINH CỔ MỘC THỨC TỈNH (GIAI ĐOẠN II)!',
+            'Lớp vỏ cổ thụ bùng cháy hắc hỏa tím-hổ phách — Thức tỉnh Cổ Mộc Liên Hoàn Trảm & Tận Thế Rừng Thiêng!',
+            'crimson',
+          );
+          // Push player back with crimson-violet roar shockwave
+          if (p.action !== 'dead' && Math.abs(pxCenter - mvCenterX) < 230) {
+            p.vx = (pxCenter >= mvCenterX ? 1 : -1) * 235;
+            p.vy = -125;
+            p.onGround = false;
+          }
+          this.weaponShockBursts.push({
+            x: mvCenterX,
+            y: e.y + e.h * 0.48,
+            life: 0.45,
+            maxLife: 0.45,
+            radius: 120,
+            primaryColor: '#c026d3',
+            secondaryColor: '#fb923c',
+            kind: 'crimson',
+            mapId: e.mapId,
+          });
+          for (let k = 0; k < 38; k++) {
+            const ang = (Math.PI * 2 * k) / 38;
+            this.spawnParticle(
+              mvCenterX,
+              e.y + e.h * 0.45,
+              Math.cos(ang) * (80 + Math.random() * 125),
+              Math.sin(ang) * (80 + Math.random() * 125) - 20,
+              0.72,
+              3,
+              k % 2 === 0 ? '#c026d3' : '#fb923c',
+              55,
+              'ember',
+            );
+          }
+          this.syncBgm();
+          this.pushHud();
+        }
+      }
+      if (e.type === 'yeu_cay_gai_doc' && (e.burrowTimer ?? 0) > 0) {
+        e.burrowTimer = Math.max(0, (e.burrowTimer ?? 0) - dt);
+      }
+
       // Posture decay when not recently struck
       if (e.postureDecayDelay > 0) {
         e.postureDecayDelay -= dt;
@@ -8768,7 +10774,7 @@ export class GameEngine {
           ? getManhBaSpeedMultiplier(e.hp, e.maxHp)
           : e.type === 'nguu_dau' || e.type === 'ma_dien'
             ? getDuoBossSpeedMultiplier(Boolean(e.phase2Triggered))
-            : e.type === 'thuy_tinh'
+            : e.type === 'thuy_tinh' || e.type === 'mac_thanh_am' || e.type === 'moc_vuong'
               ? e.phase2Triggered
                 ? 1.24
                 : 1.0
@@ -9390,6 +11396,474 @@ export class GameEngine {
               e.vx = e.facing * (swingIdx === 2 ? 175 : 115);
               this.sound.playSlash(swingIdx === 2 ? 3 : 2);
             }
+          } else if (e.type === 'mac_thanh_am') {
+            // Secret Boss: Thạch Cầm Sư – Mạc Thanh Âm (7-Move Pentatonic Acoustic Lithophone Kit!)
+            const move = e.bossMove ?? 'mac_ngu_cung';
+            e.activeNoteBar = (e.attackIndex + (e.comboSwingIndex ?? 0)) % 8;
+            if (move === 'mac_ngu_cung') {
+              // Ngũ Cung Liên Đàn: 3 crisp rhythmic deflectable jade-gold acoustic crescents!
+              e.stateTimer = 0.56 / bossSpd;
+              e.vx = 0;
+              const notes = [2, 4, 7];
+              for (let c = 0; c < 3; c++) {
+                const spd = (195 + c * 32) * bossSpd;
+                this.projectiles.push({
+                  id: `mac_cresc_${this.projectileSeq++}`,
+                  kind: 'acoustic_crescent',
+                  mapId: e.mapId,
+                  x: exCenter + e.facing * (14 + c * 22) - 10,
+                  y: e.y + 12 + (c === 1 ? -10 : 4),
+                  vx: e.facing * spd,
+                  vy: 0,
+                  w: 22,
+                  h: 24,
+                  damage: e.phase2Triggered ? 24 : 20,
+                  postureDamage: 24,
+                  acousticNote: notes[c],
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 2.2,
+                  maxLife: 2.2,
+                });
+              }
+              this.sound.playLithophoneNote(2, 1.0);
+              this.sound.playLithophoneNote(5, 0.85);
+            } else if (move === 'mac_tram_am') {
+              // Trầm Âm Chấn Địa: heavy resonant ground slam sending twin floor acoustic quake waves!
+              e.stateTimer = 0.44 / bossSpd;
+              e.vx = 0;
+              for (const dirW of [-1, 1] as const) {
+                this.projectiles.push({
+                  id: `mac_quake_${this.projectileSeq++}`,
+                  kind: 'acoustic_quake_wave',
+                  mapId: e.mapId,
+                  x: exCenter + dirW * 18 - 14,
+                  y: THACH_CAM_FLOOR_Y - 18,
+                  vx: dirW * (215 * bossSpd),
+                  vy: 0,
+                  w: 28,
+                  h: 18,
+                  damage: e.phase2Triggered ? 28 : 24,
+                  postureDamage: 30,
+                  acousticNote: 0,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 2.3,
+                  maxLife: 2.3,
+                });
+              }
+              this.sound.playLithophoneNote(0, 1.1);
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.48);
+            } else if (move === 'mac_hoi_am') {
+              // Hồi Âm Vách Đá: launches 2 rebounding echo orbs that bounce off cavern arena walls!
+              e.stateTimer = 0.48 / bossSpd;
+              e.vx = 0;
+              for (let o = 0; o < 2; o++) {
+                this.projectiles.push({
+                  id: `mac_echo_${this.projectileSeq++}`,
+                  kind: 'acoustic_echo_orb',
+                  mapId: e.mapId,
+                  x: exCenter + e.facing * 16 - 8,
+                  y: e.y + 8 + o * 16,
+                  vx: e.facing * (210 + o * 35),
+                  vy: o === 0 ? -42 : 24,
+                  w: 16,
+                  h: 16,
+                  damage: 20,
+                  postureDamage: 22,
+                  bouncesLeft: 2,
+                  acousticNote: o === 0 ? 6 : 8,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 3.4,
+                  maxLife: 3.4,
+                });
+              }
+              this.sound.playLithophoneNote(6, 1.0);
+            } else if (move === 'mac_cam_vay') {
+              // Cầm Vây Tứ Phương: raises orbiting lithophone slabs & lunges withjade mallet sweep!
+              e.orbitSlabsTimer = 4.5;
+              e.stateTimer = 0.34 / bossSpd;
+              e.vx = e.facing * 155;
+              this.sound.playLithophoneNote(3, 1.0);
+              this.sound.playSlash(2);
+            } else if (move === 'mac_doan_hon') {
+              // Đoạn Hồn Âm Tiễn (Perilous): fires piercing jade-gold sonic beam along telegraphed height!
+              e.stateTimer = 0.48 / bossSpd;
+              e.vx = 0;
+              e.beamTelegraphTimer = 0;
+              const beamY = e.beamTargetY ?? e.y + 18;
+              this.projectiles.push({
+                id: `mac_beam_${this.projectileSeq++}`,
+                kind: 'acoustic_sonic_beam',
+                mapId: e.mapId,
+                x: e.facing === 1 ? exCenter + 12 : exCenter - 352,
+                y: beamY - 9,
+                vx: e.facing * 18,
+                vy: 0,
+                w: 340,
+                h: 18,
+                damage: 36,
+                postureDamage: 40,
+                acousticNote: 9,
+                reflected: false,
+                piercing: true,
+                ownerEnemyId: e.id,
+                life: 0.34,
+                maxLife: 0.34,
+              });
+              this.sound.playLithophoneNote(9, 1.15);
+              this.sound.playThunderStrike();
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.62);
+            } else if (move === 'mac_thien_dia') {
+              // Thiên Địa Cộng Hưởng: full-hall pentatonic crescendo (4 crescents + twin floor shockwaves)!
+              e.stateTimer = 0.62 / bossSpd;
+              e.vx = 0;
+              for (let c = 0; c < 4; c++) {
+                const dirC = c % 2 === 0 ? e.facing : -e.facing;
+                this.projectiles.push({
+                  id: `mac_td_${this.projectileSeq++}`,
+                  kind: 'acoustic_crescent',
+                  mapId: e.mapId,
+                  x: exCenter + dirC * (16 + Math.floor(c / 2) * 28) - 10,
+                  y: e.y + 6 + (c % 2) * 14,
+                  vx: dirC * (215 + Math.floor(c / 2) * 45),
+                  vy: 0,
+                  w: 22,
+                  h: 24,
+                  damage: 24,
+                  postureDamage: 26,
+                  acousticNote: (c * 2 + 1) % 10,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 2.3,
+                  maxLife: 2.3,
+                });
+              }
+              for (const dirW of [-1, 1] as const) {
+                this.projectiles.push({
+                  id: `mac_tdq_${this.projectileSeq++}`,
+                  kind: 'acoustic_quake_wave',
+                  mapId: e.mapId,
+                  x: exCenter + dirW * 20 - 14,
+                  y: THACH_CAM_FLOOR_Y - 18,
+                  vx: dirW * 235,
+                  vy: 0,
+                  w: 28,
+                  h: 18,
+                  damage: 26,
+                  postureDamage: 28,
+                  acousticNote: 0,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 2.3,
+                  maxLife: 2.3,
+                });
+              }
+              this.sound.playLithophoneUnseal();
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.56);
+            } else {
+              // mac_phan_chan: reflective poise burst launching counter sonic arcs both ways
+              e.counterStanceTimer = 0;
+              e.stateTimer = 0.36 / bossSpd;
+              e.vx = e.facing * 90;
+              for (const dirB of [-1, 1] as const) {
+                this.projectiles.push({
+                  id: `mac_pc_${this.projectileSeq++}`,
+                  kind: 'acoustic_crescent',
+                  mapId: e.mapId,
+                  x: exCenter + dirB * 14 - 10,
+                  y: e.y + 10,
+                  vx: dirB * 245,
+                  vy: 0,
+                  w: 22,
+                  h: 24,
+                  damage: 24,
+                  postureDamage: 28,
+                  acousticNote: 5,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 1.9,
+                  maxLife: 1.9,
+                });
+              }
+              this.sound.playLithophoneNote(5, 1.1);
+            }
+          } else if (e.type === 'thach_linh_ho_ve') {
+            // Thạch Linh Hộ Vệ: heavy stone-crystal mallet smash & periodic ground acoustic ripple!
+            e.stateTimer = 0.24;
+            e.vx = e.facing * 85;
+            this.sound.playLithophoneNote(1, 0.85);
+            this.sound.playSlash(3);
+            if (e.attackIndex === 1) {
+              this.projectiles.push({
+                id: `thach_quake_${this.projectileSeq++}`,
+                kind: 'acoustic_quake_wave',
+                mapId: e.mapId,
+                x: exCenter + e.facing * 18 - 12,
+                y: THACH_CAM_FLOOR_Y - 16,
+                vx: e.facing * 185,
+                vy: 0,
+                w: 24,
+                h: 16,
+                damage: 22,
+                postureDamage: 24,
+                acousticNote: 1,
+                reflected: false,
+                ownerEnemyId: e.id,
+                life: 1.4,
+                maxLife: 1.4,
+              });
+            }
+          } else if (e.type === 'moc_tinh_kho_heo') {
+            // Mộc Tinh Khô Héo: blazing gnarled branch-whip lunge!
+            e.stateTimer = 0.24;
+            e.vx = e.facing * 115;
+            this.sound.playSlash(2);
+            for (let k = 0; k < 6; k++) {
+              this.spawnParticle(
+                exCenter + e.facing * 12,
+                e.y + e.h * 0.45,
+                e.facing * (35 + Math.random() * 55),
+                -15 - Math.random() * 25,
+                0.3,
+                2,
+                k % 2 === 0 ? '#fb923c' : '#78350f',
+                90,
+                'ember',
+              );
+            }
+          } else if (e.type === 'tan_binh_hoa_nguc') {
+            // Tàn Binh Hỏa Ngục: close flaming halberd thrust OR mid-range arcing ember bomb!
+            if (e.attackIndex === 1) {
+              e.stateTimer = 0.26;
+              e.vx = 0;
+              this.sound.playGunshot();
+              const targetDx = Math.max(70, Math.min(220, absDx));
+              this.projectiles.push({
+                id: `ebomb_${this.projectileSeq++}`,
+                kind: 'ember_bomb',
+                mapId: e.mapId,
+                x: exCenter + e.facing * 10 - 6,
+                y: e.y + 8,
+                vx: e.facing * (targetDx * 1.12),
+                vy: -165,
+                w: 12,
+                h: 12,
+                damage: 20,
+                postureDamage: 18,
+                reflected: false,
+                ownerEnemyId: e.id,
+                life: 1.6,
+                maxLife: 1.6,
+              });
+            } else {
+              e.stateTimer = 0.22;
+              e.vx = e.facing * 105;
+              this.sound.playSlash(2);
+            }
+          } else if (e.type === 'yeu_cay_gai_doc') {
+            // Yêu Cây Gai Độc: 3-needle venomous thorn burst + brief underground burrow reposition!
+            e.stateTimer = 0.28;
+            e.vx = 0;
+            this.sound.playSlash(1);
+            for (let tIdx = -1; tIdx <= 1; tIdx++) {
+              const ang = tIdx * 0.16;
+              this.projectiles.push({
+                id: `thorn_${this.projectileSeq++}`,
+                kind: 'thorn_spike',
+                mapId: e.mapId,
+                x: exCenter + e.facing * 12 - 6,
+                y: e.y + e.h * 0.42 - 3,
+                vx: e.facing * Math.cos(ang) * 230,
+                vy: Math.sin(ang) * 230 - 12,
+                w: 12,
+                h: 6,
+                damage: 16,
+                postureDamage: 14,
+                reflected: false,
+                ownerEnemyId: e.id,
+                life: 1.5,
+                maxLife: 1.5,
+              });
+            }
+          } else if (e.type === 'chu_xich_viem') {
+            // Mini-Boss: Hỏa Quỷ Tướng Quân – Chu Xích Viêm
+            if (e.bossMove === 'cxv_ember_dash') {
+              e.stateTimer = 0.46;
+              e.comboSwingIndex = 0;
+              e.vx = e.facing * 245;
+              this.sound.playSlash(3);
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.34);
+            } else if (e.bossMove === 'cxv_fire_slam') {
+              e.stateTimer = 0.34;
+              e.vx = e.facing * 50;
+              this.sound.playGateOpen();
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.56);
+              for (const waveDir of [-1, 1] as const) {
+                this.projectiles.push({
+                  id: `fwave_${this.projectileSeq++}`,
+                  kind: 'flame_ground_wave',
+                  mapId: e.mapId,
+                  x: exCenter + waveDir * 16 - 14,
+                  y: ACT2_Z4_FLOOR_Y - 18,
+                  vx: waveDir * 205,
+                  vy: 0,
+                  w: 28,
+                  h: 18,
+                  damage: 24,
+                  postureDamage: 26,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 1.65,
+                  maxLife: 1.65,
+                });
+              }
+            } else {
+              // cxv_flame_arc (2-hit flaming Trường Đao)
+              e.stateTimer = 0.22;
+              e.vx = e.facing * 125;
+              this.sound.playSlash(3);
+            }
+          } else if (e.type === 'moc_vuong') {
+            // Major Boss: Cổ Thụ Thành Tinh – Mộc Vương Thần Mộc (Full 2-Phase, 8-Move Boss Battle!)
+            if (e.bossMove === 'mv_erupt_roots') {
+              // Move 2: Địa Mạch Xuyên Tâm — 4 sequential ground fissures erupting toward player!
+              e.stateTimer = 0.52;
+              e.vx = 0;
+              const startX = exCenter + e.facing * 56;
+              const dir = e.facing;
+              e.eruptSpikes = [];
+              for (let s = 0; s < 4; s++) {
+                const rawX = s === 3 ? pxCenter : startX + dir * s * 78;
+                const clampedX = Math.max(
+                  ACT2_Z4_ARENA_LEFT_X + 36,
+                  Math.min(ACT2_Z4_ARENA_RIGHT_X - 36, rawX),
+                );
+                e.eruptSpikes.push({
+                  x: clampedX,
+                  telegraph: (e.phase2Triggered ? 0.48 : 0.6) + s * 0.24,
+                  activeTimer: 0.45,
+                  hasHit: false,
+                });
+              }
+              this.sound.playPerilousWarning();
+              this.spawnFloatingText(exCenter, e.y - 30, '危 ĐỊA MẠCH XUYÊN TÂM!', '#fb923c');
+            } else if (e.bossMove === 'mv_thorn_volley') {
+              // Move 3: Bão Gai Thiết Mộc — 2 staggered deflectable ironwood thorn volleys!
+              e.stateTimer = 0.48;
+              e.vx = 0;
+              e.thornVolleySecondPending = 0.36;
+              this.sound.playSlash(2);
+              const count = e.phase2Triggered ? 6 : 5;
+              for (let idx = 0; idx < count; idx++) {
+                const spread = ((idx / (count - 1)) - 0.5) * 0.62;
+                this.projectiles.push({
+                  id: `mvthorn_${this.projectileSeq++}`,
+                  kind: 'thorn_spike',
+                  mapId: e.mapId,
+                  x: exCenter + e.facing * 24 - 7,
+                  y: e.y + e.h * 0.38,
+                  vx: e.facing * Math.cos(spread) * 245,
+                  vy: Math.sin(spread) * 205 - 14,
+                  w: 14,
+                  h: 6,
+                  damage: 18,
+                  postureDamage: 18,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 1.8,
+                  maxLife: 1.8,
+                });
+              }
+            } else if (e.bossMove === 'mv_canopy_vines') {
+              // Move 4: Thiên La Dây Leo — Drops 3 thorny lashing vines + highlights arena Đèn Hồn for [F] grapple + plunging strike!
+              e.stateTimer = 0.56;
+              e.vx = 0;
+              e.canopyVines = [
+                { x: ACT2_Z4_ARENA_LEFT_X + 165, phase: 0, timer: 1.85, hasHit: false },
+                { x: ACT2_Z4_ARENA_LEFT_X + 385, phase: 2.1, timer: 1.85, hasHit: false },
+                { x: ACT2_Z4_ARENA_LEFT_X + 615, phase: 4.2, timer: 1.85, hasHit: false },
+              ];
+              this.sound.playGateOpen();
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.45);
+              this.spawnFloatingText(exCenter, e.y - 36, 'THIÊN LA DÂY LEO · MÓC ĐÈN HỒN [F]!', '#fef08a');
+            } else if (e.bossMove === 'mv_ash_breath') {
+              // Move 5: Hơi Thở Tro Tàn — Slow-moving wall of burning ash across floor!
+              e.stateTimer = 0.52;
+              e.vx = 0;
+              e.inhaleTimer = 0;
+              this.sound.playBossEnrage();
+              for (let k = 0; k < 5; k++) {
+                this.projectiles.push({
+                  id: `ashbreath_${this.projectileSeq++}`,
+                  kind: 'ash_breath_plume',
+                  mapId: e.mapId,
+                  x: exCenter + e.facing * (26 + k * 14) - 16,
+                  y: ACT2_Z4_FLOOR_Y - 30 - (k % 2) * 14,
+                  vx: e.facing * (128 + k * 16),
+                  vy: 0,
+                  w: 34,
+                  h: 28,
+                  damage: 24,
+                  postureDamage: 24,
+                  reflected: false,
+                  ownerEnemyId: e.id,
+                  life: 2.1,
+                  maxLife: 2.1,
+                });
+              }
+            } else if (e.bossMove === 'mv_sword_frenzy') {
+              // Move 7 (Phase 2): Cổ Mộc Liên Hoàn Trảm — Fast 4-hit rhythmic ancient-sword & root combo!
+              e.stateTimer = 0.19;
+              e.vx = e.facing * (125 + (e.comboSwingIndex ?? 0) * 14);
+              this.sound.playSlash(3);
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.34);
+            } else if (e.bossMove === 'mv_vine_frenzy') {
+              // Move 8 (Phase 2 Ultimate): Tận Thế Rừng Thiêng — Vertical ash-beam telegraphed falling branches + low sweeping root-flame wave!
+              e.stateTimer = 0.55;
+              e.vx = 0;
+              this.sound.playGateOpen();
+              this.shakeTrauma = Math.max(this.shakeTrauma, 0.72);
+              e.branchTelegraphs = [];
+              for (let bIdx = 0; bIdx < 5; bIdx++) {
+                const bx =
+                  ACT2_Z4_ARENA_LEFT_X +
+                  85 +
+                  bIdx * 165 +
+                  (Math.random() - 0.5) * 55;
+                e.branchTelegraphs.push({
+                  x: Math.max(ACT2_Z4_ARENA_LEFT_X + 44, Math.min(ACT2_Z4_ARENA_RIGHT_X - 44, bx)),
+                  telegraph: 0.62 + bIdx * 0.12,
+                  spawned: false,
+                });
+              }
+              // Sweeping low flaming root wave across the arena floor (jump or grapple over!)
+              this.projectiles.push({
+                id: `mvrootwave_${this.projectileSeq++}`,
+                kind: 'flame_ground_wave',
+                mapId: e.mapId,
+                x: exCenter + e.facing * 26 - 18,
+                y: ACT2_Z4_FLOOR_Y - 22,
+                vx: e.facing * 205,
+                vy: 0,
+                w: 36,
+                h: 22,
+                damage: 28,
+                postureDamage: 26,
+                reflected: false,
+                ownerEnemyId: e.id,
+                life: 2.3,
+                maxLife: 2.3,
+              });
+            } else {
+              // Move 1: Song Căn Hoành Tảo (2-hit alternating: Hit 0 = jumpable low sweep, Hit 1 = heavy overhead slam!)
+              const isOverhead = (e.comboSwingIndex ?? 0) >= 1;
+              e.stateTimer = isOverhead ? 0.3 : 0.25;
+              e.vx = e.facing * (isOverhead ? 110 : 88);
+              this.sound.playSlash(3);
+              this.shakeTrauma = Math.max(this.shakeTrauma, isOverhead ? 0.45 : 0.3);
+            }
           } else {
             e.stateTimer = e.type === 'quy_sai' || e.type === 'quy_sai_hac_am' ? 0.2 : 0.18;
             e.vx = e.facing * (e.type === 'oan_hon' ? 175 : e.type === 'quy_sai_hac_am' ? 115 : e.type === 'quy_sai' ? 95 : 65);
@@ -9423,7 +11897,16 @@ export class GameEngine {
           (e.type === 'tran_hac_thuy' &&
             (e.bossMove === 'duelist_flintlock' || e.bossMove === 'duelist_backstep')) ||
           (e.type === 'giao_long_con' && e.attackIndex === 1) ||
+          (e.type === 'tan_binh_hoa_nguc' && e.attackIndex === 1) ||
+          e.type === 'yeu_cay_gai_doc' ||
+          (e.type === 'moc_vuong' &&
+            (e.bossMove === 'mv_erupt_roots' ||
+              e.bossMove === 'mv_thorn_volley' ||
+              e.bossMove === 'mv_canopy_vines' ||
+              e.bossMove === 'mv_ash_breath' ||
+              e.bossMove === 'mv_vine_frenzy')) ||
           (e.type === 'thuy_tinh' && e.bossMove !== 'thuy_tinh_combo') ||
+          (e.type === 'mac_thanh_am' && e.bossMove !== 'mac_cam_vay') ||
           ((e.type === 'nguu_dau' || e.type === 'ma_dien') &&
             (e.bossMove === 'black_lightning_throw' ||
               e.bossMove === 'chain_pull' ||
@@ -9440,6 +11923,23 @@ export class GameEngine {
           }
           if (!e.attackHasHit) {
             this.checkEnemyHitOnPlayer(e);
+          }
+        }
+        // Chu Xích Viêm Ember Dash leaves blazing ground fire trails!
+        if (e.type === 'chu_xich_viem' && e.bossMove === 'cxv_ember_dash') {
+          e.vx = e.facing * 245;
+          const stepIdx = Math.floor((0.46 - Math.max(0, e.stateTimer)) / 0.09);
+          if (stepIdx > (e.comboSwingIndex ?? 0)) {
+            e.comboSwingIndex = stepIdx;
+            this.fireTrails.push({
+              id: `cxvtrail_${this.projectileSeq++}`,
+              x: e.x + e.w * 0.25,
+              y: ACT2_Z4_FLOOR_Y,
+              w: 24,
+              life: 2.4,
+              maxLife: 2.4,
+              mapId: e.mapId,
+            });
           }
         }
         // Huyết Mã Flame Dash leaves blazing ground fire trails!
@@ -9621,6 +12121,71 @@ export class GameEngine {
             e.attackIndex = (e.attackIndex + 1) % (e.phase2Triggered ? 7 : 4);
             e.state = 'recover';
             e.stateTimer = (e.phase2Triggered ? 0.56 : 0.72) / bossSpd;
+          } else if (e.type === 'mac_thanh_am') {
+            e.activeNoteBar = -1;
+            e.attackIndex = (e.attackIndex + 1) % (e.phase2Triggered ? 7 : 4);
+            e.state = 'recover';
+            e.stateTimer = (e.phase2Triggered ? 0.54 : 0.7) / bossSpd;
+          } else if (e.type === 'thach_linh_ho_ve') {
+            e.attackIndex = (e.attackIndex + 1) % 2;
+            e.state = 'recover';
+            e.stateTimer = 0.72;
+          } else if (
+            e.type === 'chu_xich_viem' &&
+            e.bossMove === 'cxv_flame_arc' &&
+            (e.comboSwingIndex ?? 0) < 1 &&
+            absDx < 96 &&
+            p.action !== 'dead'
+          ) {
+            e.comboSwingIndex = 1;
+            e.facing = dx >= 0 ? 1 : -1;
+            e.state = 'windup';
+            e.stateTimer = 0.28;
+            this.sound.playTelegraphGlint();
+          } else if (e.type === 'chu_xich_viem') {
+            e.comboSwingIndex = 0;
+            e.attackIndex = (e.attackIndex + 1) % 3;
+            e.state = 'recover';
+            e.stateTimer = 0.62;
+          } else if (
+            e.type === 'moc_vuong' &&
+            e.bossMove === 'mv_root_combo' &&
+            (e.comboSwingIndex ?? 0) < 1 &&
+            absDx < 145 &&
+            p.action !== 'dead'
+          ) {
+            // Song Căn Hoành Tảo Hit 2: Heavy overhead root slam (deflectable!)
+            e.comboSwingIndex = 1;
+            e.facing = dx >= 0 ? 1 : -1;
+            e.state = 'windup';
+            e.stateTimer = 0.36 / bossSpd;
+            this.sound.playTelegraphGlint();
+          } else if (
+            e.type === 'moc_vuong' &&
+            e.bossMove === 'mv_sword_frenzy' &&
+            (e.comboSwingIndex ?? 0) < 3 &&
+            absDx < 165 &&
+            p.action !== 'dead'
+          ) {
+            // Phase 2 Cổ Mộc Liên Hoàn Trảm: 4-hit rhythmic ancient sword & root combo!
+            e.comboSwingIndex = (e.comboSwingIndex ?? 0) + 1;
+            e.facing = dx >= 0 ? 1 : -1;
+            e.state = 'windup';
+            e.stateTimer = (e.comboSwingIndex === 3 ? 0.3 : 0.2) / bossSpd;
+            this.sound.playTelegraphGlint();
+          } else if (e.type === 'moc_vuong') {
+            e.comboSwingIndex = 0;
+            e.attackIndex = (e.attackIndex + 1) % (e.phase2Triggered ? 7 : 5);
+            e.state = 'recover';
+            e.stateTimer = (e.phase2Triggered ? 0.56 : 0.74) / bossSpd;
+          } else if (e.type === 'tan_binh_hoa_nguc') {
+            e.attackIndex = (e.attackIndex + 1) % 2;
+            e.state = 'recover';
+            e.stateTimer = 0.78;
+          } else if (e.type === 'yeu_cay_gai_doc') {
+            e.burrowTimer = 0.85;
+            e.state = 'recover';
+            e.stateTimer = 1.05;
           } else if (e.type === 'nguu_dau' || e.type === 'ma_dien') {
             e.attackIndex = (e.attackIndex + 1) % 4;
             e.state = 'recover';
@@ -9633,7 +12198,7 @@ export class GameEngine {
                 ? 1.25
                 : e.type === 'tuong_dam_tau'
                   ? 0.76
-                  : e.type === 'giao_long_con'
+                  : e.type === 'giao_long_con' || e.type === 'moc_tinh_kho_heo'
                     ? 0.72
                     : e.type === 'quy_sai_hac_am'
                       ? 0.68
@@ -9890,6 +12455,247 @@ export class GameEngine {
             } else {
               e.state = 'chase';
               e.vx = e.facing * (e.phase2Triggered ? 98 : 78);
+            }
+          } else {
+            e.state = 'idle';
+            e.vx = 0;
+          }
+        } else if (e.type === 'mac_thanh_am') {
+          // Act 2 Secret Boss: Thạch Cầm Sư – Mạc Thanh Âm (2-Phase 7-Move Lithophone Maestro!)
+          if (this.thachCamFogGatesActive && p.action !== 'dead') {
+            e.facing = dx >= 0 ? 1 : -1;
+            const phase1Moves: BossMoveType[] = [
+              'mac_ngu_cung',
+              'mac_tram_am',
+              'mac_hoi_am',
+              'mac_cam_vay',
+            ];
+            const phase2Moves: BossMoveType[] = [
+              'mac_doan_hon',
+              'mac_ngu_cung',
+              'mac_thien_dia',
+              'mac_hoi_am',
+              'mac_phan_chan',
+              'mac_tram_am',
+              'mac_cam_vay',
+            ];
+            const pool = e.phase2Triggered ? phase2Moves : phase1Moves;
+            const nextMove = pool[e.attackIndex % pool.length];
+            const triggerDist =
+              nextMove === 'mac_cam_vay'
+                ? 115
+                : nextMove === 'mac_phan_chan'
+                  ? 165
+                  : 420;
+            if (absDx <= triggerDist) {
+              e.bossMove = nextMove;
+              e.vx = 0;
+              e.state = 'windup';
+              if (nextMove === 'mac_doan_hon') {
+                e.perilousWarning = true;
+                e.beamTelegraphTimer = 0.72 / bossSpd;
+                e.beamTargetY = p.y + p.h * 0.5;
+                e.stateTimer = 0.72 / bossSpd;
+                this.sound.playPerilousWarning();
+                this.spawnFloatingText(exCenter, e.y - 28, '危 ĐOẠN HỒN ÂM TIỄN!', '#ff3845');
+              } else {
+                e.perilousWarning = false;
+                if (nextMove === 'mac_phan_chan') {
+                  e.counterStanceTimer = 0.68 / bossSpd;
+                }
+                e.stateTimer =
+                  (nextMove === 'mac_thien_dia'
+                    ? 0.66
+                    : nextMove === 'mac_phan_chan'
+                      ? 0.62
+                      : nextMove === 'mac_tram_am'
+                        ? 0.56
+                        : 0.48) / bossSpd;
+                this.sound.playLithophoneNote((e.attackIndex * 2) % 8, 0.75);
+              }
+            } else {
+              e.state = 'chase';
+              e.vx = e.facing * (e.phase2Triggered ? 94 : 74);
+            }
+          } else {
+            e.state = 'idle';
+            e.vx = 0;
+          }
+        } else if (e.type === 'thach_linh_ho_ve') {
+          if (absDx < 245 && absDy < 85 && p.action !== 'dead') {
+            e.facing = dx >= 0 ? 1 : -1;
+            if (absDx < (e.attackIndex === 1 ? 135 : 58)) {
+              e.state = 'windup';
+              e.stateTimer = e.attackIndex === 1 ? 0.58 : 0.5;
+              this.sound.playTelegraphGlint();
+            } else {
+              e.state = 'guard';
+              e.vx = e.facing * 52;
+            }
+          } else {
+            e.state = 'patrol';
+            e.vx = e.facing * 24;
+            if (e.x <= e.patrolMinX) e.facing = 1;
+            if (e.x >= e.patrolMaxX) e.facing = -1;
+          }
+        } else if (e.type === 'moc_tinh_kho_heo') {
+          if (absDx < 220 && absDy < 85 && p.action !== 'dead') {
+            e.facing = dx >= 0 ? 1 : -1;
+            if (absDx < 56) {
+              e.state = 'windup';
+              e.stateTimer = 0.44;
+              this.sound.playTelegraphGlint();
+            } else {
+              e.state = 'chase';
+              e.vx = e.facing * 68;
+            }
+          } else {
+            e.state = 'patrol';
+            e.vx = e.facing * 26;
+            if (e.x <= e.patrolMinX) e.facing = 1;
+            if (e.x >= e.patrolMaxX) e.facing = -1;
+          }
+        } else if (e.type === 'tan_binh_hoa_nguc') {
+          if (absDx < 270 && absDy < 100 && p.action !== 'dead') {
+            e.facing = dx >= 0 ? 1 : -1;
+            if (absDx < 62) {
+              e.attackIndex = 0;
+              e.state = 'windup';
+              e.stateTimer = 0.48;
+              this.sound.playTelegraphGlint();
+            } else if (absDx > 105 && absDx < 235) {
+              e.attackIndex = 1;
+              e.state = 'windup';
+              e.stateTimer = 0.56;
+              this.sound.playTelegraphGlint();
+            } else {
+              e.state = 'guard';
+              e.vx = e.facing * 56;
+            }
+          } else {
+            e.state = 'patrol';
+            e.vx = e.facing * 24;
+            if (e.x <= e.patrolMinX) e.facing = 1;
+            if (e.x >= e.patrolMaxX) e.facing = -1;
+          }
+        } else if (e.type === 'yeu_cay_gai_doc') {
+          if (absDx < 265 && absDy < 110 && p.action !== 'dead') {
+            e.facing = dx >= 0 ? 1 : -1;
+            if ((e.burrowTimer ?? 0) > 0) {
+              e.state = 'chase';
+              e.vx = (absDx < 95 ? -e.facing : e.facing) * 76;
+            } else if (absDx < 235) {
+              e.state = 'windup';
+              e.stateTimer = 0.54;
+              e.vx = 0;
+              this.sound.playTelegraphGlint();
+            } else {
+              e.state = 'chase';
+              e.vx = e.facing * 42;
+            }
+          } else {
+            e.state = 'idle';
+            e.vx = 0;
+          }
+        } else if (e.type === 'chu_xich_viem') {
+          // Mini-Boss: Hỏa Quỷ Tướng Quân – Chu Xích Viêm
+          if (this.chuXichViemFogGatesActive && p.action !== 'dead') {
+            e.facing = dx >= 0 ? 1 : -1;
+            const moves: BossMoveType[] = ['cxv_flame_arc', 'cxv_ember_dash', 'cxv_fire_slam'];
+            let nextMove = moves[e.attackIndex % moves.length];
+            if (absDx > 160 && nextMove === 'cxv_flame_arc') {
+              nextMove = 'cxv_ember_dash';
+            }
+            const triggerDist =
+              nextMove === 'cxv_ember_dash' ? 245 : nextMove === 'cxv_fire_slam' ? 165 : 74;
+            if (absDx <= triggerDist) {
+              e.bossMove = nextMove;
+              e.comboSwingIndex = 0;
+              e.vx = 0;
+              e.state = 'windup';
+              if (nextMove === 'cxv_fire_slam') {
+                e.perilousWarning = true;
+                e.stateTimer = 0.64;
+                this.sound.playPerilousWarning();
+                this.spawnFloatingText(exCenter, e.y - 26, '危 CHẤN ĐỊA HỎA BA!', '#fb923c');
+              } else {
+                e.perilousWarning = false;
+                e.stateTimer = nextMove === 'cxv_ember_dash' ? 0.46 : 0.4;
+                this.sound.playTelegraphGlint();
+              }
+            } else {
+              e.state = 'chase';
+              e.vx = e.facing * 92;
+            }
+          } else {
+            e.state = 'idle';
+            e.vx = 0;
+          }
+        } else if (e.type === 'moc_vuong') {
+          // Major Boss: Cổ Thụ Thành Tinh – Mộc Vương Thần Mộc (2-Phase, 8-Move Boss Battle!)
+          if (this.mocVuongFogGatesActive && p.action !== 'dead') {
+            e.facing = dx >= 0 ? 1 : -1;
+            const phase1Moves: BossMoveType[] = [
+              'mv_root_combo',
+              'mv_erupt_roots',
+              'mv_thorn_volley',
+              'mv_canopy_vines',
+              'mv_ash_breath',
+            ];
+            const phase2Moves: BossMoveType[] = [
+              'mv_sword_frenzy',
+              'mv_vine_frenzy',
+              'mv_erupt_roots',
+              'mv_canopy_vines',
+              'mv_root_combo',
+              'mv_ash_breath',
+              'mv_thorn_volley',
+            ];
+            const pool = e.phase2Triggered ? phase2Moves : phase1Moves;
+            const nextMove = pool[e.attackIndex % pool.length];
+            const triggerDist =
+              nextMove === 'mv_root_combo' || nextMove === 'mv_sword_frenzy'
+                ? 118
+                : nextMove === 'mv_ash_breath'
+                  ? 250
+                  : 460;
+            if (absDx <= triggerDist) {
+              e.bossMove = nextMove;
+              e.comboSwingIndex = 0;
+              e.vx = 0;
+              e.state = 'windup';
+              if (nextMove === 'mv_erupt_roots' || nextMove === 'mv_vine_frenzy') {
+                e.perilousWarning = true;
+                e.stateTimer = (nextMove === 'mv_vine_frenzy' ? 0.72 : 0.58) / bossSpd;
+                this.sound.playPerilousWarning();
+                this.spawnFloatingText(
+                  exCenter,
+                  e.y - 34,
+                  nextMove === 'mv_vine_frenzy' ? '危 TẬN THẾ RỪNG THIÊNG!' : '危 ĐỊA MẠCH XUYÊN TÂM!',
+                  '#ff3845',
+                );
+              } else if (nextMove === 'mv_ash_breath') {
+                e.perilousWarning = true;
+                e.stateTimer = 0.64 / bossSpd;
+                e.inhaleTimer = e.stateTimer;
+                this.sound.playPerilousWarning();
+                this.spawnFloatingText(exCenter, e.y - 34, '危 HƠI THỞ TRO TÀN!', '#fb923c');
+              } else {
+                e.perilousWarning = false;
+                e.stateTimer =
+                  (nextMove === 'mv_sword_frenzy'
+                    ? 0.36
+                    : nextMove === 'mv_canopy_vines'
+                      ? 0.52
+                      : 0.46) / bossSpd;
+                this.sound.playTelegraphGlint();
+                if (nextMove === 'mv_sword_frenzy') {
+                  this.spawnFloatingText(exCenter, e.y - 32, 'CỔ MỘC LIÊN HOÀN TRẢM!', '#e879f9');
+                }
+              }
+            } else {
+              e.state = 'chase';
+              e.vx = e.facing * (e.phase2Triggered ? 78 : 56);
             }
           } else {
             e.state = 'idle';
@@ -10168,6 +12974,7 @@ export class GameEngine {
         e.mapId === 'watchtower' ||
         (e.mapId === 'act2_tram_thuy' && e.spawnY < GROUND_Y - 35) ||
         (e.mapId === 'act2_bach_dang' && e.spawnY < ACT2_Z3_SWAMP_FLOOR_Y - 35) ||
+        (e.mapId === 'act2_rung_thieng' && e.spawnY < ACT2_Z4_FLOOR_Y - 35) ||
         (e.mapId === 'crypt' && e.spawnY < CRYPT_FLOOR_Y - 40) ||
         (e.spawnY > 1400 && e.type !== 'huyet_ma');
       const leashPad = isElevatedLedge ? 6 : 80;
@@ -10210,8 +13017,13 @@ export class GameEngine {
   private updateProjectiles(dt: number) {
     const p = this.player;
     const mapW = getMapWidth(this.currentMap);
+    const boundsY = getMapProjectileBoundsY(this.currentMap);
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const proj = this.projectiles[i];
+      if (proj.mapId !== this.currentMap) {
+        this.projectiles.splice(i, 1);
+        continue;
+      }
       proj.life -= dt;
 
       // Gentle homing steering for unreflected Mạnh Bà purple Spirit Wisps!
@@ -10225,30 +13037,6 @@ export class GameEngine {
         proj.vy += (desiredVy - proj.vy) * Math.min(1, dt * 2.6);
       }
 
-      // Homing steering for Huyết Tiễn Thuật crimson blood-needles toward nearest live enemy!
-      if (proj.kind === 'player_blood_dart') {
-        let nearest: EnemyEntity | null = null;
-        let bestDist = 360;
-        const pcx = proj.x + proj.w / 2;
-        const pcy = proj.y + proj.h / 2;
-        for (const en of this.enemies) {
-          if (en.mapId !== this.currentMap || en.state === 'dead' || en.state === 'dying') continue;
-          const d = Math.hypot(en.x + en.w / 2 - pcx, en.y + en.h * 0.45 - pcy);
-          if (d < bestDist) {
-            bestDist = d;
-            nearest = en;
-          }
-        }
-        if (nearest) {
-          const tx = nearest.x + nearest.w / 2 - pcx;
-          const ty = nearest.y + nearest.h * 0.45 - pcy;
-          const dist = Math.max(1, Math.hypot(tx, ty));
-          const speed = 285;
-          proj.vx += ((tx / dist) * speed - proj.vx) * Math.min(1, dt * 7.5);
-          proj.vy += ((ty / dist) * speed - proj.vy) * Math.min(1, dt * 7.5);
-        }
-      }
-
       // Thủy Tinh suspended sky meteors hover with ground target warning, then plunge fast!
       if (proj.kind === 'thuy_tinh_meteor' && !proj.reflected) {
         if (proj.life <= 1.65 && proj.vy === 0) {
@@ -10257,11 +13045,67 @@ export class GameEngine {
         }
       }
 
-      if (proj.gravity) {
+      if (proj.kind === 'ember_bomb') {
+        proj.vy += 420 * dt;
+      } else if (proj.gravity) {
         proj.vy += proj.gravity * dt;
       }
       proj.x += proj.vx * dt;
       proj.y += proj.vy * dt;
+
+      if (
+        proj.kind === 'ember_bomb' &&
+        proj.vy > 0 &&
+        proj.y + proj.h >= ACT2_Z4_FLOOR_Y
+      ) {
+        this.sound.playGunshot();
+        this.fireTrails.push({
+          id: `ebombtrail_${this.projectileSeq++}`,
+          x: proj.x - 10,
+          y: ACT2_Z4_FLOOR_Y,
+          w: 30,
+          life: 2.2,
+          maxLife: 2.2,
+          mapId: proj.mapId,
+        });
+        for (let k = 0; k < 12; k++) {
+          this.spawnParticle(
+            proj.x + proj.w / 2,
+            ACT2_Z4_FLOOR_Y - 3,
+            (Math.random() - 0.5) * 95,
+            -35 - Math.random() * 65,
+            0.38,
+            2,
+            k % 2 === 0 ? '#fb923c' : '#fef08a',
+            140,
+            'ember',
+          );
+        }
+        this.projectiles.splice(i, 1);
+        continue;
+      }
+
+      if (
+        proj.kind === 'falling_branch' &&
+        proj.vy > 0 &&
+        proj.y + proj.h >= ACT2_Z4_FLOOR_Y
+      ) {
+        for (let k = 0; k < 10; k++) {
+          this.spawnParticle(
+            proj.x + proj.w / 2,
+            ACT2_Z4_FLOOR_Y - 4,
+            (Math.random() - 0.5) * 85,
+            -30 - Math.random() * 55,
+            0.35,
+            2,
+            k % 2 === 0 ? '#fb923c' : '#573620',
+            160,
+            'ember',
+          );
+        }
+        this.projectiles.splice(i, 1);
+        continue;
+      }
 
       if (
         proj.kind === 'thuy_tinh_meteor' &&
@@ -10273,7 +13117,33 @@ export class GameEngine {
         continue;
       }
 
-      if (proj.life <= 0 || proj.x < -24 || proj.x > mapW + 24 || proj.y > GROUND_Y + 90) {
+      // Acoustic Echo Orb rebounds off Thạch Cầm arena walls!
+      if (proj.kind === 'acoustic_echo_orb' && (proj.bouncesLeft ?? 0) > 0) {
+        if (proj.x <= THACH_CAM_ARENA_LEFT_X + 6 && proj.vx < 0) {
+          proj.x = THACH_CAM_ARENA_LEFT_X + 6;
+          proj.vx = -proj.vx;
+          proj.bouncesLeft = (proj.bouncesLeft ?? 1) - 1;
+          this.sound.playLithophoneNote(proj.acousticNote ?? 6, 0.65);
+        } else if (proj.x + proj.w >= THACH_CAM_ARENA_RIGHT_X - 6 && proj.vx > 0) {
+          proj.x = THACH_CAM_ARENA_RIGHT_X - 6 - proj.w;
+          proj.vx = -proj.vx;
+          proj.bouncesLeft = (proj.bouncesLeft ?? 1) - 1;
+          this.sound.playLithophoneNote(proj.acousticNote ?? 7, 0.65);
+        }
+        if (proj.y <= 54 && proj.vy < 0) {
+          proj.vy = -proj.vy;
+        } else if (proj.y + proj.h >= THACH_CAM_FLOOR_Y - 4 && proj.vy > 0) {
+          proj.vy = -proj.vy;
+        }
+      }
+
+      if (
+        proj.life <= 0 ||
+        proj.x < -36 ||
+        proj.x > mapW + 36 ||
+        proj.y < boundsY.minY ||
+        proj.y > boundsY.maxY
+      ) {
         this.projectiles.splice(i, 1);
         continue;
       }
@@ -10285,31 +13155,35 @@ export class GameEngine {
             ? Math.random() > 0.45
               ? '#9ca3af'
               : '#ff9d3b'
-            : proj.kind === 'player_lightning_spear'
-              ? Math.random() > 0.5
-                ? '#fde047'
-                : '#38bdf8'
-              : proj.kind === 'player_frost_shard'
-                ? '#bae6fd'
-                : proj.kind === 'player_blood_dart'
-                  ? '#f43f5e'
-                  : proj.kind === 'player_heavy_arrow'
-                    ? '#86efac'
-                    : proj.kind === 'player_arrow'
-                      ? '#e8dcc4'
-                      : proj.reflected
-                        ? '#ffe57a'
-                        : proj.kind === 'black_lightning'
-                          ? '#d28cff'
-                          : proj.kind === 'chain_pull'
-                            ? '#b8c4d4'
-                            : proj.kind === 'soup_wave'
-                              ? '#57e3a6'
-                              : proj.kind === 'spirit_wisp'
-                                ? '#b975ff'
-                                : proj.kind === 'crimson_shockwave'
-                                  ? '#ff3838'
-                                  : '#ff6b2b';
+            : proj.kind === 'player_acoustic_burst' ||
+                proj.kind === 'acoustic_crescent' ||
+                proj.kind === 'acoustic_quake_wave' ||
+                proj.kind === 'acoustic_echo_orb' ||
+                proj.kind === 'acoustic_sonic_beam'
+              ? Math.random() > 0.45
+                ? '#5eead4'
+                : '#fde047'
+              : proj.kind === 'player_cinnabar_seal'
+              ? Math.random() > 0.45
+                ? '#ef4444'
+                : '#fde047'
+              : proj.kind === 'player_heavy_arrow'
+                ? '#86efac'
+                : proj.kind === 'player_arrow'
+                  ? '#e8dcc4'
+                  : proj.reflected
+                    ? '#ffe57a'
+                    : proj.kind === 'black_lightning'
+                      ? '#d28cff'
+                      : proj.kind === 'chain_pull'
+                        ? '#b8c4d4'
+                        : proj.kind === 'soup_wave'
+                          ? '#57e3a6'
+                          : proj.kind === 'spirit_wisp'
+                            ? '#b975ff'
+                            : proj.kind === 'crimson_shockwave'
+                              ? '#ff3838'
+                              : '#ff6b2b';
         this.spawnParticle(
           proj.x + proj.w / 2,
           proj.y + proj.h / 2,
@@ -10481,17 +13355,53 @@ export class GameEngine {
             proj.kind === 'flame_dash_wave' ||
             proj.kind === 'sky_thunder_bolt' ||
             proj.kind === 'player_water_dragon' ||
-            proj.kind === 'player_lightning_spear' ||
-            proj.kind === 'player_frost_shard' ||
-            proj.kind === 'player_blood_dart'
+            proj.kind === 'player_cinnabar_seal' ||
+            proj.kind === 'player_acoustic_burst'
           ) {
             if (proj.hitIds) proj.hitIds.push(e.id);
             if (!proj.piercing) hitEnemy = true;
 
             const isFireSpell = proj.kind === 'hellfire_talisman' || proj.kind === 'flame_dash_wave';
-            const fireVuln = isFireSpell && isFireVulnerableEnemy(e.type);
-            const finalDmg = Math.round(proj.damage * (fireVuln ? 1.28 : 1.0));
-            const finalPosture = Math.round(proj.postureDamage * (fireVuln ? 1.45 : 1.0));
+            const isWaterBossFireResist =
+              isFireSpell && (e.type === 'thuy_tinh' || e.type === 'chu_xich_viem');
+            const isMocVuongFireWeak = isFireSpell && e.type === 'moc_vuong';
+            const fireVuln = isFireSpell && !isWaterBossFireResist && isFireVulnerableEnemy(e.type);
+            const isExorcism = proj.kind === 'player_cinnabar_seal';
+            const spiritBanish = isExorcism && isSpiritOrUndeadEnemy(e.type);
+            const spellBossNeg =
+              e.isBoss && !isMocVuongFireWeak && !fireVuln && !spiritBanish
+                ? getBossDamageNegation(e.type) * 0.6
+                : 0;
+            const finalDmg = Math.max(
+              1,
+              Math.round(
+                proj.damage *
+                  (1 - spellBossNeg) *
+                  (e.type === 'thuy_tinh' && isFireSpell
+                    ? 0.4
+                    : e.type === 'chu_xich_viem' && isFireSpell
+                      ? 0.55
+                      : isMocVuongFireWeak
+                        ? 1.55
+                        : fireVuln
+                          ? 1.25
+                          : spiritBanish
+                            ? 1.55
+                            : 1.0),
+              ),
+            );
+            const finalPosture = Math.round(
+              proj.postureDamage *
+                (isWaterBossFireResist
+                  ? 0.6
+                  : isMocVuongFireWeak
+                    ? 1.45
+                    : fireVuln
+                      ? 1.35
+                      : spiritBanish
+                        ? 1.55
+                        : 1.0),
+            );
 
             const prevHp = e.hp;
             e.hp = Math.max(0, e.hp - finalDmg);
@@ -10501,20 +13411,64 @@ export class GameEngine {
             e.hitFlashTimer = 0.22;
 
             if (proj.kind === 'hellfire_talisman') {
-              // Bùa Hỏa Ngục ALWAYS inflicts Thiêu Đốt (Cháy Rụi) with heightened burn & stagger on Thảo Mộc / Huyết Nhục!
-              e.burnTimer = Math.max(e.burnTimer ?? 0, fireVuln ? 5.6 : 4.0);
-              e.burnRate = Math.max(e.burnRate ?? 10, fireVuln ? 20 : 12);
-              this.sound.playFireBreath();
+              if (isWaterBossFireResist) {
+                this.sound.playSoupSplash();
+                this.spawnFloatingText(
+                  e.x + e.w / 2,
+                  e.y - 16,
+                  `KHÁNG HỎA! -${finalDmg}`,
+                  '#38bdf8',
+                );
+              } else {
+                // Strong bark ignition against Mộc Vương; modest early-game burn elsewhere
+                e.burnTimer = Math.max(e.burnTimer ?? 0, isMocVuongFireWeak ? 5.2 : fireVuln ? 3.4 : 2.4);
+                e.burnRate = Math.max(e.burnRate ?? 7, isMocVuongFireWeak ? 18 : fireVuln ? 11 : 7);
+                this.sound.playFireBreath();
+                this.spawnFloatingText(
+                  e.x + e.w / 2,
+                  e.y - 16,
+                  isMocVuongFireWeak || fireVuln ? `CHÁY RỤI! -${finalDmg}` : `THIÊU ĐỐT! -${finalDmg}`,
+                  isMocVuongFireWeak || fireVuln ? '#fde047' : '#fb923c',
+                );
+                if (fireVuln && !e.isBoss && e.state !== 'staggered') {
+                  e.state = 'hurt';
+                  e.stateTimer = 0.24;
+                }
+              }
+            } else if (proj.kind === 'player_cinnabar_seal') {
+              // Trấn Tà Chu Sa Chú: massive Posture impact + fierce banishing blast vs Âm Linh / Oan Hồn!
+              this.sound.playDeflectClang(spiritBanish);
+              const pushDir = proj.vx >= 0 ? 1 : -1;
+              if (!e.isBoss) {
+                e.vx += pushDir * (spiritBanish ? 135 : 75);
+                if (spiritBanish && e.state !== 'staggered') {
+                  e.state = 'hurt';
+                  e.stateTimer = 0.36;
+                }
+              }
               this.spawnFloatingText(
                 e.x + e.w / 2,
-                e.y - 16,
-                fireVuln ? `CHÁY RỤI! -${finalDmg}` : `THIÊU ĐỐT! -${finalDmg}`,
-                fireVuln ? '#fde047' : '#fb923c',
+                e.y - 18,
+                spiritBanish ? `TRẤN TÀ KHU TRỤC! -${finalDmg}` : `CHU SA PHÁ THẾ! -${finalDmg}`,
+                spiritBanish ? '#fde047' : '#f87171',
               );
-              if (fireVuln && !e.isBoss && e.state !== 'staggered') {
-                e.state = 'hurt';
-                e.stateTimer = 0.26;
+            } else if (proj.kind === 'player_acoustic_burst') {
+              // Thạch Cầm Chấn Hồn Khúc: heavy sonic knockback & posture shock!
+              const pushDir = proj.vx >= 0 ? 1 : -1;
+              if (!e.isBoss) {
+                e.vx += pushDir * (proj.knockback ?? 165);
+                if (e.state !== 'staggered') {
+                  e.state = 'hurt';
+                  e.stateTimer = 0.32;
+                }
               }
+              this.sound.playLithophoneNote(6, 0.9);
+              this.spawnFloatingText(
+                e.x + e.w / 2,
+                e.y - 18,
+                `CHẤN HỒN! -${finalDmg}`,
+                '#5eead4',
+              );
             } else if (proj.kind === 'forget_mist_wave') {
               e.slowTimer = Math.max(e.slowTimer ?? 0, 4.0);
               this.sound.playSoupSplash();
@@ -10524,184 +13478,42 @@ export class GameEngine {
               this.sound.playSoupSplash();
             } else if (proj.kind === 'sky_thunder_bolt') {
               this.sound.playThunderStrike();
-            } else if (proj.kind === 'player_lightning_spear') {
-              this.sound.playThunderStrike();
-              const inWaterMap =
-                this.currentMap === 'act2_tram_thuy' || this.currentMap === 'act2_bach_dang';
-              const waterY =
-                this.currentMap === 'act2_bach_dang'
-                  ? ACT2_Z3_WATER_SURFACE_Y
-                  : ACT2_Z2_WATER_SURFACE_Y;
-              const targetSubmerged = inWaterMap && e.y + e.h >= waterY - 6;
-
-              // Build Tê Liệt (Sốc Điện)
-              e.shockAccum = (e.shockAccum ?? 0) + (targetSubmerged ? 64 : 44);
-              if (e.shockAccum >= 100 && e.hp > 0) {
-                e.shockAccum = 0;
-                const shockBurst = Math.round(finalDmg * 0.65 + 22);
-                const preShock = e.hp;
-                e.hp = Math.max(0, e.hp - shockBurst);
-                applyEnemyDamageTrail(e, shockBurst, preShock);
-                e.posture = Math.min(e.maxPosture, e.posture + 36);
-                e.slowTimer = Math.max(e.slowTimer ?? 0, 2.2);
-                if (!e.isBoss && e.state !== 'staggered') {
-                  e.state = 'hurt';
-                  e.stateTimer = 0.45;
-                }
-                this.spawnFloatingText(e.x + e.w / 2, e.y - 24, `TÊ LIỆT — SỐC ĐIỆN! -${shockBurst}`, '#fde047');
-              }
-
-              // Hắc Thủy water conduction: shock all nearby submerged foes!
-              if (targetSubmerged) {
-                const chainDmg = Math.round(finalDmg * 0.65);
-                let chainedAny = false;
-                for (const oe of this.enemies) {
-                  if (
-                    oe.id === e.id ||
-                    oe.mapId !== this.currentMap ||
-                    oe.state === 'dead' ||
-                    oe.state === 'dying'
-                  ) {
-                    continue;
-                  }
-                  const oeSubmerged = oe.y + oe.h >= waterY - 6;
-                  const dist = Math.hypot(oe.x + oe.w / 2 - (e.x + e.w / 2), oe.y - e.y);
-                  if (oeSubmerged && dist <= 220) {
-                    chainedAny = true;
-                    const preOe = oe.hp;
-                    oe.hp = Math.max(0, oe.hp - chainDmg);
-                    applyEnemyDamageTrail(oe, chainDmg, preOe);
-                    oe.posture = Math.min(oe.maxPosture, oe.posture + 26);
-                    oe.hitFlashTimer = 0.24;
-                    oe.shockAccum = (oe.shockAccum ?? 0) + 55;
-                    if (oe.shockAccum >= 100 && oe.hp > 0) {
-                      oe.shockAccum = 0;
-                      const bonus = 24;
-                      const preB = oe.hp;
-                      oe.hp = Math.max(0, oe.hp - bonus);
-                      applyEnemyDamageTrail(oe, bonus, preB);
-                      oe.slowTimer = Math.max(oe.slowTimer ?? 0, 2.0);
-                      this.spawnFloatingText(oe.x + oe.w / 2, oe.y - 20, `SỐC ĐIỆN! -${chainDmg + bonus}`, '#38bdf8');
-                    } else {
-                      this.spawnFloatingText(oe.x + oe.w / 2, oe.y - 16, `DẪN ĐIỆN! -${chainDmg}`, '#7dd3fc');
-                    }
-                    // Visual electric arc particles across water surface between targets
-                    for (let a = 0; a < 8; a++) {
-                      const t = a / 7;
-                      this.spawnParticle(
-                        e.x + e.w / 2 + (oe.x + oe.w / 2 - (e.x + e.w / 2)) * t,
-                        waterY - 2 + (Math.random() - 0.5) * 8,
-                        (Math.random() - 0.5) * 40,
-                        -20 - Math.random() * 35,
-                        0.28,
-                        2,
-                        a % 2 === 0 ? '#fde047' : '#38bdf8',
-                        0,
-                        'spark',
-                      );
-                    }
-                    if (oe.hp <= 0) {
-                      this.killEnemy(oe);
-                    } else if (oe.posture >= oe.maxPosture && oe.state !== 'staggered') {
-                      this.staggerEnemy(oe);
-                    }
-                  }
-                }
-                if (chainedAny) {
-                  this.spawnFloatingText(e.x + e.w / 2, e.y - 34, 'LÔI ĐIỆN LAN TRUYỀN HẮC THỦY!', '#38bdf8');
-                }
-              }
-            } else if (proj.kind === 'player_frost_shard') {
-              e.slowTimer = Math.max(e.slowTimer ?? 0, 3.4);
-              e.frostAccum = (e.frostAccum ?? 0) + 28;
-              this.sound.playDeflectClang(false);
-              if (e.frostAccum >= 100 && e.hp > 0) {
-                e.frostAccum = 0;
-                const frostBurst = Math.max(36, Math.round(e.maxHp * 0.1 + 26));
-                const preFrost = e.hp;
-                e.hp = Math.max(0, e.hp - frostBurst);
-                applyEnemyDamageTrail(e, frostBurst, preFrost);
-                e.posture = Math.min(e.maxPosture, e.posture + 42);
-                e.slowTimer = Math.max(e.slowTimer ?? 0, 5.5);
-                this.sound.playDeflectClang(true);
-                this.spawnFloatingText(e.x + e.w / 2, e.y - 24, `TÊ CÓNG! -${frostBurst}`, '#bae6fd');
-                for (let f = 0; f < 16; f++) {
-                  const ang = (Math.PI * 2 * f) / 16;
-                  this.spawnParticle(
-                    e.x + e.w / 2,
-                    e.y + e.h * 0.45,
-                    Math.cos(ang) * (50 + Math.random() * 80),
-                    Math.sin(ang) * (50 + Math.random() * 80),
-                    0.4,
-                    2,
-                    f % 2 === 0 ? '#e0f2fe' : '#38bdf8',
-                    45,
-                    'spark',
-                  );
-                }
-              }
-            } else if (proj.kind === 'player_blood_dart') {
-              this.sound.playFleshHit(false);
-              const livingFlesh = isFleshLivingEnemy(e.type);
-              e.bleedAccum = (e.bleedAccum ?? 0) + (livingFlesh ? 40 : 12);
-              if (e.bleedAccum >= 100 && e.hp > 0) {
-                e.bleedAccum = 0;
-                const bleedBurst = Math.max(48, Math.round(e.maxHp * 0.14));
-                const preBleed = e.hp;
-                e.hp = Math.max(0, e.hp - bleedBurst);
-                applyEnemyDamageTrail(e, bleedBurst, preBleed);
-                e.posture = Math.min(e.maxPosture, e.posture + 30);
-                this.sound.playFleshHit(true);
-                this.shakeTrauma = Math.max(this.shakeTrauma, 0.48);
-                this.spawnFloatingText(e.x + e.w / 2, e.y - 24, `BẠO HUYẾT! -${bleedBurst}`, '#f43f5e');
-                for (let b = 0; b < 18; b++) {
-                  const ang = (Math.PI * 2 * b) / 18;
-                  this.spawnParticle(
-                    e.x + e.w / 2,
-                    e.y + e.h * 0.45,
-                    Math.cos(ang) * (60 + Math.random() * 95),
-                    Math.sin(ang) * (60 + Math.random() * 95) - 25,
-                    0.42,
-                    2,
-                    b % 2 === 0 ? '#e11d48' : '#fda4af',
-                    120,
-                    'blood',
-                  );
-                }
-              }
             } else {
-              e.burnTimer = Math.max(e.burnTimer ?? 0, 3.2);
-              this.sound.playFireBreath();
+              if (!isWaterBossFireResist) {
+                e.burnTimer = Math.max(e.burnTimer ?? 0, 2.4);
+                this.sound.playFireBreath();
+              } else {
+                this.sound.playSoupSplash();
+                this.spawnFloatingText(e.x + e.w / 2, e.y - 16, `KHÁNG HỎA! -${finalDmg}`, '#38bdf8');
+              }
             }
 
             this.shakeTrauma = Math.max(this.shakeTrauma, 0.3);
             const colA =
-              proj.kind === 'forget_mist_wave'
-                ? '#34d399'
-                : proj.kind === 'player_water_dragon'
-                  ? '#22d3ee'
-                  : proj.kind === 'sky_thunder_bolt' || proj.kind === 'player_lightning_spear'
-                    ? '#fde047'
-                    : proj.kind === 'player_frost_shard'
-                      ? '#38bdf8'
-                      : proj.kind === 'player_blood_dart'
-                        ? '#e11d48'
+              proj.kind === 'player_acoustic_burst'
+                ? '#2dd4bf'
+                : proj.kind === 'forget_mist_wave'
+                  ? '#34d399'
+                  : proj.kind === 'player_water_dragon'
+                    ? '#22d3ee'
+                    : proj.kind === 'sky_thunder_bolt'
+                      ? '#fde047'
+                      : proj.kind === 'player_cinnabar_seal'
+                        ? '#ef4444'
                         : '#ff4224';
             const colB =
-              proj.kind === 'forget_mist_wave'
-                ? '#a7f3d0'
-                : proj.kind === 'player_water_dragon'
-                  ? '#cffafe'
-                  : proj.kind === 'sky_thunder_bolt'
-                    ? '#c084fc'
-                    : proj.kind === 'player_lightning_spear'
-                      ? '#38bdf8'
-                      : proj.kind === 'player_frost_shard'
-                        ? '#e0f2fe'
-                        : proj.kind === 'player_blood_dart'
-                          ? '#fda4af'
-                          : '#ffd878';
-            for (let k = 0; k < (proj.kind === 'player_frost_shard' || proj.kind === 'player_blood_dart' ? 8 : 14); k++) {
+              proj.kind === 'player_acoustic_burst'
+                ? '#fde047'
+                : proj.kind === 'forget_mist_wave'
+                  ? '#a7f3d0'
+                  : proj.kind === 'player_water_dragon'
+                    ? '#cffafe'
+                    : proj.kind === 'sky_thunder_bolt'
+                      ? '#c084fc'
+                      : proj.kind === 'player_cinnabar_seal'
+                        ? '#fde047'
+                        : '#ffd878';
+            for (let k = 0; k < 14; k++) {
               this.spawnParticle(
                 e.x + e.w / 2,
                 e.y + e.h * 0.45,
@@ -10711,7 +13523,7 @@ export class GameEngine {
                 2,
                 k % 2 === 0 ? colA : colB,
                 80,
-                proj.kind === 'player_blood_dart' ? 'blood' : 'ember',
+                'ember',
               );
             }
             if (e.hp <= 0) {
@@ -10847,15 +13659,18 @@ export class GameEngine {
         return;
       }
 
-      // Perfect Deflect [K] reflects Arrows, Spirit Wisps, Hắc Thủy Orbs, Flintlock Bullets AND Thủy Tinh Crescents!
+      // Perfect Deflect [K] reflects Arrows, Spirit Wisps, Hắc Thủy Orbs, Flintlock Bullets, Thủy Tinh Crescents & Acoustic Waves!
       const effectiveDeflectWin = getDeflectWindowSec(this.inventory.equippedRings);
       if (
         (proj.kind === 'fire_arrow' ||
           proj.kind === 'black_flame_arrow' ||
           proj.kind === 'poison_stake_arrow' ||
+          proj.kind === 'thorn_spike' ||
           proj.kind === 'spirit_wisp' ||
           proj.kind === 'hac_thuy_orb' ||
           proj.kind === 'thuy_tinh_crescent' ||
+          proj.kind === 'acoustic_crescent' ||
+          proj.kind === 'acoustic_echo_orb' ||
           proj.kind === 'enemy_flintlock_bullet') &&
         p.action === 'deflect' &&
         p.deflectTimer <= effectiveDeflectWin
@@ -10865,13 +13680,22 @@ export class GameEngine {
           -proj.vx *
           (proj.kind === 'spirit_wisp' ||
           proj.kind === 'hac_thuy_orb' ||
-          proj.kind === 'thuy_tinh_crescent'
-            ? 2.1
+          proj.kind === 'thuy_tinh_crescent' ||
+          proj.kind === 'acoustic_crescent' ||
+          proj.kind === 'acoustic_echo_orb'
+            ? 2.0
             : 1.38);
         proj.vy = -proj.vy * 1.1;
         proj.life = 2.0;
+        if (proj.kind === 'acoustic_crescent' || proj.kind === 'acoustic_echo_orb') {
+          proj.postureDamage = Math.round(
+            proj.postureDamage * 1.65 * getDeflectPostureBonusMultiplier(this.inventory.equippedRings),
+          );
+          this.sound.playLithophoneNote(proj.acousticNote ?? 7, 1.0);
+        }
         const manaGainMult = getManaRegenMultiplier(this.inventory.equippedRings);
-        p.mana = Math.min(p.maxMana, p.mana + 8 * manaGainMult);
+        const deflectManaBonus = getDeflectManaRestore(this.inventory.equippedRings);
+        p.mana = Math.min(p.maxMana, p.mana + 8 * manaGainMult + deflectManaBonus);
         const deflectStam = getDeflectStaminaRestore(this.inventory.equippedRings);
         if (deflectStam > 0) {
           p.stamina = Math.min(p.maxStamina, p.stamina + deflectStam);
@@ -10886,14 +13710,20 @@ export class GameEngine {
           p.y - 16,
           proj.kind === 'enemy_flintlock_bullet'
             ? 'PHẢN ĐẠN!'
+            : proj.kind === 'acoustic_crescent' || proj.kind === 'acoustic_echo_orb'
+              ? 'PHẢN THANH ÂM!'
+              : proj.kind === 'thuy_tinh_crescent'
+                ? 'PHẢN THỦY NGUYỆT!'
+                : proj.kind === 'hac_thuy_orb'
+                  ? 'PHẢN HẮC THỦY!'
+                  : proj.kind === 'spirit_wisp'
+                    ? 'PHẢN OAN HỒN!'
+                    : 'PHẢN TIỄN!',
+          proj.kind === 'acoustic_crescent' || proj.kind === 'acoustic_echo_orb'
+            ? '#5eead4'
             : proj.kind === 'thuy_tinh_crescent'
-              ? 'PHẢN THỦY NGUYỆT!'
-              : proj.kind === 'hac_thuy_orb'
-                ? 'PHẢN HẮC THỦY!'
-                : proj.kind === 'spirit_wisp'
-                  ? 'PHẢN OAN HỒN!'
-                  : 'PHẢN TIỄN!',
-          proj.kind === 'thuy_tinh_crescent' ? '#67e8f9' : '#ffd24d',
+              ? '#67e8f9'
+              : '#ffd24d',
         );
         for (let s = 0; s < 14; s++) {
           this.spawnParticle(
@@ -10926,8 +13756,19 @@ export class GameEngine {
           : proj.kind === 'black_lightning' || proj.kind === 'sky_thunder_bolt'
             ? 'lightning'
             : 'physical';
+      const isFireEnemyProj =
+        proj.kind === 'ember_bomb' ||
+        proj.kind === 'flame_ground_wave' ||
+        proj.kind === 'ash_breath_plume' ||
+        proj.kind === 'falling_branch';
+      const effectiveProjDamage = isFireEnemyProj
+        ? Math.max(
+            1,
+            Math.round(proj.damage * getBurnResistanceMultiplier(this.inventory.equippedRings)),
+          )
+        : proj.damage;
       const outcome = resolveIncomingEnemyHit({
-        damage: proj.damage,
+        damage: effectiveProjDamage,
         postureDamage: proj.postureDamage,
         isInvulnerable: p.invulnTimer > 0,
         isPerfectDodgeWindow: p.perfectDodgeWindowTimer > 0,
@@ -10943,10 +13784,12 @@ export class GameEngine {
         unblockable:
           proj.kind === 'black_lightning' ||
           proj.kind === 'thuy_tinh_tsunami' ||
-          proj.kind === 'thuy_tinh_beam',
+          proj.kind === 'thuy_tinh_beam' ||
+          proj.kind === 'acoustic_sonic_beam' ||
+          proj.kind === 'ash_breath_plume',
       });
 
-      if (proj.kind !== 'thuy_tinh_tsunami') {
+      if (proj.kind !== 'thuy_tinh_tsunami' && proj.kind !== 'acoustic_sonic_beam') {
         this.projectiles.splice(i, 1);
       }
 
@@ -11028,50 +13871,69 @@ export class GameEngine {
       (e.type === 'manh_ba' && e.bossMove === 'perilous_spin') ||
       (e.type === 'nguu_dau' && e.bossMove === 'perilous_charge') ||
       (e.type === 'huyet_ma' && e.bossMove === 'blood_bite') ||
-      (e.type === 'tran_hac_thuy' && e.bossMove === 'duelist_riposte');
+      (e.type === 'tran_hac_thuy' && e.bossMove === 'duelist_riposte') ||
+      (e.type === 'mac_thanh_am' && e.bossMove === 'mac_doan_hon') ||
+      (e.type === 'chu_xich_viem' && e.bossMove === 'cxv_fire_slam') ||
+      (e.type === 'moc_vuong' && e.bossMove === 'mv_vine_frenzy');
     const isAntiAir = e.type === 'nguu_dau' && e.bossMove === 'axe_anti_air';
     const reach =
-      e.type === 'thuy_tinh'
-        ? 58
-        : e.type === 'tuong_dam_tau'
-          ? 48
-          : e.type === 'giao_long_con'
-            ? 40
-            : e.type === 'tran_hac_thuy'
-              ? e.bossMove === 'duelist_riposte'
-                ? 52
-                : e.bossMove === 'duelist_dash_slash'
-                  ? 48
-                  : 42
-              : e.type === 'huyet_ma'
-                ? e.bossMove === 'flame_dash'
-                  ? 36
-                  : 44
-                : e.type === 'nguu_dau'
-                  ? isAntiAir
-                    ? 56
-                    : 46
-                  : e.type === 'ma_dien'
-                    ? 44
-                    : e.type === 'manh_ba'
-                      ? isPerilousSpin
-                        ? 34
-                        : 40
-                      : e.type === 'quy_sai_hac_am'
-                        ? 40
-                        : e.type === 'quy_sai'
-                          ? 36
-                          : e.type === 'linh_thuy_binh'
-                            ? 54
-                            : e.type === 'tan_binh'
+      e.type === 'moc_vuong'
+        ? 72
+        : e.type === 'chu_xich_viem'
+          ? e.bossMove === 'cxv_ember_dash'
+            ? 50
+            : 56
+          : e.type === 'tan_binh_hoa_nguc'
+            ? 46
+            : e.type === 'moc_tinh_kho_heo'
+              ? 40
+              : e.type === 'mac_thanh_am'
+        ? e.bossMove === 'mac_doan_hon'
+          ? 62
+          : 52
+        : e.type === 'thach_linh_ho_ve'
+          ? 44
+          : e.type === 'thuy_tinh'
+            ? 58
+            : e.type === 'tuong_dam_tau'
+              ? 48
+              : e.type === 'giao_long_con'
+                ? 40
+                : e.type === 'tran_hac_thuy'
+                  ? e.bossMove === 'duelist_riposte'
+                    ? 52
+                    : e.bossMove === 'duelist_dash_slash'
+                      ? 48
+                      : 42
+                  : e.type === 'huyet_ma'
+                    ? e.bossMove === 'flame_dash'
+                      ? 36
+                      : 44
+                    : e.type === 'nguu_dau'
+                      ? isAntiAir
+                        ? 56
+                        : 46
+                      : e.type === 'ma_dien'
+                        ? 44
+                        : e.type === 'manh_ba'
+                          ? isPerilousSpin
+                            ? 34
+                            : 40
+                          : e.type === 'quy_sai_hac_am'
+                            ? 40
+                            : e.type === 'quy_sai'
                               ? 36
-                              : e.type === 'thuy_quy_phuc_kich'
-                                ? 34
-                                : e.type === 'moc_tinh'
-                                  ? 30
-                                  : e.type === 'oan_hon'
-                                    ? 24
-                                    : 25;
+                              : e.type === 'linh_thuy_binh'
+                                ? 54
+                                : e.type === 'tan_binh'
+                                  ? 36
+                                  : e.type === 'thuy_quy_phuc_kich'
+                                    ? 34
+                                    : e.type === 'moc_tinh'
+                                      ? 30
+                                      : e.type === 'oan_hon'
+                                        ? 24
+                                        : 25;
     const hitX =
       isPerilousSpin && e.type !== 'huyet_ma' && e.type !== 'tran_hac_thuy'
         ? e.x - 10
@@ -11080,7 +13942,13 @@ export class GameEngine {
           : e.x - reach + 4;
     const hitW =
       isPerilousSpin && e.type !== 'huyet_ma' && e.type !== 'tran_hac_thuy' ? e.w + 20 : reach;
-    const hitTop = isAntiAir ? e.y - 70 : e.y - 4;
+    const isMocVuongLowSweep =
+      e.type === 'moc_vuong' && e.bossMove === 'mv_root_combo' && (e.comboSwingIndex ?? 0) === 0;
+    const hitTop = isAntiAir
+      ? e.y - 70
+      : isMocVuongLowSweep
+        ? ACT2_Z4_FLOOR_Y - 22
+        : e.y - 4;
     const overlaps =
       hitX < p.x + p.w &&
       hitX + hitW > p.x &&
@@ -11091,73 +13959,105 @@ export class GameEngine {
     e.attackHasHit = true;
 
     const damage =
-      e.type === 'thuy_tinh'
-        ? e.phase2Triggered
-          ? 36
-          : 32
-        : e.type === 'tuong_dam_tau'
-          ? 28
-          : e.type === 'giao_long_con'
-            ? 24
-            : e.type === 'tran_hac_thuy'
-              ? e.bossMove === 'duelist_riposte'
-                ? 32
-                : e.bossMove === 'duelist_dash_slash'
-                  ? 27
-                  : 23
-              : e.type === 'huyet_ma'
-                ? e.bossMove === 'blood_bite'
-                  ? 34
-                  : 28
-                : e.type === 'nguu_dau'
-                  ? isPerilousSpin
-                    ? 38
-                    : isAntiAir
-                      ? 34
-                      : 32
-                  : e.type === 'ma_dien'
-                    ? 28
-                    : e.type === 'manh_ba'
-                      ? isPerilousSpin
-                        ? 32
-                        : 28
-                      : e.type === 'quy_sai_hac_am'
-                        ? 30
-                        : e.type === 'quy_sai'
-                          ? 26
-                          : e.type === 'linh_thuy_binh'
-                            ? 26
-                            : e.type === 'tan_binh' || e.type === 'thuy_quy_phuc_kich'
-                              ? 24
-                              : e.type === 'moc_tinh'
-                                ? 22
-                                : e.type === 'oan_hon'
-                                  ? 18
-                                  : 15;
-    const postureDamage =
-      e.type === 'thuy_tinh'
-        ? 36
-        : e.type === 'tuong_dam_tau'
+      e.type === 'moc_vuong'
+        ? e.bossMove === 'mv_sword_frenzy'
           ? 30
-          : e.type === 'giao_long_con'
-            ? 24
-            : e.type === 'tran_hac_thuy'
-              ? e.bossMove === 'duelist_riposte'
-                ? 36
-                : 26
-              : e.type === 'huyet_ma'
-                ? 36
-                : e.type === 'nguu_dau'
-                  ? 38
-                  : e.type === 'ma_dien' || e.type === 'manh_ba'
-                    ? 34
-                    : e.type === 'quy_sai_hac_am'
-                      ? 32
-                      : e.type === 'quy_sai'
+          : e.phase2Triggered
+            ? 38
+            : 32
+        : e.type === 'chu_xich_viem'
+          ? e.bossMove === 'cxv_fire_slam'
+            ? 32
+            : 26
+          : e.type === 'tan_binh_hoa_nguc'
+            ? 25
+            : e.type === 'moc_tinh_kho_heo'
+              ? 23
+              : e.type === 'mac_thanh_am'
+        ? e.phase2Triggered
+          ? 34
+          : 28
+        : e.type === 'thach_linh_ho_ve'
+          ? 26
+          : e.type === 'thuy_tinh'
+            ? e.phase2Triggered
+              ? 36
+              : 32
+            : e.type === 'tuong_dam_tau'
+              ? 28
+              : e.type === 'giao_long_con'
+                ? 24
+                : e.type === 'tran_hac_thuy'
+                  ? e.bossMove === 'duelist_riposte'
+                    ? 32
+                    : e.bossMove === 'duelist_dash_slash'
+                      ? 27
+                      : 23
+                  : e.type === 'huyet_ma'
+                    ? e.bossMove === 'blood_bite'
+                      ? 34
+                      : 28
+                    : e.type === 'nguu_dau'
+                      ? isPerilousSpin
+                        ? 38
+                        : isAntiAir
+                          ? 34
+                          : 32
+                      : e.type === 'ma_dien'
                         ? 28
-                        : e.type === 'linh_thuy_binh'
-                          ? 24
-                          : 18;
+                        : e.type === 'manh_ba'
+                          ? isPerilousSpin
+                            ? 32
+                            : 28
+                          : e.type === 'quy_sai_hac_am'
+                            ? 30
+                            : e.type === 'quy_sai'
+                              ? 26
+                              : e.type === 'linh_thuy_binh'
+                                ? 26
+                                : e.type === 'tan_binh' || e.type === 'thuy_quy_phuc_kich'
+                                  ? 24
+                                  : e.type === 'moc_tinh'
+                                    ? 22
+                                    : e.type === 'oan_hon'
+                                      ? 18
+                                      : 15;
+    const postureDamage =
+      e.type === 'moc_vuong'
+        ? 38
+        : e.type === 'chu_xich_viem'
+          ? 32
+          : e.type === 'tan_binh_hoa_nguc'
+            ? 26
+            : e.type === 'moc_tinh_kho_heo'
+              ? 22
+              : e.type === 'mac_thanh_am'
+        ? 34
+        : e.type === 'thach_linh_ho_ve'
+          ? 28
+          : e.type === 'thuy_tinh'
+            ? 36
+            : e.type === 'tuong_dam_tau'
+              ? 30
+              : e.type === 'giao_long_con'
+                ? 24
+                : e.type === 'tran_hac_thuy'
+                  ? e.bossMove === 'duelist_riposte'
+                    ? 36
+                    : 26
+                  : e.type === 'huyet_ma'
+                    ? 36
+                    : e.type === 'nguu_dau'
+                      ? 38
+                      : e.type === 'ma_dien' || e.type === 'manh_ba'
+                        ? 34
+                        : e.type === 'quy_sai_hac_am'
+                          ? 32
+                          : e.type === 'quy_sai'
+                            ? 28
+                            : e.type === 'linh_thuy_binh'
+                              ? 24
+                              : 18;
 
     const outcome = resolveIncomingEnemyHit({
       damage,
@@ -11232,7 +14132,8 @@ export class GameEngine {
       // SEKIRO-STYLE PERFECT DEFLECT!
       this.stats.perfectDeflects += 1;
       const manaGainMult = getManaRegenMultiplier(this.inventory.equippedRings);
-      p.mana = Math.min(p.maxMana, p.mana + 8 * manaGainMult);
+      const deflectManaBonus = getDeflectManaRestore(this.inventory.equippedRings);
+      p.mana = Math.min(p.maxMana, p.mana + (8 + deflectManaBonus) * manaGainMult);
       e.posture = Math.min(e.maxPosture, e.posture + outcome.enemyPostureDamage);
       e.postureDecayDelay = 3.8;
       e.vx = -e.facing * 52;
@@ -11339,21 +14240,29 @@ export class GameEngine {
     this.pushHud();
   }
 
-  private triggerPlayerDeath() {
+  private triggerPlayerDeath(dropAtSafeLedge = false) {
     if (this.phase === 'dying' || this.player.action === 'dead') return;
     const p = this.player;
     p.hp = 0;
+    p.ashHeatAccum = 0;
     p.action = 'dead';
     p.vx = 0;
     p.vy = 0;
-    // Drop unspent Hồn Phách at death spot for Soulslike recovery!
+    // Drop unspent Hồn Phách at death spot (or last safe solid ledge when falling into a bottomless abyss!)
     if (this.inventory.honPhach > 0) {
-      this.droppedSouls = {
-        x: p.x + p.w / 2,
-        y: Math.min(p.y + p.h, INFERNO_FLOOR_Y - 4),
-        mapId: this.currentMap,
-        amount: this.inventory.honPhach,
-      };
+      this.droppedSouls = dropAtSafeLedge
+        ? {
+            x: this.lastSafeLedgeX + p.w / 2,
+            y: this.lastSafeLedgeY + p.h,
+            mapId: this.lastSafeLedgeMap,
+            amount: this.inventory.honPhach,
+          }
+        : {
+            x: p.x + p.w / 2,
+            y: Math.min(p.y + p.h, INFERNO_FLOOR_Y - 4),
+            mapId: this.currentMap,
+            amount: this.inventory.honPhach,
+          };
       this.inventory.honPhach = 0;
     }
     this.phase = 'dying';
@@ -11548,7 +14457,13 @@ export class GameEngine {
       if (p.kind === 'ash') {
         p.x += Math.sin(this.elapsedTime * 2 + i) * 6 * dt;
       }
-      if ((p.kind === 'blood' || p.kind === 'mud') && p.x < 8200 && p.y >= GROUND_Y) {
+      if (
+        this.currentMap === 'main' &&
+        (p.kind === 'blood' || p.kind === 'mud') &&
+        p.x < 8200 &&
+        p.y >= GROUND_Y &&
+        p.y <= GROUND_Y + 36
+      ) {
         p.y = GROUND_Y - 1;
         p.vx *= 0.2;
         p.vy = 0;
@@ -11605,6 +14520,13 @@ export class GameEngine {
     for (const item of this.items) {
       if (item.collected || item.mapId !== this.currentMap) continue;
       if (Math.abs(pxCenter - item.x) < 36 && Math.abs(footY - item.y) < 42) {
+        if (item.kind === 'ruong_than_loi_dinh' && !this.thuyTinhDefeated) {
+          return {
+            key: 'E',
+            text: 'Đàn Rồng Chìm (Cần Hạ Gục Thủy Tinh)',
+            kind: 'locked',
+          };
+        }
         const isChest =
           item.kind === 'ruong_co' ||
           item.kind === 'ruong_than_thiet' ||
@@ -11615,7 +14537,9 @@ export class GameEngine {
           item.kind === 'ruong_thuy_hanh_phu' ||
           item.kind === 'ruong_manh_bau_ruou' ||
           item.kind === 'ruong_hat_giong_co_thu' ||
-          item.kind === 'ruong_bach_dang_secret';
+          item.kind === 'ruong_bach_dang_secret' ||
+          item.kind === 'ruong_than_huyet_sat' ||
+          item.kind === 'ruong_than_loi_dinh';
         return {
           key: 'E',
           text: isChest ? `Mở ${item.label}` : `Nhặt ${item.label}`,
@@ -11719,6 +14643,14 @@ export class GameEngine {
         return { key: 'E', text: 'Thắp Nhang Lư Hương Chân Cổng Trời (Điểm Nghỉ Khu Vực 3)', kind: 'shrine' };
       }
 
+      if (
+        (this.duoBossDefeated || this.shrineDienPhanXetLit) &&
+        Math.abs(pxCenter - DIEN_PHAN_XET_SHRINE_X) < 48 &&
+        Math.abs(footY - NAM_THIEN_ARENA_Y) < 38
+      ) {
+        return { key: 'E', text: 'Thắp Nhang Lư Hương Điện Phán Xét (Nghỉ & Dịch Chuyển)', kind: 'shrine' };
+      }
+
       if (Math.abs(pxCenter - KNIGHT_NPC_X) < 50 && Math.abs(footY - KNIGHT_NPC_Y) < 46) {
         return {
           key: 'E',
@@ -11762,6 +14694,13 @@ export class GameEngine {
       if (Math.abs(pxCenter - ACT2_SHRINE_X) < 46 && Math.abs(footY - GROUND_Y) < 28) {
         return { key: 'E', text: 'Thắp Nhang Lư Hương Đền Tản Viên (Nghỉ & Dịch Chuyển)', kind: 'shrine' };
       }
+      if (
+        (this.macThanhAmDefeated || this.getWorldState().defeatedBosses.includes('mac_thanh_am')) &&
+        Math.abs(pxCenter - ACT2_MUSICIAN_X) < 56 &&
+        Math.abs(footY - GROUND_Y) < 36
+      ) {
+        return { key: 'E', text: 'Cổ Nhạc & Bí Thuật — Nhạc Sư Mạc Thanh Âm', kind: 'interact' };
+      }
       if (Math.abs(pxCenter - ACT2_BLACKSMITH_X) < 56 && Math.abs(footY - GROUND_Y) < 34) {
         return { key: 'E', text: 'Lò Rèn & Mua Binh Khí (Lão Tượng Thần)', kind: 'interact' };
       }
@@ -11786,7 +14725,13 @@ export class GameEngine {
       ) {
         return { key: 'E', text: 'Thắp Nhang Lư Hương Đình Ngập Nước (Nghỉ & Dịch Chuyển)', kind: 'shrine' };
       }
-      if (Math.abs(pxCenter - ACT2_Z2_SEALED_DOCK_X) < 56 && Math.abs(footY - ACT2_Z2_DRY_GROUND_Y) < 55) {
+      if (Math.abs(pxCenter - ACT2_Z2_SEALED_DOCK_X) < 64 && Math.abs(footY - ACT2_Z2_DRY_GROUND_Y) < 55) {
+        if (this.thachCamDongUnsealed) {
+          return { key: 'E', text: 'Bước Xuống Thạch Cầm Cổ Động (Bậc Đá Ngọc)', kind: 'portal' };
+        }
+        if (this.thuyTinhDefeated || (this.inventory.bossAshes?.tan_tro_thuy_tinh ?? 0) > 0) {
+          return { key: 'E', text: 'Giải Ấn Hắc Thủy bằng Tàn Tro Thủy Tinh', kind: 'interact' };
+        }
         return { key: 'E', text: 'Kiểm Tra Bia Phong Ấn — Bến Đò Sương Mù', kind: 'interact' };
       }
       if (
@@ -11841,6 +14786,50 @@ export class GameEngine {
       }
     }
 
+    if (this.currentMap === 'act2_thach_cam_dong') {
+      if (Math.abs(pxCenter - THACH_CAM_RETURN_X) < 58 && Math.abs(footY - THACH_CAM_FLOOR_Y) < 46) {
+        return { key: 'E', text: 'Trở Lên Bến Đò Sương Mù (Cánh Đồng Trầm Thủy)', kind: 'portal' };
+      }
+      if (
+        (this.macThanhAmDefeated || this.shrineThachCamLit) &&
+        Math.abs(pxCenter - THACH_CAM_SHRINE_X) < 50 &&
+        Math.abs(footY - THACH_CAM_FLOOR_Y) < 38
+      ) {
+        return { key: 'E', text: 'Thắp Nhang Lư Hương Thạch Cầm Động (Nghỉ & Dịch Chuyển)', kind: 'shrine' };
+      }
+    }
+
+    if (this.currentMap === 'act2_rung_thieng') {
+      if (pxCenter < 96 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 48) {
+        return { key: 'E', text: 'Trở Lại Thủy Cung Sụp Đổ (Bạch Đằng)', kind: 'portal' };
+      }
+      if (Math.abs(pxCenter - ACT2_Z4_SHRINE1_X) < 48 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 40) {
+        return { key: 'E', text: 'Thắp Nhang Lư Hương Bìa Rừng Cháy (Nghỉ & Lưu)', kind: 'shrine' };
+      }
+      if (Math.abs(pxCenter - ACT2_Z4_SHRINE2_X) < 48 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 40) {
+        return { key: 'E', text: 'Thắp Nhang Lư Hương Thung Lũng Tro (Nghỉ & Dịch Chuyển)', kind: 'shrine' };
+      }
+      if (
+        (this.mocVuongDefeated || this.shrineRungThiengLit) &&
+        Math.abs(pxCenter - ACT2_Z4_SHRINE3_X) < 52 &&
+        Math.abs(footY - ACT2_Z4_FLOOR_Y) < 42
+      ) {
+        return { key: 'E', text: 'Thắp Nhang Lư Hương Rừng Thiêng (Nghỉ & Dịch Chuyển)', kind: 'shrine' };
+      }
+      if (
+        !this.rungThiengShortcutDropped &&
+        Math.abs(pxCenter - ACT2_Z4_SHORTCUT_X) < 54 &&
+        Math.abs(footY - ACT2_Z4_SHORTCUT_Y) < 46
+      ) {
+        return { key: 'E', text: 'Đẩy Đổ Thân Cây Cháy Mở Lối Tắt (Hoặc Chém [J])', kind: 'interact' };
+      }
+      if (Math.abs(pxCenter - ACT2_Z4_EXIT_GATE_X) < 62 && Math.abs(footY - ACT2_Z4_FLOOR_Y) < 48) {
+        return this.mocVuongDefeated
+          ? { key: 'E', text: 'Mở Cổng Đỉnh Tản Viên (Khu Vực 5)', kind: 'portal' }
+          : { key: 'KHÓA', text: 'Rễ Cổ Thụ Phong Ấn — Hạ Gục Mộc Vương Thần Mộc', kind: 'locked' };
+      }
+    }
+
     return null;
   }
 
@@ -11867,11 +14856,21 @@ export class GameEngine {
                   ? e.phase2Triggered
                     ? 'GIAI ĐOẠN II · CUỒNG NỘ THỦY THẦN'
                     : 'Trùm Chính Hồi II · Thủy Cung Sa Đọa'
-                  : e.type === 'nguu_dau' || e.type === 'ma_dien'
+                  : e.type === 'mac_thanh_am'
                     ? e.phase2Triggered
-                      ? 'GIAI ĐOẠN II · HẮC LINH HỢP THỂ'
-                      : 'Song Trùm Cuối Hồi 1 · Chân Nam Thiên Môn'
-                    : undefined;
+                      ? 'GIAI ĐOẠN II · TUYỆT KHÚC TRẤN THỦY'
+                      : 'Trùm Ẩn Hồi II · Thạch Cầm Cổ Động'
+                    : e.type === 'chu_xich_viem'
+                      ? 'Tiểu Trùm Hồi II · Miếu Thần Bị Thiêu Rụi'
+                      : e.type === 'moc_vuong'
+                        ? e.phase2Triggered
+                          ? 'GIAI ĐOẠN II · CUỒNG NỘ RỪNG THIÊNG'
+                          : 'Trùm Chính Hồi II · Cổ Mộc Tế Đàn'
+                        : e.type === 'nguu_dau' || e.type === 'ma_dien'
+                          ? e.phase2Triggered
+                            ? 'GIAI ĐOẠN II · HẮC LINH HỢP THỂ'
+                            : 'Song Trùm Cuối Hồi 1 · Chân Nam Thiên Môn'
+                          : undefined;
         list.push({
           id: e.id,
           name: e.name,
@@ -11929,11 +14928,17 @@ export class GameEngine {
         this.player.posture > 0 ||
         this.fogGatesActive ||
         this.zone3FogGatesActive ||
-        this.thuyTinhFogGatesActive,
+        this.thuyTinhFogGatesActive ||
+        this.thachCamFogGatesActive ||
+        this.chuXichViemFogGatesActive ||
+        this.mocVuongFogGatesActive,
       tramLuan: Math.round(this.player.tramLuan),
       maxTramLuan: this.player.maxTramLuan,
       inMud: this.player.inMud,
       inHacThuy: Boolean(this.player.inHacThuy),
+      inAshBed: Boolean(this.player.inAshBed),
+      ashHeatAccum: Math.round(this.player.ashHeatAccum ?? 0),
+      emberWardTimer: Number((this.player.emberWardTimer ?? 0).toFixed(1)),
       hacThuyCorrosionTimer: Number((this.player.hacThuyCorrosionTimer ?? 0).toFixed(1)),
       hacThuyResistTimer: Number((this.player.hacThuyResistTimer ?? 0).toFixed(1)),
       quenLangTimer: Number(this.player.quenLangTimer.toFixed(1)),
@@ -11982,6 +14987,7 @@ export class GameEngine {
           tan_tro_huyet_ma: this.inventory.bossAshes?.tan_tro_huyet_ma ?? 0,
           tan_tro_nguu_ma: this.inventory.bossAshes?.tan_tro_nguu_ma ?? 0,
           tan_tro_thuy_tinh: this.inventory.bossAshes?.tan_tro_thuy_tinh ?? 0,
+          tan_tro_moc_vuong: this.inventory.bossAshes?.tan_tro_moc_vuong ?? 0,
         },
         honPhach: this.inventory.honPhach,
         thanThiet: this.inventory.upgradeMaterials.than_thiet,
@@ -12044,17 +15050,42 @@ export class GameEngine {
       shrineBenCocLit: this.shrineBenCocLit,
       shrineRungDuocLit: this.shrineRungDuocLit,
       shrineThuyCungLit: this.shrineThuyCungLit,
+      shrineDienPhanXetLit: this.shrineDienPhanXetLit,
+      shrineThachCamLit: this.shrineThachCamLit,
+      shrineBiaRungChayLit: this.shrineBiaRungChayLit,
+      shrineThungLungTroLit: this.shrineThungLungTroLit,
+      shrineRungThiengLit: this.shrineRungThiengLit,
+      rungThiengShortcutDropped: this.rungThiengShortcutDropped,
+      chuXichViemDefeated: this.chuXichViemDefeated,
+      mocVuongDefeated: this.mocVuongDefeated,
+      thachCamDongUnsealed: this.thachCamDongUnsealed,
+      macThanhAmDefeated: this.macThanhAmDefeated,
+      jukeboxTrack: this.jukeboxTrack,
       tramThuyDrawbridgeDropped: this.tramThuyDrawbridgeDropped,
       tramThuySluiceOpen: this.tramThuySluiceOpen,
       bachDangShortcutDropped: this.bachDangShortcutDropped,
       ferrymanMet: this.ferrymanMet,
       act2Unlocked: this.act2Unlocked,
       daoSiMet: this.daoSiMet,
+      worldState: this.getWorldState(),
       areaBanner: this.areaBanner ? { ...this.areaBanner } : null,
       overencumbered: isArmorOverencumbered(this.player.equippedArmor, this.inventory.attributes.endurance),
       deathBannerAlpha,
       droppedSoulsAmount: this.droppedSouls ? this.droppedSouls.amount : 0,
       prompt: this.computeContextPrompt(),
+      grappleAvailable: Boolean(
+        this.phase === 'playing' &&
+          this.player.action !== 'grapple' &&
+          this.player.grappleCooldown <= 0 &&
+          findNearestGrappleLantern(
+            this.player.x + this.player.w / 2,
+            this.player.y + this.player.h / 2,
+            this.player.facing,
+            getLanternsForMap(this.currentMap),
+            undefined,
+            this.getDisabledLanternIds(),
+          ),
+      ),
       activeElite,
       activeBosses,
       dialogue: this.dialogue ? { ...this.dialogue } : null,
@@ -12080,17 +15111,21 @@ export class GameEngine {
         perfectDodges: this.stats.perfectDodges,
         elapsedSec: Math.floor(this.runElapsedSec),
         distancePercent:
-          this.currentMap === 'act2_bach_dang'
-            ? Math.min(100, Math.round((this.player.x / ACT2_Z3_WIDTH) * 100))
-            : this.currentMap === 'act2_tram_thuy'
-              ? Math.min(100, Math.round((this.player.x / ACT2_Z2_WIDTH) * 100))
-              : this.currentMap === 'act2_tan_vien'
-                ? Math.min(100, Math.round((this.player.x / ACT2_WIDTH) * 100))
-                : this.currentMap === 'main'
-                  ? Math.min(100, Math.round((this.player.x / NAM_THIEN_PORTAL_X) * 100))
-                  : this.currentMap === 'watchtower'
-                    ? 44
-                    : 52,
+          this.currentMap === 'act2_rung_thieng'
+            ? Math.min(100, Math.round((this.player.x / ACT2_Z4_WIDTH) * 100))
+            : this.currentMap === 'act2_thach_cam_dong'
+              ? Math.min(100, Math.round((this.player.x / THACH_CAM_WIDTH) * 100))
+              : this.currentMap === 'act2_bach_dang'
+                ? Math.min(100, Math.round((this.player.x / ACT2_Z3_WIDTH) * 100))
+                : this.currentMap === 'act2_tram_thuy'
+                  ? Math.min(100, Math.round((this.player.x / ACT2_Z2_WIDTH) * 100))
+                  : this.currentMap === 'act2_tan_vien'
+                    ? Math.min(100, Math.round((this.player.x / ACT2_WIDTH) * 100))
+                    : this.currentMap === 'main'
+                      ? Math.min(100, Math.round((this.player.x / NAM_THIEN_PORTAL_X) * 100))
+                      : this.currentMap === 'watchtower'
+                        ? 44
+                        : 52,
       },
     };
   }
@@ -12115,6 +15150,10 @@ export class GameEngine {
           )
         : null;
     const nearestDoorway = this.phase === 'playing' ? this.findNearestDoorway() : null;
+    const mocVuongBoss =
+      this.currentMap === 'act2_rung_thieng'
+        ? this.enemies.find((en) => en.type === 'moc_vuong' && en.state !== 'dead')
+        : null;
 
     renderWorld(this.ctx, {
       time: this.elapsedTime,
@@ -12137,6 +15176,8 @@ export class GameEngine {
       shrine2WaveTimer: this.shrine2WaveTimer,
       shrine3Lit: this.shrine3Lit,
       shrine3WaveTimer: this.shrine3WaveTimer,
+      shrineDienPhanXetLit: this.shrineDienPhanXetLit,
+      shrineDienPhanXetWaveTimer: this.shrineDienPhanXetWaveTimer,
       shrineSuoiReuLit: this.shrineSuoiReuLit,
       shrineSuoiReuWaveTimer: this.shrineSuoiReuWaveTimer,
       shrineTanVienLit: this.shrineTanVienLit,
@@ -12154,6 +15195,24 @@ export class GameEngine {
       shrineRungDuocWaveTimer: this.shrineRungDuocWaveTimer,
       shrineThuyCungLit: this.shrineThuyCungLit,
       shrineThuyCungWaveTimer: this.shrineThuyCungWaveTimer,
+      shrineThachCamLit: this.shrineThachCamLit,
+      shrineThachCamWaveTimer: this.shrineThachCamWaveTimer,
+      shrineBiaRungChayLit: this.shrineBiaRungChayLit,
+      shrineBiaRungChayWaveTimer: this.shrineBiaRungChayWaveTimer,
+      shrineThungLungTroLit: this.shrineThungLungTroLit,
+      shrineThungLungTroWaveTimer: this.shrineThungLungTroWaveTimer,
+      shrineRungThiengLit: this.shrineRungThiengLit,
+      shrineRungThiengWaveTimer: this.shrineRungThiengWaveTimer,
+      rungThiengShortcutDropped: this.rungThiengShortcutDropped,
+      chuXichViemDefeated: this.chuXichViemDefeated,
+      chuXichViemFogGatesActive: this.chuXichViemFogGatesActive,
+      mocVuongDefeated: this.mocVuongDefeated,
+      mocVuongFogGatesActive: this.mocVuongFogGatesActive,
+      mocVuongPhase2: Boolean(mocVuongBoss?.phase2Triggered),
+      shrineEmergeTimers: { ...this.shrineEmergeTimers },
+      thachCamDongUnsealed: this.thachCamDongUnsealed,
+      macThanhAmDefeated: this.macThanhAmDefeated,
+      thachCamFogGatesActive: this.thachCamFogGatesActive,
       bachDangShortcutDropped: this.bachDangShortcutDropped,
       thuyTinhDefeated: this.thuyTinhDefeated,
       thuyTinhFogGatesActive: this.thuyTinhFogGatesActive,

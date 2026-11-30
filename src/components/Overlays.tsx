@@ -27,20 +27,20 @@ export const GuideModal: React.FC<GuideModalProps> = ({ onClose }) => {
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#080607]/82"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2.5 sm:p-4 bg-[#080607]/82"
       role="dialog"
       aria-modal="true"
       aria-label="Hướng dẫn điều khiển và chiến đấu"
     >
-      <div className="w-full max-w-2xl bamboo-scroll-bg pixel-frame p-6">
-        <div className="flex items-center justify-between border-b border-[#59432d] pb-3 mb-4">
-          <h2 className="font-display font-bold text-xl tracking-[0.1em] text-[#f2e2c9]">
+      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto bronze-scroll mobile-modal-scroll bamboo-scroll-bg pixel-frame p-4 sm:p-6">
+        <div className="flex items-center justify-between border-b border-[#59432d] pb-3 mb-4 gap-2">
+          <h2 className="font-display font-bold text-lg sm:text-xl tracking-[0.1em] text-[#f2e2c9]">
             BÍ KÍP CHIẾN ĐẤU &amp; PHÍM TẮT
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 bg-[#3d171a] hover:bg-[#572024] border border-[#9e733b] text-xs font-semibold text-[#f5e7d0] cursor-pointer"
+            className="min-h-[42px] px-3.5 py-2 bg-[#3d171a] hover:bg-[#572024] border border-[#9e733b] text-xs font-semibold text-[#f5e7d0] cursor-pointer shrink-0"
           >
             Đóng [Esc]
           </button>
@@ -71,35 +71,35 @@ interface PauseModalProps {
 
 export const PauseModal: React.FC<PauseModalProps> = ({ onResume, onRestart, onTitle }) => (
   <div
-    className="fixed inset-0 z-30 flex items-center justify-center p-4 bg-[#080607]/80"
+    className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-[#080607]/80"
     role="dialog"
     aria-modal="true"
     aria-label="Tạm dừng"
   >
-    <div className="w-full max-w-sm bamboo-scroll-bg pixel-frame p-6 text-center">
+    <div className="w-full max-w-sm max-h-[92dvh] overflow-y-auto mobile-modal-scroll bamboo-scroll-bg pixel-frame p-5 sm:p-6 text-center">
       <h2 className="font-display font-bold text-2xl tracking-[0.14em] text-[#f2e2c9] mb-1">
         TẠM DỪNG
       </h2>
-      <p className="text-xs text-[#b5a289] mb-6">Điện Phán Xét &amp; Đáy Sông Vong Xuyên</p>
+      <p className="text-xs text-[#b5a289] mb-5 sm:mb-6">Điện Phán Xét &amp; Đáy Sông Vong Xuyên</p>
       <div className="flex flex-col gap-2.5">
         <button
           type="button"
           onClick={onResume}
-          className="w-full py-2.5 bg-[#7a161e] hover:bg-[#961c26] border border-[#c9973e] text-sm font-display font-bold tracking-wider text-[#fff2dc] cursor-pointer"
+          className="w-full min-h-[44px] py-2.5 bg-[#7a161e] hover:bg-[#961c26] border border-[#c9973e] text-sm font-display font-bold tracking-wider text-[#fff2dc] cursor-pointer"
         >
           Tiếp Tục Chiến Đấu
         </button>
         <button
           type="button"
           onClick={onRestart}
-          className="w-full py-2.5 bg-[#211a14] hover:bg-[#30251c] border border-[#6e5236] text-sm font-semibold text-[#e8d9c3] cursor-pointer"
+          className="w-full min-h-[44px] py-2.5 bg-[#211a14] hover:bg-[#30251c] border border-[#6e5236] text-sm font-semibold text-[#e8d9c3] cursor-pointer"
         >
           Chơi Lại Từ Đầu
         </button>
         <button
           type="button"
           onClick={onTitle}
-          className="w-full py-2.5 bg-[#17120e] hover:bg-[#241c16] border border-[#4a392c] text-xs font-semibold text-[#bda88d] cursor-pointer"
+          className="w-full min-h-[44px] py-2.5 bg-[#17120e] hover:bg-[#241c16] border border-[#4a392c] text-xs font-semibold text-[#bda88d] cursor-pointer"
         >
           Về Màn Hình Chính
         </button>
@@ -139,7 +139,7 @@ export const OutcomeModal: React.FC<OutcomeModalProps> = ({
           : 'Hồn phách tan biến'
       }
     >
-      <div className="w-full max-w-md bamboo-scroll-bg pixel-frame p-7 text-center">
+      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto mobile-modal-scroll bamboo-scroll-bg pixel-frame p-5 sm:p-7 text-center">
         <h2
           className={`font-display font-extrabold text-2xl md:text-3xl tracking-[0.12em] mb-2 ${
             isVictory ? 'text-[#f5c762]' : 'text-[#d92632]'
@@ -273,7 +273,7 @@ export const PoetryStatueModal: React.FC<PoetryStatueModalProps> = ({ onClose })
         <span className="w-2.5 h-4 bg-[#89a9cc] border border-[#1a2230]" aria-hidden="true" />
       </div>
 
-      <div className="bamboo-scroll-bg pixel-frame px-7 py-7 bg-[#0d1017]/96 border border-[#5a7391] text-center shadow-[0_14px_42px_rgba(0,0,0,0.92)]">
+      <div className="bamboo-scroll-bg pixel-frame px-5 py-5 sm:px-7 sm:py-7 max-h-[84dvh] overflow-y-auto mobile-modal-scroll bg-[#0d1017]/96 border border-[#5a7391] text-center shadow-[0_14px_42px_rgba(0,0,0,0.92)]">
         <div className="flex items-center justify-center gap-3 mb-2">
           <span className="h-[1px] w-10 bg-[#5d7a9e]" aria-hidden="true" />
           <span className="text-[10px] font-display font-bold tracking-[0.28em] text-[#9ec4eb] uppercase">

@@ -3,12 +3,14 @@ import {
   ARMOR_DEFINITIONS,
   ARMOR_ORDER,
   ARMOR_UPGRADE_TIERS,
-  BLACKSMITH_DIALOGUE_ENTRIES,
   BLACKSMITH_EMBER_UNKNOWN_REPLY,
   BLACKSMITH_MAX_UPGRADE_LEVEL,
+  BOSS_ARMOR_ORDER,
   BOSS_ASH_DEFINITIONS,
   BOSS_ASH_ORDER,
   BOSS_ASH_TRANSMUTATIONS,
+  getDynamicBlacksmithDialogues,
+  getDynamicBlacksmithGreeting,
   INFUSION_EMBER_DEFINITIONS,
   INFUSION_EMBER_ORDER,
   RANGED_WEAPON_DEFINITIONS,
@@ -45,12 +47,14 @@ import {
   UpgradeMaterialId,
   WeaponId,
   WeaponInfusionId,
+  WorldState,
 } from '../game/types';
 import { ItemPreviewCanvas } from './ItemPreviewCanvas';
 
 interface BlacksmithModalProps {
   inventory: InventoryState;
   blacksmithTalked: boolean;
+  worldState?: WorldState;
   onTalkBlacksmith: () => { unlockedJustNow: boolean };
   onForgeWeapon: (weaponId: WeaponId) => boolean;
   onForgeArmor: (armorId: ArmorId) => boolean;
@@ -81,6 +85,7 @@ type ShopFilter = 'all' | 'dai_viet' | 'ngoai_bang' | 'vien_chien';
 export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
   inventory,
   blacksmithTalked,
+  worldState,
   onTalkBlacksmith,
   onForgeWeapon,
   onForgeArmor,
@@ -167,41 +172,50 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
   });
   const filteredRangedShop =
     shopFilter === 'all' || shopFilter === 'vien_chien' ? SHOP_RANGED_ORDER : [];
+  const dynamicDialogues = getDynamicBlacksmithDialogues(worldState);
+  const safeDialogueIdx = dialogueIdx % Math.max(1, dynamicDialogues.length);
+  const activeDialogueEntry = dynamicDialogues[safeDialogueIdx] ?? dynamicDialogues[0];
+  const dynamicGreeting = getDynamicBlacksmithGreeting(worldState);
+  const defeatedBosses = worldState?.defeatedBosses ?? [];
+  const unlockedBossArmors = BOSS_ARMOR_ORDER.filter((aid) => {
+    const reqBoss = ARMOR_DEFINITIONS[aid].requiredBoss;
+    return !reqBoss || defeatedBosses.includes(reqBoss) || inventory.ownedArmors.includes(aid);
+  });
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center p-4 md:p-6 bg-[#080607]/84"
+      className="fixed inset-0 z-30 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-[#080607]/84"
       role="dialog"
       aria-modal="true"
       aria-label="Lò Rèn Lão Tượng Thần — Đền Tản Viên"
       data-testid="blacksmith-modal"
     >
-      <div className="w-full max-w-5xl flex flex-col">
+      <div className="w-full max-w-5xl max-h-[96dvh] flex flex-col">
         {/* Top Bamboo Scroll Roller */}
-        <div className="bamboo-roller h-4 w-[102%] -ml-[1%] border border-[#24160b] relative flex items-center justify-between px-3">
-          <span className="w-3 h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
-          <span className="w-3 h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
+        <div className="bamboo-roller h-3 sm:h-4 w-[102%] -ml-[1%] border border-[#24160b] relative flex items-center justify-between px-3 shrink-0">
+          <span className="w-3 h-4 sm:h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
+          <span className="w-3 h-4 sm:h-5 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
         </div>
 
         {/* Main Forge Scroll Body */}
-        <div className="bamboo-scroll-bg pixel-frame px-5 py-4 md:px-7 md:py-5 max-h-[84vh] overflow-y-auto bronze-scroll">
+        <div className="bamboo-scroll-bg pixel-frame px-3.5 py-3 sm:px-5 sm:py-4 md:px-7 md:py-5 max-h-[86dvh] overflow-y-auto bronze-scroll mobile-modal-scroll">
           {/* Header */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#59432d] pb-3 mb-4">
-            <div>
+          <div className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 border-b border-[#59432d] pb-2.5 sm:pb-3 mb-3 sm:mb-4">
+            <div className="min-w-0">
               <div className="text-[10px] font-semibold tracking-[0.2em] uppercase text-[#e6b355]">
                 THÁNH ĐỊA ĐỀN TẢN VIÊN · BẾP LỬA TỨ BẤT TỬ
               </div>
-              <h2 className="font-display font-bold text-xl md:text-2xl tracking-[0.1em] text-[#f7e5c6] mt-0.5">
+              <h2 className="font-display font-bold text-lg sm:text-xl md:text-2xl tracking-[0.1em] text-[#f7e5c6] mt-0.5">
                 LÒ RÈN LÃO TƯỢNG THẦN
               </h2>
               <p className="text-xs text-[#bfa98c] mt-0.5 italic">
-                &ldquo;Thần thiết chạm búa rèn mới tỉnh giấc, tàn tro yêu ma vào lò lửa mới hóa thần binh.&rdquo;
+                &ldquo;{dynamicGreeting}&rdquo;
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 bg-[#3d171a] hover:bg-[#572024] border border-[#9e733b] text-xs font-semibold text-[#f5e7d0] cursor-pointer whitespace-nowrap shrink-0"
+              className="min-h-[42px] px-4 py-2 bg-[#3d171a] hover:bg-[#572024] border border-[#9e733b] text-xs font-semibold text-[#f5e7d0] cursor-pointer whitespace-nowrap shrink-0"
             >
               Rời Lò Rèn [Esc]
             </button>
@@ -316,7 +330,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                   : 'bg-[#1a1410] border-[#4d3a2a] text-[#bda88d] hover:text-[#f2e2c9] hover:border-[#8c6943]'
               }`}
             >
-              Mua Giáp Trụ (4)
+              Mua Giáp Trụ ({SHOP_ARMOR_ORDER.length + unlockedBossArmors.length})
             </button>
             <button
               type="button"
@@ -383,27 +397,27 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                       LÃO TƯỢNG THẦN · TRUYỀN THUYẾT &amp; LỜI DẶN
                     </div>
                     <h3 className="font-display font-bold text-base md:text-lg text-[#f7e3bd] mt-0.5">
-                      {BLACKSMITH_DIALOGUE_ENTRIES[dialogueIdx].title}
+                      {activeDialogueEntry.title}
                     </h3>
                   </div>
                   <span className="font-mono-num text-xs text-[#cbb89e] shrink-0">
-                    Lời kể {dialogueIdx + 1}/{BLACKSMITH_DIALOGUE_ENTRIES.length}
+                    Lời kể {safeDialogueIdx + 1}/{dynamicDialogues.length}
                   </span>
                 </div>
 
                 <p className="text-sm text-[#efe2cc] leading-relaxed italic min-h-[4.5rem]">
-                  &ldquo;{BLACKSMITH_DIALOGUE_ENTRIES[dialogueIdx].text}&rdquo;
+                  &ldquo;{activeDialogueEntry.text}&rdquo;
                 </p>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#3b2c20]">
                   <div className="flex items-center gap-1.5">
-                    {BLACKSMITH_DIALOGUE_ENTRIES.map((entry, idx) => (
+                    {dynamicDialogues.map((entry, idx) => (
                       <button
                         key={entry.title}
                         type="button"
                         onClick={() => setDialogueIdx(idx)}
                         className={`px-2 py-0.5 font-mono-num text-[11px] border cursor-pointer transition-colors ${
-                          dialogueIdx === idx
+                          safeDialogueIdx === idx
                             ? 'bg-[#6e1a21] border-[#e0b865] text-[#fff4db]'
                             : 'bg-[#1a1410] border-[#4d3a2a] text-[#a8947d] hover:text-[#f2e2c9]'
                         }`}
@@ -415,7 +429,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                   <button
                     type="button"
                     onClick={() =>
-                      setDialogueIdx((prev) => (prev + 1) % BLACKSMITH_DIALOGUE_ENTRIES.length)
+                      setDialogueIdx((prev) => (prev + 1) % Math.max(1, dynamicDialogues.length))
                     }
                     className="px-4 py-1.5 bg-[#7a161e] hover:bg-[#991c26] border border-[#e0b865] text-xs font-display font-bold tracking-wider text-[#fff4db] cursor-pointer"
                   >
@@ -722,7 +736,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                       Khảm Nguyên Tố Lên Binh Khí
                     </h3>
                     <p className="text-[11px] text-[#bfa98c] mt-0.5">
-                      Chọn binh khí cần tôi luyện rồi chọn nguyên tố khắc chế đối thủ. Có thể đổi nguyên tố hoặc gỡ khảm bất cứ lúc nào.
+                      Chọn binh khí cần tôi luyện rồi dẫn khí ngũ hành nhập vào sống thép. Có thể đổi nguyên tố hoặc gỡ khảm bất cứ lúc nào.
                     </p>
                   </div>
                 </div>
@@ -842,7 +856,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                                 <p className="text-[11px] text-[#e0cdb3] mt-1 leading-snug">
                                   {def.shortEffect}.
                                 </p>
-                                <p className="text-[10px] text-[#b39f86] mt-1">
+                                <p className="text-[10px] text-[#b39f86] italic mt-1">
                                   {def.strongAgainstLabel}
                                 </p>
                               </div>
@@ -1182,6 +1196,111 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                   );
                 })}
               </div>
+
+              {/* Boss & Mini-Boss Signature Armor Collection */}
+              <div className="mt-3 pt-3 border-t border-[#59432d] flex flex-col gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-semibold tracking-[0.18em] uppercase text-[#e6b355]">
+                      CHIẾN GIÁP TRÙM ĐÃ HẠ · MỞ KHÓA THEO CHIẾN CÔNG
+                    </div>
+                    <p className="text-[11px] text-[#bfa98c] mt-0.5">
+                      Mỗi khi một cường địch nơi Âm Ti hay Trầm Thủy bị khuất phục, Lão Tượng Thần dựa theo dấu tích giáp trụ xưa mà rèn lại y phục mang khí chất kẻ bại trận.
+                    </p>
+                  </div>
+                  <span className="font-mono-num text-[11px] text-[#f5c762] shrink-0">
+                    Đã mở khóa: {unlockedBossArmors.length}/{BOSS_ARMOR_ORDER.length}
+                  </span>
+                </div>
+
+                {unlockedBossArmors.length === 0 ? (
+                  <div className="p-4 bg-[#140f0c] border border-dashed border-[#5c432c] text-xs text-[#a8947d] italic text-center">
+                    Chưa có chiến tích thủ lĩnh nào được ghi vào sổ lò rèn. Hãy hạ gục các Trùm và Tướng Lĩnh trên hành trình để mở khóa giáp trụ độc bản của chúng.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {unlockedBossArmors.map((aid) => {
+                      const adef = ARMOR_DEFINITIONS[aid];
+                      const price = adef.price ?? 2000;
+                      const owned = inventory.ownedArmors.includes(aid);
+                      const equipped = inventory.equippedArmor === aid;
+                      const canAfford = inventory.honPhach >= price;
+                      const meetsEnd = canEquipArmor(aid, inventory.attributes.endurance).ok;
+                      const aLv = owned ? getItemUpgradeLevel(inventory, aid) : 0;
+
+                      return (
+                        <div
+                          key={aid}
+                          className="p-3 bg-[#1d1410] border-2 border-[#8c6438] flex flex-col justify-between gap-2.5 shadow-[inset_0_0_16px_rgba(217,164,65,0.08)]"
+                        >
+                          <div className="flex items-start gap-3">
+                            <div className="p-0.5 bg-[#120d0b] border border-[#e0b865] shrink-0">
+                              <ItemPreviewCanvas itemId={aid} size={60} itemLevel={aLv} />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] uppercase tracking-[0.12em] text-[#e6bc70] truncate">
+                                  {adef.bossOriginLabel ?? adef.weightClass}
+                                </span>
+                                <span className="font-mono-num text-xs font-bold text-[#f5c762] shrink-0">
+                                  {owned ? 'Đã Sở Hữu' : `${price} Hồn`}
+                                </span>
+                              </div>
+                              <div className="font-display font-bold text-sm text-[#fff0cc] mt-0.5 truncate">
+                                {adef.name}
+                                {aLv > 0 ? ` +${aLv}` : ''}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono-num mt-1">
+                                <span className="text-[#c7b397]">{adef.weightClass}</span>
+                                <span className={meetsEnd ? 'text-[#9ce0ad]' : 'text-[#ff9c66] font-bold'}>
+                                  · YC Bền Bỉ: {adef.enduranceRequired}
+                                  {!meetsEnd ? ' (Quá Tải)' : ''}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-[#e8d5b8] mt-1 leading-snug">
+                                {adef.description}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#473322]">
+                            <span className="text-[10px] text-[#bfa98c] italic truncate flex-1">
+                              {adef.lore}
+                            </span>
+                            {owned ? (
+                              equipped ? (
+                                <span className="font-mono-num text-xs font-bold text-[#9ce0ad] shrink-0">
+                                  Đang Mặc
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => onEquipArmor(aid)}
+                                  className="px-3 py-1 bg-[#6e4a20] hover:bg-[#8a5d29] border border-[#e0b865] text-xs font-display font-bold text-[#fff6e3] cursor-pointer shrink-0"
+                                >
+                                  {meetsEnd ? 'Trang Bị' : 'Mặc (Quá Tải)'}
+                                </button>
+                              )
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={!canAfford}
+                                onClick={() => onBuyArmor(aid)}
+                                className={`px-3 py-1.5 border text-xs font-display font-bold tracking-wider whitespace-nowrap shrink-0 ${
+                                  canAfford
+                                    ? 'bg-[#7a161e] hover:bg-[#991c26] border-[#e0b865] text-[#fff4db] cursor-pointer'
+                                    : 'bg-[#14100e] border-[#3d3026] text-[#706154] cursor-not-allowed'
+                                }`}
+                              >
+                                Mua ({price})
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -1314,6 +1433,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
 
               {BOSS_ASH_ORDER.map((ashKey) => {
                 const recipe = BOSS_ASH_TRANSMUTATIONS[ashKey];
+                if (!recipe) return null;
                 const ashDef = BOSS_ASH_DEFINITIONS[recipe.ashId];
                 const ashOwned = inventory.bossAshes?.[recipe.ashId] ?? 0;
                 const wdef = WEAPON_DEFINITIONS[recipe.weaponId];

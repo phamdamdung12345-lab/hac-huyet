@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BlacksmithModal } from './components/BlacksmithModal';
 import { FerrymanModal } from './components/FerrymanModal';
 import { GameHud } from './components/GameHud';
 import { InventoryModal } from './components/InventoryModal';
+import { MobileControls } from './components/MobileControls';
+import { NpcMusicianModal } from './components/NpcMusicianModal';
 import {
   DeathBannerOverlay,
   GuideModal,
@@ -10,11 +12,13 @@ import {
   PauseModal,
   PoetryStatueModal,
 } from './components/Overlays';
+import { OfflineIndicator } from './components/PWAInstallButton';
 import { ShrineModal } from './components/ShrineModal';
 import { TitleScreen } from './components/TitleScreen';
 import { TutorialCardModal } from './components/TutorialCardModal';
 import { GameEngine } from './game/engine';
 import { FerrymanGoodId } from './game/rules';
+import { useMobileDetect } from './hooks/useMobileDetect';
 import {
   ArmorId,
   BossAshId,
@@ -84,6 +88,35 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const [hud, setHud] = useState<HudSnapshot | null>(null);
+  const { isMobileDevice, isPortrait } = useMobileDetect();
+  const [manualTouchOverride, setManualTouchOverride] = useState<boolean | null>(null);
+  const showTouchControls =
+    manualTouchOverride !== null ? manualTouchOverride : isMobileDevice;
+
+  const handleMoveAxis = useCallback((dir: -1 | 0 | 1, dropDown: boolean) => {
+    engineRef.current?.setVirtualAxis(dir, dropDown);
+  }, []);
+  const handleJump = useCallback((pressed: boolean) => {
+    engineRef.current?.triggerVirtualJump(pressed);
+  }, []);
+  const handleAttack = useCallback((pressed: boolean) => {
+    engineRef.current?.triggerVirtualAttack(pressed);
+  }, []);
+  const handleHeavyAttack = useCallback(() => {
+    engineRef.current?.triggerVirtualHeavyAttack();
+  }, []);
+  const handleDeflect = useCallback((pressed: boolean) => {
+    engineRef.current?.triggerVirtualDeflect(pressed);
+  }, []);
+  const handleDash = useCallback(() => {
+    engineRef.current?.triggerVirtualDash();
+  }, []);
+  const handleGrapple = useCallback(() => {
+    engineRef.current?.triggerVirtualGrapple();
+  }, []);
+  const handleInteract = useCallback(() => {
+    engineRef.current?.triggerVirtualInteract();
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -160,7 +193,8 @@ export default function App() {
         rawMap === 'crypt' ||
         rawMap === 'act2_tan_vien' ||
         rawMap === 'act2_tram_thuy' ||
-        rawMap === 'act2_bach_dang'
+        rawMap === 'act2_bach_dang' ||
+        rawMap === 'act2_thach_cam_dong'
           ? rawMap
           : undefined;
       if (rawX !== null || parsedMap !== undefined) {
@@ -187,7 +221,7 @@ export default function App() {
   return (
     <main
       data-phase={hud?.phase ?? 'boot'}
-      className="relative w-screen h-screen overflow-hidden bg-[#0b090a] flex items-center justify-center"
+      className="relative w-screen h-[100dvh] overflow-hidden bg-[#0b090a] flex items-center justify-center mobile-touch-surface"
     >
       {/* Isolated Pixel-Art Canvas Viewport */}
       <div className="relative w-full h-full flex items-center justify-center bg-[#080607]">
@@ -204,6 +238,7 @@ export default function App() {
       {hud?.phase === 'title' && (
         <TitleScreen
           saveSummary={hud.saveSummary}
+          isMobileDevice={isMobileDevice}
           onContinue={() => window.continueFromSave()}
           onStartNew={() => window.startGame()}
           onResetAct1={() => window.resetAct1(true)}
@@ -232,9 +267,9 @@ export default function App() {
             <button
               type="button"
               onClick={() => engineRef.current?.skipCutscene()}
-              className="pointer-events-auto px-3 py-1 bg-[#1b1210]/90 hover:bg-[#331c18] border border-[#8c6438] text-xs font-semibold text-[#f2dfc2] cursor-pointer tracking-wider"
+              className="pointer-events-auto min-h-[40px] px-3.5 py-1.5 bg-[#1b1210]/90 hover:bg-[#331c18] border border-[#8c6438] text-xs font-semibold text-[#f2dfc2] cursor-pointer tracking-wider"
             >
-              [Space] Bỏ Qua
+              {isMobileDevice ? 'Bỏ Qua' : '[Space] Bỏ Qua'}
             </button>
           </div>
 
@@ -317,13 +352,19 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => engineRef.current?.advanceCutscene()}
-                    className="pointer-events-auto text-xs font-semibold text-[#f5c762] hover:text-[#ffe49e] tracking-wider cursor-pointer px-3 py-1 border border-[#6e502f] bg-[#1a120e]"
+                    className="pointer-events-auto min-h-[40px] text-xs font-semibold text-[#f5c762] hover:text-[#ffe49e] tracking-wider cursor-pointer px-4 py-1.5 border border-[#6e502f] bg-[#1a120e]"
                   >
                     {hud.cutscene.lineIndex + 1 < hud.cutscene.totalLines
-                      ? '[E] Tiếp Tục'
+                      ? isMobileDevice
+                        ? 'Tiếp Tục'
+                        : '[E] Tiếp Tục'
                       : hud.cutscene.kind === 'thuy_tinh_intro'
-                        ? '[E] Ứng Chiến Thủy Tinh'
-                        : '[E] Rút Huyết Linh Đao'}
+                        ? isMobileDevice
+                          ? 'Ứng Chiến Thủy Tinh'
+                          : '[E] Ứng Chiến Thủy Tinh'
+                        : isMobileDevice
+                          ? 'Rút Huyết Linh Đao'
+                          : '[E] Rút Huyết Linh Đao'}
                   </button>
                 </div>
               </div>
@@ -332,27 +373,49 @@ export default function App() {
         </div>
       )}
 
-      {/* Active Gameplay HUD (hidden during Title, Cutscene, Dying, Shrine, Blacksmith, and Ferryman) */}
+      {/* Active Gameplay HUD (hidden during Title, Cutscene, Dying, Shrine, Blacksmith, Ferryman, and Musician) */}
       {hud &&
         hud.phase !== 'title' &&
         hud.phase !== 'shrine' &&
         hud.phase !== 'blacksmith' &&
         hud.phase !== 'ferryman' &&
+        hud.phase !== 'musician' &&
         hud.phase !== 'cutscene' &&
         hud.phase !== 'dying' && (
         <GameHud
           hud={hud}
+          isMobileDevice={isMobileDevice}
+          showTouchControls={showTouchControls}
+          onToggleTouchControls={() =>
+            setManualTouchOverride((prev) => !(prev !== null ? prev : isMobileDevice))
+          }
           onToggleInventory={() => window.toggleInventory()}
           onToggleMute={() => engineRef.current?.toggleMute()}
           onCycleBgmVolume={() => engineRef.current?.cycleBgmVolume()}
           onTogglePause={() => engineRef.current?.togglePause()}
           onAdvanceDialogue={() => engineRef.current?.advanceDialogue()}
           onDismissDialogue={() => engineRef.current?.dismissDialogue()}
+          onDrinkGourd={() => engineRef.current?.drinkGourd()}
           onUseActiveQuickItem={() => window.useActiveQuickItem()}
           onCycleQuickItem={() => window.cycleQuickItem()}
           onFireFlintlock={() => engineRef.current?.fireFlintlock()}
           onCastSpell={() => engineRef.current?.castSpell()}
           onCycleSpell={() => window.cycleSpell()}
+        />
+      )}
+
+      {/* High-Contrast Multi-Touch Virtual Controls (Auto-hidden 100% on Desktop unless manually toggled) */}
+      {showTouchControls && hud?.phase === 'playing' && (
+        <MobileControls
+          hud={hud}
+          onMoveAxis={handleMoveAxis}
+          onJump={handleJump}
+          onAttack={handleAttack}
+          onHeavyAttack={handleHeavyAttack}
+          onDeflect={handleDeflect}
+          onDash={handleDash}
+          onGrapple={handleGrapple}
+          onInteract={handleInteract}
         />
       )}
 
@@ -400,6 +463,7 @@ export default function App() {
         <BlacksmithModal
           inventory={hud.inventory}
           blacksmithTalked={Boolean(hud.blacksmithTalked)}
+          worldState={hud.worldState}
           onTalkBlacksmith={() => window.talkToBlacksmith()}
           onForgeWeapon={(weaponId) => window.forgeWeaponAtBlacksmith(weaponId)}
           onForgeArmor={(armorId) => window.forgeArmorAtBlacksmith(armorId)}
@@ -422,17 +486,31 @@ export default function App() {
       {hud?.phase === 'ferryman' && (
         <FerrymanModal
           inventory={hud.inventory}
+          worldState={hud.worldState}
           onBuyGood={(goodId) => window.buyFerrymanGoods(goodId)}
           onEquipArmor={(armorId) => window.equipArmor(armorId)}
           onClose={() => engineRef.current?.closeFerryman()}
         />
       )}
 
-      {/* Subtle Toast during Shrine rest, Blacksmith forge, Ferryman trade, or Inventory equip feedback */}
+      {/* Nhạc Sư Mạc Thanh Âm — Cổ Nhạc Quán, Bí Thuật & Đàm Đạo */}
+      {hud?.phase === 'musician' && (
+        <NpcMusicianModal
+          inventory={hud.inventory}
+          jukeboxTrack={hud.jukeboxTrack ?? null}
+          worldState={hud.worldState}
+          onBuyGood={(goodId) => engineRef.current?.buyMusicianGoods(goodId) ?? false}
+          onSelectTrack={(trackId) => engineRef.current?.selectJukeboxTrack(trackId)}
+          onClose={() => engineRef.current?.closeMusician()}
+        />
+      )}
+
+      {/* Subtle Toast during Shrine rest, Blacksmith forge, Ferryman trade, Musician, or Inventory equip feedback */}
       {(hud?.phase === 'shrine' ||
         hud?.phase === 'inventory' ||
         hud?.phase === 'blacksmith' ||
-        hud?.phase === 'ferryman') &&
+        hud?.phase === 'ferryman' ||
+        hud?.phase === 'musician') &&
         hud.toast && (
         <div
           key={hud.toast.id}
@@ -521,6 +599,42 @@ export default function App() {
           aria-hidden="true"
         />
       )}
+
+      {/* Clean Landscape-Orientation Prompt on Portrait Mobile Devices */}
+      {isMobileDevice && isPortrait && (
+        <div
+          data-testid="portrait-orientation-prompt"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Yêu cầu xoay ngang màn hình"
+          className="fixed inset-0 z-[60] bg-[#0b0809]/96 flex flex-col items-center justify-center p-6 text-center mobile-touch-surface"
+        >
+          <div className="max-w-sm w-full bamboo-scroll-bg pixel-frame px-6 py-8 border-2 border-[#c49648] flex flex-col items-center gap-4">
+            <div className="w-16 h-16 rounded-full bg-[#1f1510] border-2 border-[#d4a44a] flex items-center justify-center shadow-[0_0_24px_rgba(212,164,74,0.35)]">
+              <svg
+                viewBox="0 0 24 24"
+                className="w-9 h-9 text-[#f5c762]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                aria-hidden="true"
+              >
+                <rect x="6" y="3" width="12" height="18" rx="2" transform="rotate(90 12 12)" />
+                <path d="M18 11.5v1" strokeWidth="2.4" strokeLinecap="round" />
+                <path d="M4 5.5A8.5 8.5 0 0 1 13.5 3" strokeDasharray="2 2" />
+                <path d="M12 1.8l2.2 1.2-1.2 2.2" />
+              </svg>
+            </div>
+            <h2 className="font-display font-bold text-lg tracking-[0.12em] text-[#f5e6cf]">
+              XOAY NGANG MÀN HÌNH
+            </h2>
+            <p className="text-sm text-[#e0d2be] leading-relaxed">
+              Vui lòng xoay ngang màn hình điện thoại để trải nghiệm Huyết Lệ Nam Thiên tốt nhất
+            </p>
+          </div>
+        </div>
+      )}
+      <OfflineIndicator />
     </main>
   );
 }
