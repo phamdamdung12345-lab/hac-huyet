@@ -219,3 +219,10 @@
   box-shadow: 0 0 6px rgba(201, 155, 86, 0.5);
 }
 
+/* Suppress injected Netlify preview drawer / widget overlays if present */
+iframe[src*="netlify"],
+#netlify-identity-widget,
+[data-netlify-deploy-id] {
+  display: none !important;
+}
+

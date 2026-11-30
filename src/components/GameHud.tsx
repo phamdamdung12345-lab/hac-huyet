@@ -107,18 +107,28 @@ export const GameHud: React.FC<GameHudProps> = ({
   const activeSpellSlotIdx = equippedSpellId ? equippedSpellsList.indexOf(equippedSpellId) : -1;
 
   const isTouchUi = showTouchControls || isMobileDevice;
+  const compactHud = isMobileDevice;
+  const mobileHpBarWidth = compactHud ? Math.round(hpBarWidth * 0.68) : hpBarWidth;
+  const mobileStamBarWidth = compactHud ? Math.round(stamBarWidth * 0.68) : stamBarWidth;
+  const mobileManaBarWidth = compactHud ? Math.round(manaBarWidth * 0.68) : manaBarWidth;
 
   return (
     <div
       className={`fixed inset-0 z-10 pointer-events-none flex flex-col justify-between ${
-        isTouchUi ? 'p-2.5 sm:p-4' : 'p-4 md:p-5'
+        compactHud ? 'p-1.5' : isTouchUi ? 'p-2.5 sm:p-4' : 'p-4 md:p-5'
       }`}
       style={
         isTouchUi
           ? {
-              paddingLeft: 'max(10px, env(safe-area-inset-left))',
-              paddingRight: 'max(10px, env(safe-area-inset-right))',
-              paddingTop: 'max(10px, env(safe-area-inset-top))',
+              paddingLeft: compactHud
+                ? 'max(8px, env(safe-area-inset-left))'
+                : 'max(10px, env(safe-area-inset-left))',
+              paddingRight: compactHud
+                ? 'max(8px, env(safe-area-inset-right))'
+                : 'max(10px, env(safe-area-inset-right))',
+              paddingTop: compactHud
+                ? 'max(6px, env(safe-area-inset-top))'
+                : 'max(10px, env(safe-area-inset-top))',
             }
           : undefined
       }
@@ -163,11 +173,11 @@ export const GameHud: React.FC<GameHudProps> = ({
       )}
 
       {/* TOP ROW: Left Vitals | Center Elite/Boss Bar | Right Zone & Utility Controls */}
-      <div className="relative z-10 flex items-start justify-between gap-4">
+      <div className={`relative z-10 flex items-start justify-between ${compactHud ? 'gap-2' : 'gap-4'}`}>
         {/* Top-Left Vitals, Gourd & Alchemy Quick-Slot Cluster */}
-        <div className="flex items-start gap-3">
+        <div className={`flex items-start ${compactHud ? 'gap-2' : 'gap-3'}`}>
           {/* Bình Hồ Lô SVG Socket + Tappable Quick-Item & Spell Slots */}
-          <div className="flex items-start gap-1.5 pointer-events-auto mobile-touch-surface">
+          <div className={`flex items-start ${compactHud ? 'gap-1' : 'gap-1.5'} pointer-events-auto mobile-touch-surface`}>
             <button
               type="button"
               tabIndex={-1}
@@ -176,7 +186,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                 onDrinkGourd?.();
               }}
               title="Uống Bình Hồ Lô [R]"
-              className={`relative flex flex-col items-center justify-center w-14 h-16 min-w-[52px] min-h-[60px] bg-[#181210]/92 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0 transition-transform active:scale-95 cursor-pointer ${
+              className={`relative flex flex-col items-center justify-center ${
+                compactHud
+                  ? 'w-10 h-11 min-w-[40px] min-h-[44px]'
+                  : 'w-14 h-16 min-w-[52px] min-h-[60px]'
+              } bg-[#181210]/92 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0 transition-transform active:scale-95 cursor-pointer ${
                 isTouchUi
                   ? hud.gourdCharges > 0
                     ? 'border-[#d4a248] ring-1 ring-[#f5c762]/35 hover:bg-[#291e17]'
@@ -185,7 +199,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               }`}
               aria-label={`Uống Bình Hồ Lô, còn ${hud.gourdCharges} trên ${hud.maxGourdCharges} ngụm`}
             >
-              <svg viewBox="0 0 32 36" className="w-8 h-9" aria-hidden="true">
+              <svg
+                viewBox="0 0 32 36"
+                className={compactHud ? 'w-5 h-6' : 'w-8 h-9'}
+                aria-hidden="true"
+              >
                 {/* Cork & top bulb */}
                 <rect x="13" y="2" width="6" height="4" fill="#c9973e" />
                 <circle cx="16" cy="11" r="5" fill="#7a4e26" stroke="#1a110b" strokeWidth="1.5" />
@@ -199,7 +217,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 )}
               </svg>
               <div className="flex items-baseline gap-1 -mt-0.5">
-                <span className="font-mono-num text-xs font-bold text-[#f5e6cf]">
+                <span className={`font-mono-num font-bold text-[#f5e6cf] ${compactHud ? 'text-[10px]' : 'text-xs'}`}>
                   {hud.gourdCharges}/{hud.maxGourdCharges}
                 </span>
                 {!isTouchUi && <span className="font-mono-num text-[10px] text-[#c9973e]">[R]</span>}
@@ -207,7 +225,7 @@ export const GameHud: React.FC<GameHudProps> = ({
             </button>
 
             {/* Single Dark Souls-Style Active Quick-Item Belt Slot ([1] Use / [2] Cycle) */}
-            <div className="flex flex-col gap-1 shrink-0" data-testid="alchemy-quick-slots">
+            <div className="flex flex-col gap-0.5 shrink-0" data-testid="alchemy-quick-slots">
               <button
                 key={`${activeConsumableId ?? 'empty'}-${hud.quickSlotSwapSeq}`}
                 type="button"
@@ -226,7 +244,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                     ? `${activeConsumableDef.name} còn ${activeConsumableQty}, phím 1 để dùng`
                     : 'Ngăn vật phẩm bỏ túi trống'
                 }
-                className={`relative w-14 h-16 min-w-[52px] min-h-[60px] flex flex-col items-center justify-between py-1 px-1 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
+                className={`relative ${
+                  compactHud
+                    ? 'w-10 h-11 min-w-[40px] min-h-[44px] py-0.5 px-0.5'
+                    : 'w-14 h-16 min-w-[52px] min-h-[60px] py-1 px-1'
+                } flex flex-col items-center justify-between border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
                   activeConsumableId
                     ? isTouchUi
                       ? 'bg-[#1a1310]/94 hover:bg-[#2a1f18] border-[#d4a248] ring-1 ring-[#f5c762]/30 text-[#f5e6cf] cursor-pointer'
@@ -235,17 +257,21 @@ export const GameHud: React.FC<GameHudProps> = ({
                 }`}
               >
                 <div className="w-full flex items-center justify-between leading-none px-0.5">
-                  <span className="font-mono-num text-[9px] font-bold text-[#f5c762]">[1]</span>
+                  <span className={`font-mono-num font-bold text-[#f5c762] ${compactHud ? 'text-[7.5px]' : 'text-[9px]'}`}>
+                    [1]
+                  </span>
                   {activeConsumableId && (
-                    <span className="font-mono-num text-[10px] font-bold text-[#fff2d6]">
+                    <span className={`font-mono-num font-bold text-[#fff2d6] ${compactHud ? 'text-[8px]' : 'text-[10px]'}`}>
                       x{activeConsumableQty}
                     </span>
                   )}
                 </div>
                 {activeConsumableId ? (
-                  <ItemPreviewCanvas itemId={activeConsumableId} size={32} />
+                  <ItemPreviewCanvas itemId={activeConsumableId} size={compactHud ? 22 : 32} />
                 ) : (
-                  <span className="text-[10px] text-[#75675a] my-auto">Trống</span>
+                  <span className={`${compactHud ? 'text-[8px]' : 'text-[10px]'} text-[#75675a] my-auto`}>
+                    Trống
+                  </span>
                 )}
               </button>
               <button
@@ -257,7 +283,13 @@ export const GameHud: React.FC<GameHudProps> = ({
                 }}
                 title="Đổi vật phẩm nhanh [2]"
                 aria-label="Đổi vật phẩm bỏ túi bằng phím 2"
-                className={`w-14 ${isTouchUi ? 'min-h-[44px] text-[10px]' : 'h-5 text-[9px]'} flex items-center justify-center gap-1 border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                className={`${
+                  compactHud
+                    ? 'w-10 min-h-[26px] text-[8px] gap-0.5'
+                    : isTouchUi
+                      ? 'w-14 min-h-[44px] text-[10px] gap-1'
+                      : 'w-14 h-5 text-[9px] gap-1'
+                } flex items-center justify-center border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
                   ownedConsumables.length > 1
                     ? 'bg-[#1b1410]/94 hover:bg-[#2d2118] border-[#a87e44] text-[#f5c762] cursor-pointer'
                     : 'bg-[#120e0c]/75 border-[#382b22] text-[#7a6d60] cursor-default'
@@ -270,7 +302,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             {/* Active Spell Memory Slot Box ([3] Thi Triển Phép · [4] Đổi Phép) */}
             {equippedSpellId && equippedSpellDef && (
-              <div className="flex flex-col gap-1 shrink-0" data-testid="spell-quick-slot">
+              <div className="flex flex-col gap-0.5 shrink-0" data-testid="spell-quick-slot">
                 <button
                   key={`${equippedSpellId}-${hud.spellSwapSeq ?? 0}`}
                   type="button"
@@ -281,7 +313,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                   }}
                   title={`${equippedSpellDef.name} (${equippedSpellDef.manaCost} Linh Lực) — [3] Thi Triển Phép · [4] Đổi Phép`}
                   aria-label={`${equippedSpellDef.name}, phím 3 thi triển phép`}
-                  className={`relative w-14 h-16 min-w-[52px] min-h-[60px] flex flex-col items-center justify-between py-1 px-1 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
+                  className={`relative ${
+                    compactHud
+                      ? 'w-10 h-11 min-w-[40px] min-h-[44px] py-0.5 px-0.5'
+                      : 'w-14 h-16 min-w-[52px] min-h-[60px] py-1 px-1'
+                  } flex flex-col items-center justify-between border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
                     hud.spellCooldown > 0 || hud.mana < equippedSpellDef.manaCost
                       ? 'bg-[#17100e]/88 border-[#5c392d] text-[#9e8a80] cursor-pointer'
                       : isTouchUi
@@ -290,14 +326,16 @@ export const GameHud: React.FC<GameHudProps> = ({
                   }`}
                 >
                   <div className="w-full flex items-center justify-between leading-none px-0.5">
-                    <span className="font-mono-num text-[9px] font-bold text-[#ffaa5c]">[3]</span>
-                    <span className="font-mono-num text-[9px] font-bold text-[#9ac8f0]">
+                    <span className={`font-mono-num font-bold text-[#ffaa5c] ${compactHud ? 'text-[7.5px]' : 'text-[9px]'}`}>
+                      [3]
+                    </span>
+                    <span className={`font-mono-num font-bold text-[#9ac8f0] ${compactHud ? 'text-[7.5px]' : 'text-[9px]'}`}>
                       {hud.spellCooldown > 0
                         ? `${hud.spellCooldown.toFixed(1)}s`
                         : `${equippedSpellDef.manaCost}`}
                     </span>
                   </div>
-                  <ItemPreviewCanvas itemId={equippedSpellId} size={30} />
+                  <ItemPreviewCanvas itemId={equippedSpellId} size={compactHud ? 21 : 30} />
                   {/* INT Memory Slot Pips */}
                   <div className="flex items-center justify-center gap-0.5 w-full pb-0.5">
                     {Array.from({ length: spellSlotLimit }).map((_, idx) => {
@@ -308,10 +346,10 @@ export const GameHud: React.FC<GameHudProps> = ({
                           key={idx}
                           className={`h-1 transition-all ${
                             isActive
-                              ? 'w-3 bg-[#ffd27d]'
+                              ? 'w-2.5 bg-[#ffd27d]'
                               : hasSpell
-                                ? 'w-1.5 bg-[#c96f3b]'
-                                : 'w-1.5 bg-[#3d2d26]'
+                                ? 'w-1 bg-[#c96f3b]'
+                                : 'w-1 bg-[#3d2d26]'
                           }`}
                         />
                       );
@@ -327,7 +365,13 @@ export const GameHud: React.FC<GameHudProps> = ({
                   }}
                   title={`Đổi Phép Thuật [4] (${equippedSpellsList.length}/${spellSlotLimit} Ô Phép)`}
                   aria-label="Đổi phép thuật bằng phím 4"
-                  className={`w-14 ${isTouchUi ? 'min-h-[44px] text-[10px]' : 'h-5 text-[9px]'} flex items-center justify-center gap-1 border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
+                  className={`${
+                    compactHud
+                      ? 'w-10 min-h-[26px] text-[8px] gap-0.5'
+                      : isTouchUi
+                        ? 'w-14 min-h-[44px] text-[10px] gap-1'
+                        : 'w-14 h-5 text-[9px] gap-1'
+                  } flex items-center justify-center border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
                     equippedSpellsList.length > 1
                       ? 'bg-[#21130e]/95 hover:bg-[#361d14] border-[#d97736] text-[#ffbc80] cursor-pointer'
                       : 'bg-[#140e0c]/78 border-[#3d2b22] text-[#7d6c60] cursor-default'
@@ -341,22 +385,25 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
 
           {/* HP, Stamina, Mana (Dynamically Scaling Widths), Buffs, Trầm Luân */}
-          <div className="flex flex-col gap-2 items-start">
+          <div className={`flex flex-col ${compactHud ? 'gap-1' : 'gap-2'} items-start`}>
             {/* Sinh Lực (HP) */}
             <div
               className="transition-[width] duration-300 ease-out"
-              style={{ width: `${hpBarWidth}px`, maxWidth: '52vw' }}
+              style={{
+                width: `${mobileHpBarWidth}px`,
+                maxWidth: compactHud ? '34vw' : '52vw',
+              }}
             >
-              <div className="flex items-baseline justify-between text-[11px] mb-0.5">
-                <div className="flex items-baseline gap-2">
+              <div className={`flex items-baseline justify-between mb-0.5 ${compactHud ? 'text-[9px]' : 'text-[11px]'}`}>
+                <div className={`flex items-baseline ${compactHud ? 'gap-1.5' : 'gap-2'}`}>
                   <span className="font-semibold tracking-wider text-[#e8c6c6] hud-text-shadow">
                     SINH LỰC
                   </span>
-                  <span className="font-mono-num text-[10px] font-bold text-[#f5c762] hud-text-shadow">
+                  <span className={`font-mono-num font-bold text-[#f5c762] hud-text-shadow ${compactHud ? 'text-[8.5px]' : 'text-[10px]'}`}>
                     Cấp {hud.inventory.attributes.level}
                   </span>
                   {hud.gradualHealActive && (
-                    <span className="text-[9px] font-semibold tracking-wider uppercase text-[#7ae08e] animate-pulse hud-text-shadow">
+                    <span className="text-[8.5px] font-semibold tracking-wider uppercase text-[#7ae08e] animate-pulse hud-text-shadow">
                       Hồi Dần
                     </span>
                   )}
@@ -376,7 +423,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 const snapInstant = gourdFlash > 0;
                 return (
                   <div
-                    className={`relative h-3.5 bg-[#1a0d0f] border overflow-hidden ${
+                    className={`relative ${compactHud ? 'h-2.5' : 'h-3.5'} bg-[#1a0d0f] border overflow-hidden ${
                       snapInstant
                         ? 'border-[#f5c762] shadow-[0_0_12px_rgba(245,199,98,0.85)]'
                         : 'border-[#5e3438] shadow-[0_2px_6px_rgba(0,0,0,0.85)]'
@@ -419,9 +466,12 @@ export const GameHud: React.FC<GameHudProps> = ({
             {/* Thể Lực (Stamina) */}
             <div
               className="transition-[width] duration-300 ease-out"
-              style={{ width: `${stamBarWidth}px`, maxWidth: '48vw' }}
+              style={{
+                width: `${mobileStamBarWidth}px`,
+                maxWidth: compactHud ? '31vw' : '48vw',
+              }}
             >
-              <div className="flex items-baseline justify-between text-[10px] mb-0.5">
+              <div className={`flex items-baseline justify-between mb-0.5 ${compactHud ? 'text-[8.5px]' : 'text-[10px]'}`}>
                 <span className="font-medium tracking-wider text-[#bfd4be] hud-text-shadow">
                   THỂ LỰC
                 </span>
@@ -429,7 +479,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   {hud.stamina}/{hud.maxStamina}
                 </span>
               </div>
-              <div className="relative h-2.5 bg-[#0e1710] border border-[#324f36] shadow-[0_2px_6px_rgba(0,0,0,0.85)] overflow-hidden">
+              <div className={`relative ${compactHud ? 'h-1.5' : 'h-2.5'} bg-[#0e1710] border border-[#324f36] shadow-[0_2px_6px_rgba(0,0,0,0.85)] overflow-hidden`}>
                 <div
                   className="absolute inset-0 origin-left bg-[#73a86b]"
                   style={{ transform: `scaleX(${stamPct / 100})` }}
@@ -444,9 +494,12 @@ export const GameHud: React.FC<GameHudProps> = ({
             {/* Linh Lực (Mana — scales with Trí Tuệ / INT) */}
             <div
               className="transition-[width] duration-300 ease-out"
-              style={{ width: `${manaBarWidth}px`, maxWidth: '44vw' }}
+              style={{
+                width: `${mobileManaBarWidth}px`,
+                maxWidth: compactHud ? '28vw' : '44vw',
+              }}
             >
-              <div className="flex items-baseline justify-between text-[10px] mb-0.5">
+              <div className={`flex items-baseline justify-between mb-0.5 ${compactHud ? 'text-[8.5px]' : 'text-[10px]'}`}>
                 <span className="font-medium tracking-wider text-[#a6c9eb] hud-text-shadow">
                   LINH LỰC
                 </span>
@@ -454,7 +507,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   {hud.mana}/{hud.maxMana}
                 </span>
               </div>
-              <div className="relative h-1.5 bg-[#0c131c] border border-[#2a4566] shadow-[0_2px_5px_rgba(0,0,0,0.85)] overflow-hidden">
+              <div className={`relative ${compactHud ? 'h-1' : 'h-1.5'} bg-[#0c131c] border border-[#2a4566] shadow-[0_2px_5px_rgba(0,0,0,0.85)] overflow-hidden`}>
                 <div
                   className="absolute inset-0 origin-left bg-[#3878c4]"
                   style={{ transform: `scaleX(${manaPct / 100})` }}
@@ -464,7 +517,7 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             {/* Unlocked Ranged Weapon, Equipped Spell & Mobile Túi Đồ Quick Action Chips */}
             {(equippedRangedDef || equippedSpellDef || isTouchUi) && (
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5 pointer-events-auto mobile-touch-surface">
+              <div className="flex flex-wrap items-center gap-1 pt-0.5 pointer-events-auto mobile-touch-surface">
                 {isTouchUi && (
                   <button
                     type="button"
@@ -474,7 +527,11 @@ export const GameHud: React.FC<GameHudProps> = ({
                       onToggleInventory();
                     }}
                     aria-label="Mở Túi Đồ và Trang Bị"
-                    className="min-h-[44px] px-3 py-1.5 bg-[#1d1510]/94 hover:bg-[#2e2119] active:scale-95 border-2 border-[#b58742] text-xs font-bold text-[#f7ead4] tracking-wide cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.85)] whitespace-nowrap shrink-0"
+                    className={`${
+                      compactHud
+                        ? 'min-h-[32px] px-2 py-0.5 text-[10px] border'
+                        : 'min-h-[44px] px-3 py-1.5 text-xs border-2'
+                    } bg-[#1d1510]/94 hover:bg-[#2e2119] active:scale-95 border-[#b58742] font-bold text-[#f7ead4] tracking-wide cursor-pointer shadow-[0_3px_10px_rgba(0,0,0,0.85)] whitespace-nowrap shrink-0`}
                   >
                     [I] Túi Đồ
                   </button>
@@ -488,8 +545,12 @@ export const GameHud: React.FC<GameHudProps> = ({
                       onFireFlintlock?.();
                     }}
                     title={`${equippedRangedDef.name} (${equippedRangedDef.manaCost} Linh Lực · ${equippedRangedDef.canGunParry ? 'Phản Đòn 100ms' : 'Không Phản Đòn · Sát Thương Cao'}) — [Ctrl + Chuột Phải] hoặc [Q]`}
-                    className={`flex items-center gap-1.5 border text-[11px] cursor-pointer whitespace-nowrap transition-all active:scale-95 ${
-                      isTouchUi ? 'min-h-[44px] px-3 py-1.5 border-2' : 'px-2 py-1'
+                    className={`flex items-center gap-1 border cursor-pointer whitespace-nowrap transition-all active:scale-95 ${
+                      compactHud
+                        ? 'min-h-[32px] px-2 py-0.5 text-[10px] border'
+                        : isTouchUi
+                          ? 'min-h-[44px] px-3 py-1.5 text-[11px] border-2'
+                          : 'px-2 py-1 text-[11px]'
                     } ${
                       hud.gunCooldown > 0 || hud.mana < equippedRangedDef.manaCost
                         ? 'bg-[#17120e]/85 border-[#4d3c2d] text-[#9e8e7c]'
@@ -498,7 +559,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   >
                     <span className="font-mono-num font-bold text-[#ffd27d]">[Q]</span>
                     <span>{equippedRangedDef.name}</span>
-                    <span className="font-mono-num text-[10px] text-[#9ac8f0]">
+                    <span className={`font-mono-num text-[#9ac8f0] ${compactHud ? 'text-[9px]' : 'text-[10px]'}`}>
                       {hud.gunCooldown > 0
                         ? `${hud.gunCooldown.toFixed(1)}s`
                         : `${equippedRangedDef.manaCost} LL`}
@@ -726,17 +787,27 @@ export const GameHud: React.FC<GameHudProps> = ({
         </div>
 
         {/* Top-Right Zone Title & Utility Controls (Top-center remains unobstructed; Boss bar sits at bottom-center) */}
-        <div className="flex items-start gap-3">
-          <div className="hidden sm:flex flex-col items-end text-right mr-1">
-            <span className="font-display font-bold text-sm md:text-base tracking-wide text-[#f0e3cf] hud-text-shadow">
+        <div className={`flex items-start ${compactHud ? 'gap-1.5' : 'gap-3'}`}>
+          <div className="hidden sm:flex flex-col items-end text-right mr-0.5">
+            <span
+              className={`font-display font-bold tracking-wide text-[#f0e3cf] hud-text-shadow ${
+                compactHud ? 'text-[11px] leading-tight' : 'text-sm md:text-base'
+              }`}
+            >
               {hud.zoneName}
             </span>
-            <span className="text-[11px] text-[#b8a790] hud-text-shadow">{hud.zoneSubtitle}</span>
+            <span
+              className={`text-[#b8a790] hud-text-shadow ${
+                compactHud ? 'text-[9px] leading-tight' : 'text-[11px]'
+              }`}
+            >
+              {hud.zoneSubtitle}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5 pointer-events-auto mobile-touch-surface">
-            {/* Discreet Tay Cầm Ảo Toggle (Hidden touch controls by default on Desktop; optional preview toggle) */}
-            {onToggleTouchControls && (
+          <div className={`flex items-center ${compactHud ? 'gap-1' : 'gap-1.5'} pointer-events-auto mobile-touch-surface`}>
+            {/* Discreet Tay Cầm Ảo Toggle (Desktop only — auto-hidden on Mobile phones) */}
+            {onToggleTouchControls && !isMobileDevice && (
               <button
                 type="button"
                 tabIndex={-1}
@@ -747,7 +818,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 aria-label={showTouchControls ? 'Ẩn Tay Cầm Ảo' : 'Bật Tay Cầm Ảo'}
                 title={showTouchControls ? 'Tay Cầm Ảo: Đang Bật (Nhấn để tắt)' : 'Tay Cầm Ảo: Đang Tắt (Nhấn để bật)'}
                 data-testid="toggle-virtual-gamepad"
-                className={`${isTouchUi ? 'min-h-[44px] px-2.5' : 'h-9 px-2'} flex items-center gap-1.5 bg-[#181310]/92 hover:bg-[#29201a] border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                className={`h-9 px-2 flex items-center gap-1.5 bg-[#181310]/92 hover:bg-[#29201a] border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                   showTouchControls
                     ? 'border-[#d4a44a] text-[#ffe29e]'
                     : 'border-[#4a3b30] text-[#9e8d7a]'
@@ -779,13 +850,19 @@ export const GameHud: React.FC<GameHudProps> = ({
               }}
               aria-label={bgmPct === 0 ? 'Bật nhạc nền' : `Chỉnh âm lượng nhạc nền (${bgmPct}%)`}
               title={`Nhạc nền: ${bgmPct === 0 ? 'Tắt' : `${bgmPct}%`} (Nhấn để đổi 70% / 35% / Tắt)`}
-              className={`${isTouchUi ? 'min-h-[44px] px-3' : 'h-9 px-2.5'} flex items-center gap-1.5 bg-[#181310]/92 hover:bg-[#29201a] border text-[11px] font-mono-num cursor-pointer transition-colors whitespace-nowrap ${
+              className={`${
+                compactHud
+                  ? 'h-8 px-2 text-[10px] gap-1'
+                  : isTouchUi
+                    ? 'min-h-[44px] px-3 text-[11px] gap-1.5'
+                    : 'h-9 px-2.5 text-[11px] gap-1.5'
+              } flex items-center bg-[#181310]/92 hover:bg-[#29201a] border font-mono-num cursor-pointer transition-colors whitespace-nowrap ${
                 bgmPct === 0
                   ? 'border-[#4a3b30] text-[#9e8d7a]'
                   : 'border-[#7a5b32] text-[#f5d592]'
               }`}
             >
-              <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg viewBox="0 0 24 24" className={compactHud ? 'w-3 h-3 shrink-0' : 'w-3.5 h-3.5 shrink-0'} fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M9 18V5l12-2v13" />
                 <circle cx="6" cy="18" r="3" />
                 <circle cx="18" cy="16" r="3" />
@@ -802,15 +879,17 @@ export const GameHud: React.FC<GameHudProps> = ({
               }}
               aria-label={hud.muted ? 'Bật âm thanh' : 'Tắt âm thanh'}
               title="Hiệu ứng âm thanh [M]"
-              className={`${isTouchUi ? 'w-11 h-11' : 'w-9 h-9'} flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors`}
+              className={`${
+                compactHud ? 'w-8 h-8' : isTouchUi ? 'w-11 h-11' : 'w-9 h-9'
+              } flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors`}
             >
               {hud.muted ? (
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg viewBox="0 0 24 24" className={compactHud ? 'w-3.5 h-3.5' : 'w-4 h-4'} fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M11 5L6 9H2v6h4l5 4V5z" />
                   <path d="M23 9l-6 6M17 9l6 6" />
                 </svg>
               ) : (
-                <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2">
+                <svg viewBox="0 0 24 24" className={compactHud ? 'w-3.5 h-3.5' : 'w-4 h-4'} fill="none" stroke="currentColor" strokeWidth="2">
                   <path d="M11 5L6 9H2v6h4l5 4V5z" />
                   <path d="M15.5 8.5a5 5 0 010 7M19 5a9.5 9.5 0 010 14" />
                 </svg>
@@ -825,9 +904,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               }}
               aria-label="Tạm dừng trò chơi"
               title="Tạm dừng [P / Esc]"
-              className={`${isTouchUi ? 'w-11 h-11' : 'w-9 h-9'} flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors`}
+              className={`${
+                compactHud ? 'w-8 h-8' : isTouchUi ? 'w-11 h-11' : 'w-9 h-9'
+              } flex items-center justify-center bg-[#181310]/92 hover:bg-[#29201a] border border-[#5c4632] text-[#e0cfb8] cursor-pointer transition-colors`}
             >
-              <svg viewBox="0 0 24 24" className="w-4 h-4" fill="currentColor">
+              <svg viewBox="0 0 24 24" className={compactHud ? 'w-3.5 h-3.5' : 'w-4 h-4'} fill="currentColor">
                 <rect x="6" y="5" width="4" height="14" />
                 <rect x="14" y="5" width="4" height="14" />
               </svg>
@@ -839,11 +920,15 @@ export const GameHud: React.FC<GameHudProps> = ({
       {/* MID-AIR LIGHTNING REVERSAL CHARGE ALERT */}
       {hud.lightningCharged && (
         <div
-          className="fixed left-1/2 -translate-x-1/2 top-24 z-30 pointer-events-none px-5 py-2 bg-[#1a1207]/95 border-2 border-[#ffe066] shadow-[0_0_24px_rgba(255,212,71,0.75)] animate-pulse text-center"
+          className={`fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none bg-[#1a1207]/95 border-2 border-[#ffe066] shadow-[0_0_24px_rgba(255,212,71,0.75)] animate-pulse text-center ${
+            compactHud ? 'top-14 px-3 py-1' : 'top-24 px-5 py-2'
+          }`}
           role="status"
         >
-          <div className="font-display font-extrabold text-xs md:text-sm tracking-[0.16em] text-[#ffe97a]">
-            ĐÃ BẮT LÔI PHẠT — BẤM [J] NGAY TRÊN KHÔNG! (CHẠM ĐẤT SẼ TỬ VONG)
+          <div className={`font-display font-extrabold tracking-[0.14em] text-[#ffe97a] ${compactHud ? 'text-[10px]' : 'text-xs md:text-sm'}`}>
+            {compactHud
+              ? 'ĐÃ BẮT LÔI PHẠT — BẤM PHẢN LÔI NGAY!'
+              : 'ĐÃ BẮT LÔI PHẠT — BẤM [J] NGAY TRÊN KHÔNG! (CHẠM ĐẤT SẼ TỬ VONG)'}
           </div>
         </div>
       )}
@@ -858,11 +943,13 @@ export const GameHud: React.FC<GameHudProps> = ({
           <div
             key={id}
             data-testid="area-title-banner"
-            className="fixed inset-x-0 top-[26%] z-20 pointer-events-none flex flex-col items-center justify-center px-6 text-center"
+            className={`fixed inset-x-0 z-20 pointer-events-none flex flex-col items-center justify-center px-6 text-center ${
+              compactHud ? 'top-[22%]' : 'top-[26%]'
+            }`}
             style={{ opacity }}
           >
             <div
-              className="h-[1px] w-72 sm:w-[440px] mb-2.5"
+              className={`h-[1px] ${compactHud ? 'w-48 mb-1.5' : 'w-72 sm:w-[440px] mb-2.5'}`}
               style={{
                 background:
                   'linear-gradient(90deg, rgba(232,193,107,0) 0%, rgba(232,193,107,0.85) 50%, rgba(232,193,107,0) 100%)',
@@ -870,7 +957,11 @@ export const GameHud: React.FC<GameHudProps> = ({
               aria-hidden="true"
             />
             <div
-              className="font-display font-bold text-2xl sm:text-4xl md:text-5xl tracking-[0.26em] text-[#f7e7c4] uppercase"
+              className={`font-display font-bold text-[#f7e7c4] uppercase ${
+                compactHud
+                  ? 'text-2xl tracking-[0.18em]'
+                  : 'text-2xl sm:text-4xl md:text-5xl tracking-[0.26em]'
+              }`}
               style={{
                 textShadow:
                   '0 4px 20px rgba(0, 0, 0, 0.95), 0 0 18px rgba(212, 163, 72, 0.35)',
@@ -880,14 +971,18 @@ export const GameHud: React.FC<GameHudProps> = ({
             </div>
             {subtitle && (
               <div
-                className="font-display text-xs sm:text-sm tracking-[0.22em] text-[#dec493] mt-1.5 uppercase"
+                className={`font-display uppercase text-[#dec493] ${
+                  compactHud
+                    ? 'text-[10px] tracking-[0.16em] mt-1'
+                    : 'text-xs sm:text-sm tracking-[0.22em] mt-1.5'
+                }`}
                 style={{ textShadow: '0 2px 10px rgba(0, 0, 0, 0.95)' }}
               >
                 {subtitle}
               </div>
             )}
             <div
-              className="h-[1px] w-72 sm:w-[440px] mt-2.5"
+              className={`h-[1px] ${compactHud ? 'w-48 mt-1.5' : 'w-72 sm:w-[440px] mt-2.5'}`}
               style={{
                 background:
                   'linear-gradient(90deg, rgba(232,193,107,0) 0%, rgba(232,193,107,0.85) 50%, rgba(232,193,107,0) 100%)',
@@ -902,10 +997,14 @@ export const GameHud: React.FC<GameHudProps> = ({
       {hud.toast && (
         <div
           key={hud.toast.id}
-          className="fixed left-1/2 -translate-x-1/2 top-20 z-20 px-5 py-2.5 bg-[#140f0e]/95 border-y-2 border-[#9e733b] text-center shadow-[0_8px_24px_rgba(0,0,0,0.85)] max-w-lg"
+          className={`fixed left-1/2 -translate-x-1/2 z-20 bg-[#140f0e]/95 border-y-2 border-[#9e733b] text-center shadow-[0_8px_24px_rgba(0,0,0,0.85)] ${
+            compactHud ? 'top-12 px-3 py-1 max-w-[60vw]' : 'top-20 px-5 py-2.5 max-w-lg'
+          }`}
         >
           <div
-            className={`font-display font-bold tracking-[0.14em] text-sm md:text-base ${
+            className={`font-display font-bold tracking-[0.14em] ${
+              compactHud ? 'text-xs' : 'text-sm md:text-base'
+            } ${
               hud.toast.tone === 'crimson'
                 ? 'text-[#ff7878]'
                 : hud.toast.tone === 'jade'
@@ -918,7 +1017,9 @@ export const GameHud: React.FC<GameHudProps> = ({
             {hud.toast.title}
           </div>
           {hud.toast.subtitle && (
-            <div className="text-xs text-[#cfc2b0] mt-0.5">{hud.toast.subtitle}</div>
+            <div className={`${compactHud ? 'text-[10px]' : 'text-xs'} text-[#cfc2b0] mt-0.5`}>
+              {hud.toast.subtitle}
+            </div>
           )}
         </div>
       )}
@@ -1048,7 +1149,9 @@ export const GameHud: React.FC<GameHudProps> = ({
         {hud.activeBosses.length > 1 ? (
           <div
             data-testid="duo-boss-hud"
-            className="w-[38vw] min-w-[240px] max-w-[440px] mx-auto flex flex-col items-center gap-[4px]"
+            className={`${
+              compactHud ? 'w-[34vw] min-w-[190px] max-w-[340px]' : 'w-[38vw] min-w-[240px] max-w-[440px]'
+            } mx-auto flex flex-col items-center gap-[4px]`}
           >
             {hud.activeBosses.map((boss) => {
               const bossHpPct = Math.max(0, Math.min(100, (boss.hp / Math.max(1, boss.maxHp)) * 100));
@@ -1123,7 +1226,9 @@ export const GameHud: React.FC<GameHudProps> = ({
           hud.activeElite && (
             <div
               data-testid="bottom-boss-hud"
-              className="w-[38vw] min-w-[240px] max-w-[440px] mx-auto flex flex-col items-center"
+              className={`${
+                compactHud ? 'w-[34vw] min-w-[190px] max-w-[340px]' : 'w-[38vw] min-w-[240px] max-w-[440px]'
+              } mx-auto flex flex-col items-center`}
             >
               <div className="flex items-baseline justify-between w-full mb-[2px] gap-2 leading-none">
                 <div className="flex items-center gap-1.5 min-w-0">
