@@ -35,6 +35,7 @@ import {
   getItemUpgradeLevel,
   getSpellSlotLimit,
   getWeaponBaseAttack,
+  getWeaponInfusion,
   isArmorOverencumbered,
   meetsRangedRequirements,
   meetsSpellRequirements,
@@ -102,29 +103,32 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
     const wid = itemId as WeaponId;
     const wdef = WEAPON_DEFINITIONS[wid];
     const wLv = getItemUpgradeLevel(inventory, wid);
-    const effScale = getEffectiveWeaponScaling(wid, wLv);
+    const effScale = getEffectiveWeaponScaling(wid, wLv, getWeaponInfusion(inventory, wid));
     const baseAtk = getWeaponBaseAttack(wid, wLv);
     const isEquipped = (inventory.equippedWeapon ?? 'huyet_linh_dao') === wid;
     const req = meetsWeaponRequirements(wid, inventory.attributes);
     const reqText = `YC SM ${req.reqStr}/KL ${req.reqDex}${req.reqInt > 10 ? `/LC ${req.reqInt}` : ''}`;
+    const scaleText = `SM ${effScale.scaleStr}/KL ${effScale.scaleDex}${effScale.scaleInt !== '-' ? `/LC ${effScale.scaleInt}` : ''}`;
     return {
       title: `${wdef.name}${wLv > 0 ? ` +${wLv}` : ''}`,
-      category: `${wdef.weaponClass}${wdef.archetypeLabel ? ` · ${wdef.archetypeLabel}` : ''} · Công ${baseAtk} · ${reqText} · Cộng hưởng SM ${effScale.scaleStr}/KL ${effScale.scaleDex}${isEquipped ? ' · Đang Trang Bị' : ''}${!req.ok ? ' · Chưa Đủ Tư Chất — Uy Lực Suy Giảm Nghiêm Trọng' : ''}`,
+      category: `${wdef.weaponClass}${wdef.archetypeLabel ? ` · ${wdef.archetypeLabel}` : ''} · Công ${baseAtk} · ${reqText} · Cộng hưởng ${scaleText}${isEquipped ? ' · Đang Trang Bị' : ''}${!req.ok ? ' · Chưa Đủ Tư Chất — Uy Lực Suy Giảm Nghiêm Trọng' : ''}`,
       lore: wdef.lore,
       accentClass:
-        wid === 'muoi_dong_vong_tinh'
-          ? 'text-[#72f2c8]'
-          : wid === 'than_kich_tran_thuy'
-            ? 'text-[#67e8f9]'
-            : wid === 'song_phu_loi_nguc'
-              ? 'text-[#d8b4fe]'
-              : wid === 'truong_thuong_thiet_hoa'
-                ? 'text-[#fb923c]'
-                : wid === 'huyet_nha_dao'
-                  ? 'text-[#ff7866]'
-                  : wid === 'huyet_linh_dao'
-                    ? 'text-[#ff8f8f]'
-                    : 'text-[#f5d590]',
+        wid === 'thien_thanh_phap_kiem'
+          ? 'text-[#7dd3fc]'
+          : wid === 'muoi_dong_vong_tinh'
+            ? 'text-[#72f2c8]'
+            : wid === 'than_kich_tran_thuy'
+              ? 'text-[#67e8f9]'
+              : wid === 'song_phu_loi_nguc'
+                ? 'text-[#d8b4fe]'
+                : wid === 'truong_thuong_thiet_hoa'
+                  ? 'text-[#fb923c]'
+                  : wid === 'huyet_nha_dao'
+                    ? 'text-[#ff7866]'
+                    : wid === 'huyet_linh_dao'
+                      ? 'text-[#ff8f8f]'
+                      : 'text-[#f5d590]',
     };
   }
   if (itemId in RANGED_WEAPON_DEFINITIONS) {
@@ -1149,7 +1153,11 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       const isSelected = selectedItem === wid;
                       const isEquipped = equippedWeaponId === wid;
                       const widLevel = getItemUpgradeLevel(inventory, wid);
-                      const effScale = getEffectiveWeaponScaling(wid, widLevel);
+                      const effScale = getEffectiveWeaponScaling(
+                        wid,
+                        widLevel,
+                        getWeaponInfusion(inventory, wid),
+                      );
                       const baseAtk = getWeaponBaseAttack(wid, widLevel);
                       const req = meetsWeaponRequirements(wid, inventory.attributes);
                       const strOk = inventory.attributes.strength >= req.reqStr;
@@ -1207,6 +1215,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                                   </span>
                                   <span className="text-[#e6bc70]">
                                     Cộng hưởng: SM {effScale.scaleStr} / KL {effScale.scaleDex}
+                                    {effScale.scaleInt !== '-' ? ` / LC ${effScale.scaleInt}` : ''}
                                   </span>
                                 </div>
                                 {!req.ok && (

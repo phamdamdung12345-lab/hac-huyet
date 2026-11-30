@@ -695,7 +695,8 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                         {WEAPON_INFUSION_ORDER.map((infId) => {
                           const def = WEAPON_INFUSION_DEFINITIONS[infId];
-                          const emberUnlocked = unlockedEmbers.includes(def.requiredEmber);
+                          const emberUnlocked =
+                            !def.requiredEmber || unlockedEmbers.includes(def.requiredEmber);
                           const isActive = currentInf === infId;
                           const canAfford = inventory.honPhach >= def.soulCost;
                           const canApply = emberUnlocked && !isActive && canAfford;
@@ -731,7 +732,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                               </div>
                               <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#33261b]">
                                 <span className="text-[10px] text-[#9e8b76] italic truncate">
-                                  {emberUnlocked
+                                  {emberUnlocked || !def.requiredEmber
                                     ? def.description
                                     : `Cần trao ${INFUSION_EMBER_DEFINITIONS[def.requiredEmber].name} vào lò trước`}
                                 </span>
@@ -772,10 +773,16 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                 <div className="flex flex-wrap gap-1.5">
                   {(
                     [
-                      { id: 'all', label: 'Tất Cả (18)' },
-                      { id: 'dai_viet', label: 'Đại Việt (10)' },
-                      { id: 'ngoai_bang', label: 'Ngoại Bang (4)' },
-                      { id: 'vien_chien', label: 'Viễn Chiến (4)' },
+                      { id: 'all', label: `Tất Cả (${SHOP_WEAPON_ORDER.length + SHOP_RANGED_ORDER.length})` },
+                      {
+                        id: 'dai_viet',
+                        label: `Đại Việt (${SHOP_WEAPON_ORDER.filter((id) => WEAPON_DEFINITIONS[id].origin === 'dai_viet').length})`,
+                      },
+                      {
+                        id: 'ngoai_bang',
+                        label: `Ngoại Bang (${SHOP_WEAPON_ORDER.filter((id) => WEAPON_DEFINITIONS[id].origin === 'ngoai_bang').length})`,
+                      },
+                      { id: 'vien_chien', label: `Viễn Chiến (${SHOP_RANGED_ORDER.length})` },
                     ] as { id: ShopFilter; label: string }[]
                   ).map((f) => (
                     <button
@@ -860,7 +867,14 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                               )}
                             </span>
                             <span className="text-[#e6bc70]">
-                              Cộng hưởng: SM {getEffectiveWeaponScaling(wid, wLv).scaleStr} / KL {getEffectiveWeaponScaling(wid, wLv).scaleDex}
+                              {(() => {
+                                const sc = getEffectiveWeaponScaling(
+                                  wid,
+                                  wLv,
+                                  getWeaponInfusion(inventory, wid),
+                                );
+                                return `Cộng hưởng: SM ${sc.scaleStr} / KL ${sc.scaleDex}${sc.scaleInt !== '-' ? ` / LC ${sc.scaleInt}` : ''}`;
+                              })()}
                             </span>
                           </div>
                           <p className="text-[11px] text-[#d4c0a8] mt-1 leading-snug">

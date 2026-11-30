@@ -295,6 +295,7 @@ import {
   getBuffDodgeAgilityMultiplier,
   getBuffMoveSpeedMultiplier,
   getBurnResistanceMultiplier,
+  getDashStaminaMultiplier,
   getDeflectManaRestore,
   getDeflectPostureBonusMultiplier,
   getDeflectStaminaRestore,
@@ -310,6 +311,7 @@ import {
   getMaxGourdCharges,
   getMaxHpWithRings,
   getPassiveManaRegenPerSec,
+  getPlayerAttackDamage,
   getPostureRecoveryMultiplier,
   getRangedShotDamage,
   getSoulGainMultiplier,
@@ -648,10 +650,8 @@ export class GameEngine {
   private mouseLeftHeld = false;
   private mouseRightHeld = false;
   private virtualMoveDir: -1 | 0 | 1 = 0;
-  private virtualDropDown = false;
   private virtualDeflectHeld = false;
   private virtualAttackHeld = false;
-  private dropThroughTimer = 0;
 
   // Zero-GC pre-allocated pools
   private particles: Particle[] = [];
@@ -5566,10 +5566,8 @@ export class GameEngine {
     this.mouseLeftHeld = false;
     this.mouseRightHeld = false;
     this.virtualMoveDir = 0;
-    this.virtualDropDown = false;
     this.virtualDeflectHeld = false;
     this.virtualAttackHeld = false;
-    this.dropThroughTimer = 0;
   }
 
   private showToast(title: string, subtitle: string, tone: ToastNotice['tone']) {
@@ -5795,21 +5793,18 @@ export class GameEngine {
   }
 
   // --- SIMULTANEOUS MULTI-TOUCH VIRTUAL INPUT BRIDGE ---
-  public setVirtualAxis(dir: -1 | 0 | 1, dropDown = false) {
+  public setVirtualAxis(dir: -1 | 0 | 1) {
     this.sound.unlock();
     if (this.phase !== 'playing') {
       this.virtualMoveDir = 0;
-      this.virtualDropDown = false;
       return;
     }
     if (dir !== 0 && !this.seenTutorials.has('movement')) {
       this.triggerTutorial('movement');
       this.virtualMoveDir = 0;
-      this.virtualDropDown = false;
       return;
     }
     this.virtualMoveDir = dir;
-    this.virtualDropDown = dropDown;
   }
 
   public triggerVirtualJump(pressed: boolean) {
@@ -8284,12 +8279,6 @@ export class GameEngine {
       }
     }
 
-    if (this.dropThroughTimer > 0) {
-      this.dropThroughTimer = Math.max(0, this.dropThroughTimer - dt);
-    }
-    const wantDropThrough =
-      this.virtualDropDown || this.held.has('KeyS') || this.held.has('ArrowDown');
-
     // Platform & Ground Collision per currentMap!
     // Dodge-roll i-frames (action === 'dash') NEVER bypass solid terrain, floors, or boss arena bounds.
     const wasOnGround = p.onGround;
@@ -8333,21 +8322,10 @@ export class GameEngine {
       } else {
         // One-way elevated broken stone / wooden bridge / watchtower / crypt platforms
         // Swept landing check after horizontal dodge displacement (prevBottom <= floorTop + 8)
-        if (
-          this.dropThroughTimer <= 0 &&
-          p.vy >= 0 &&
-          prevBottom <= plat.y + 8 &&
-          p.y + p.h >= plat.y
-        ) {
-          if (wantDropThrough && wasOnGround && p.action !== 'dash') {
-            this.dropThroughTimer = 0.24;
-            p.y = plat.y - p.h + 3;
-            p.vy = Math.max(p.vy, 95);
-          } else {
-            p.y = plat.y - p.h;
-            p.vy = 0;
-            p.onGround = true;
-          }
+        if (p.vy >= 0 && prevBottom <= plat.y + 8 && p.y + p.h >= plat.y) {
+          p.y = plat.y - p.h;
+          p.vy = 0;
+          p.onGround = true;
         }
       }
     }
@@ -9408,7 +9386,12 @@ export class GameEngine {
       ? 0.12
       : PERFECT_DODGE_WINDOW_SEC * (windAgility > 1 ? 1.15 : 1);
     p.dashCooldown = fatRoll ? 1.15 : DASH_COOLDOWN_SEC / windAgility;
-    p.stamina = Math.max(0, p.stamina - Math.round((fatRoll ? 30 : 22) / (windAgility > 1 ? 1.2 : 1)));
+    const lightArmorDashMult = fatRoll ? 1.0 : getDashStaminaMultiplier(p.equippedArmor);
+    p.stamina = Math.max(
+      0,
+      p.stamina -
+        Math.round(((fatRoll ? 30 : 22) * lightArmorDashMult) / (windAgility > 1 ? 1.2 : 1)),
+    );
     p.staminaRegenDelay = fatRoll ? 0.68 : 0.48 / windAgility;
     const dodgeSpeedBoost = (1 + (dodgeMult - 1) * 0.4) * (1 + (windAgility - 1) * 0.65);
     p.vx = dir * (fatRoll ? (p.inMud ? 128 : 172) : Math.round((p.inMud ? 185 : 270) * dodgeSpeedBoost));
@@ -9655,6 +9638,61 @@ export class GameEngine {
     }
     if (moveSpec.spawnAfterimage) {
       this.spawnAfterimage(p.x, p.y, p.facing, activeWeaponId === 'doan_kiem_rapier' ? 'silver' : 'crimson');
+    }
+    // Thiên Thanh Pháp Kiếm Heavy Attack [U]: releases a short-to-mid-range azure sword-aura wave (8 Mana)
+    if (activeWeaponId === 'thien_thanh_phap_kiem' && reqOk && p.mana >= 8) {
+      p.mana = Math.max(0, p.mana - 8);
+      const activeInfusion = getWeaponInfusion(this.inventory, activeWeaponId);
+      const waveDamage = Math.max(
+        18,
+        Math.round(
+          getPlayerAttackDamage(
+            3,
+            p.activeBuffs,
+            true,
+            p.weaponLevel,
+            this.inventory.attributes,
+            activeWeaponId,
+            this.inventory.equippedRings,
+            activeInfusion,
+          ) * 0.78,
+        ),
+      );
+      const originX = p.x + p.w / 2 + p.facing * 12;
+      const originY = p.y + p.h * 0.42;
+      this.projectiles.push({
+        id: `azure_wave_${this.projectileSeq++}`,
+        kind: 'azure_sword_wave',
+        mapId: this.currentMap,
+        x: originX - 11,
+        y: originY - 14,
+        vx: p.facing * 350,
+        vy: 0,
+        w: 22,
+        h: 28,
+        damage: waveDamage,
+        postureDamage: 22,
+        reflected: true,
+        piercing: true,
+        hitIds: [],
+        ownerEnemyId: 'player',
+        life: 0.44,
+        maxLife: 0.44,
+      });
+      for (let w = 0; w < 10; w++) {
+        this.spawnParticle(
+          originX,
+          originY + (Math.random() - 0.5) * 14,
+          p.facing * (45 + Math.random() * 80),
+          (Math.random() - 0.5) * 42,
+          0.32,
+          2,
+          w % 2 === 0 ? '#38bdf8' : '#e0f2fe',
+          0,
+          'spirit',
+        );
+      }
+      this.pushHud();
     }
     p.scaleX = 1.18;
     p.scaleY = 0.88;
@@ -12005,6 +12043,11 @@ export class GameEngine {
       const isCounterHit =
         Boolean(moveSpec.counterDamageMult) && (e.state === 'windup' || e.state === 'attack');
 
+      const activeWeaponDef = WEAPON_DEFINITIONS[activeWeaponId];
+      const weaponReqOk = meetsWeaponRequirements(activeWeaponId, this.inventory.attributes).ok;
+      const rawInfusion = getWeaponInfusion(this.inventory, activeWeaponId);
+      const activeInfusion = weaponReqOk ? rawInfusion : 'none';
+
       const outcome = resolvePlayerSlashOnEnemy({
         comboStep: (p.comboStep || 1) as 1 | 2 | 3,
         activeBuffs: p.activeBuffs,
@@ -12015,16 +12058,19 @@ export class GameEngine {
         equippedWeapon: p.equippedWeapon,
         attributes: this.inventory.attributes,
         equippedRings: this.inventory.equippedRings,
+        weaponInfusion: activeInfusion,
       });
 
-      const activeWeaponDef = WEAPON_DEFINITIONS[activeWeaponId];
-      const weaponReqOk = meetsWeaponRequirements(activeWeaponId, this.inventory.attributes).ok;
-      const rawInfusion = getWeaponInfusion(this.inventory, activeWeaponId);
-      const activeInfusion = weaponReqOk ? rawInfusion : 'none';
       const enemyInWater =
         (this.currentMap === 'act2_tram_thuy' || this.currentMap === 'act2_bach_dang') &&
         e.y + e.h >= (getHacThuySurfaceY(e.x + e.w / 2, this.currentMap) ?? 9999) - 2;
       const elemFx = resolveElementalMatchup(activeInfusion, e.type, isHeavy, enemyInWater);
+      const isPlungingStrike = !p.onGround && p.vy > 30;
+      const plungeMult = isPlungingStrike ? 1.36 : 1.0;
+      const bossNegation =
+        e.isBoss && !outcome.wasBlocked && e.state !== 'staggered'
+          ? getBossDamageNegation(e.type)
+          : 0;
       const extraLightning = weaponReqOk ? (activeWeaponDef?.lightningBonus ?? 0) : 0;
       const heavyLightningBonus =
         weaponReqOk && !outcome.wasBlocked && isHeavy && activeWeaponDef?.heavyLightningBurst
@@ -12032,7 +12078,7 @@ export class GameEngine {
           : 0;
       const heavyTranThuyBonus =
         weaponReqOk && !outcome.wasBlocked && isHeavy && activeWeaponId === 'than_kich_tran_thuy'
-          ? 24
+          ? Math.round(14 * (1 - bossNegation))
           : 0;
       const innateSpearFireBonus =
         weaponReqOk &&
@@ -12041,15 +12087,7 @@ export class GameEngine {
         e.type !== 'thuy_tinh' &&
         e.type !== 'chu_xich_viem' &&
         e.type !== 'ly_thiet_y'
-          ? isHeavy
-            ? 14
-            : 8
-          : 0;
-      const isPlungingStrike = !p.onGround && p.vy > 30;
-      const plungeMult = isPlungingStrike ? 1.36 : 1.0;
-      const bossNegation =
-        e.isBoss && !outcome.wasBlocked && e.state !== 'staggered'
-          ? getBossDamageNegation(e.type)
+          ? Math.round((isHeavy ? 14 : 8) * (1 - bossNegation))
           : 0;
       let baseHpDmg = Math.max(
         1,
@@ -12076,9 +12114,12 @@ export class GameEngine {
         weaponReqOk && !outcome.wasBlocked && isHeavy && activeWeaponDef?.heavyLightningBurst
           ? 34
           : 0;
-      const totalPostureDmg =
-        Math.round(outcome.postureDamage * moveSpec.postureMult * elemFx.postureMult * plungeMult) +
-        extraPosture;
+      const shockPostureMult = (e.shockVulnTimer ?? 0) > 0 ? 1.3 : 1.0;
+      const totalPostureDmg = Math.round(
+        (Math.round(outcome.postureDamage * moveSpec.postureMult * elemFx.postureMult * plungeMult) +
+          extraPosture) *
+          shockPostureMult,
+      );
       e.posture = Math.min(e.maxPosture, e.posture + totalPostureDmg);
       e.postureDecayDelay = 3.2;
       e.hitFlashTimer = isHeavy ? 0.16 : 0.09;
@@ -12116,23 +12157,27 @@ export class GameEngine {
       const sparkPrimary =
         activeInfusion !== 'none'
           ? elemFx.accentColor
-          : activeWeaponId === 'muoi_dong_vong_tinh'
-            ? '#10b981'
-            : activeWeaponId === 'huyet_nha_dao'
-              ? '#dc2626'
-              : activeWeaponId === 'song_phu_loi_nguc'
-                ? '#a855f7'
-                : activeWeaponDef?.slashColor ?? '#ef4444';
+          : activeWeaponId === 'thien_thanh_phap_kiem'
+            ? '#38bdf8'
+            : activeWeaponId === 'muoi_dong_vong_tinh'
+              ? '#10b981'
+              : activeWeaponId === 'huyet_nha_dao'
+                ? '#dc2626'
+                : activeWeaponId === 'song_phu_loi_nguc'
+                  ? '#a855f7'
+                  : activeWeaponDef?.slashColor ?? '#ef4444';
       const sparkSecondary =
         activeInfusion !== 'none'
           ? '#ffffff'
-          : activeWeaponId === 'muoi_dong_vong_tinh'
-            ? '#a7f3d0'
-            : activeWeaponId === 'huyet_nha_dao'
-              ? '#ff4d6d'
-              : activeWeaponId === 'song_phu_loi_nguc'
-                ? '#facc15'
-                : activeWeaponDef?.accent ?? '#fca5a5';
+          : activeWeaponId === 'thien_thanh_phap_kiem'
+            ? '#e0f2fe'
+            : activeWeaponId === 'muoi_dong_vong_tinh'
+              ? '#a7f3d0'
+              : activeWeaponId === 'huyet_nha_dao'
+                ? '#ff4d6d'
+                : activeWeaponId === 'song_phu_loi_nguc'
+                  ? '#facc15'
+                  : activeWeaponDef?.accent ?? '#fca5a5';
 
       // Unique Boss Weapon Passives, Elemental Infusion Procs & Archetype Special Effects (suppressed if under-leveled)!
       if (!outcome.wasBlocked && weaponReqOk) {
@@ -12147,6 +12192,13 @@ export class GameEngine {
           }
           if (elemFx.slowSec) {
             e.slowTimer = Math.max(e.slowTimer ?? 0, elemFx.slowSec);
+          }
+          if (elemFx.shockVulnSec && elemFx.shockVulnSec > 0) {
+            const wasShocked = (e.shockVulnTimer ?? 0) > 0.5;
+            e.shockVulnTimer = Math.max(e.shockVulnTimer ?? 0, elemFx.shockVulnSec);
+            if (!wasShocked) {
+              this.spawnFloatingText(e.x + e.w / 2, e.y - 26, 'CHẤN LÔI — PHÁ THẾ!', '#facc15');
+            }
           }
           if (elemFx.bleedBuild && elemFx.bleedBuild > 0 && !isBleedImmuneEnemy(e.type)) {
             const starterBleedNerf = activeWeaponId === 'huyet_linh_dao' ? 0.55 : 1.0;
@@ -12182,6 +12234,39 @@ export class GameEngine {
           }
           if ((elemFx.relation === 'weak' || elemFx.relation === 'resist') && elemFx.procLabel) {
             this.spawnFloatingText(e.x + e.w / 2, e.y - 24, elemFx.procLabel, elemFx.accentColor);
+          }
+        }
+        // Frost buildup & Hàn Sương Bộc Phát (from Khảm Hàn, Khảm Huyền Minh, or Thiên Thanh Pháp Kiếm)
+        const innateFrostBuild = activeWeaponId === 'thien_thanh_phap_kiem' ? (isHeavy ? 22 : 14) : 0;
+        const totalFrostBuild = (elemFx.frostBuild ?? 0) + innateFrostBuild;
+        if (totalFrostBuild > 0) {
+          const frostThreshold = e.isBoss ? 260 : e.isElite ? 125 : 100;
+          e.frostAccum = (e.frostAccum ?? 0) + totalFrostBuild;
+          if (e.frostAccum >= frostThreshold) {
+            e.frostAccum = 0;
+            const frostPct = e.isBoss ? 0.036 : 0.12;
+            const frostCap = e.isBoss ? 65 : 110;
+            const frostDmg = Math.min(frostCap, Math.round(e.maxHp * frostPct));
+            const preFrostHp = e.hp;
+            e.hp = Math.max(0, e.hp - frostDmg);
+            applyEnemyDamageTrail(e, frostDmg, preFrostHp);
+            e.slowTimer = Math.max(e.slowTimer ?? 0, 4.0);
+            this.shakeTrauma = Math.max(this.shakeTrauma, 0.42);
+            this.sound.playDeflectClang(true);
+            this.spawnFloatingText(e.x + e.w / 2, e.y - 30, `HÀN SƯƠNG BỘC PHÁT! -${frostDmg}`, '#67e8f9');
+            for (let fr = 0; fr < 16; fr++) {
+              this.spawnParticle(
+                e.x + e.w / 2,
+                e.y + e.h * 0.45,
+                (Math.random() - 0.5) * 140,
+                -35 - Math.random() * 80,
+                0.44,
+                2,
+                fr % 2 === 0 ? '#38bdf8' : '#e0f2fe',
+                90,
+                'spark',
+              );
+            }
           }
         }
         if (isCounterHit) {
@@ -12228,8 +12313,9 @@ export class GameEngine {
           });
         }
 
-        // 3. Song Phủ Lôi Ngục: Passive lightning crackle + Heavy Attack [U] Localized Lightning Shock Burst!
+        // 3. Song Phủ Lôi Ngục: Passive lightning crackle + Chấn Lôi posture vuln + Heavy Burst!
         if (extraLightning > 0) {
+          e.shockVulnTimer = Math.max(e.shockVulnTimer ?? 0, isHeavy ? 5.0 : 3.5);
           const burstCount = heavyLightningBonus > 0 ? 18 : 7;
           for (let k = 0; k < burstCount; k++) {
             this.spawnParticle(
@@ -12262,8 +12348,9 @@ export class GameEngine {
           }
         }
 
-        // 4. Thần Kích Trấn Thủy (Thủy Tinh Boss Weapon): Heavy Attack [U] Cyan Water-Thunder Burst!
+        // 4. Thần Kích Trấn Thủy (Thủy Tinh Boss Weapon): Heavy Attack [U] Cyan Water-Thunder Burst + Chấn Lôi!
         if (heavyTranThuyBonus > 0) {
+          e.shockVulnTimer = Math.max(e.shockVulnTimer ?? 0, 4.5);
           this.weaponShockBursts.push({
             x: e.x + e.w / 2,
             y: e.y + e.h * 0.45,
@@ -13676,9 +13763,28 @@ export class GameEngine {
       }
       stepEnemyDamageTrail(e, dt);
 
-      // Bleed accumulation decay over time so Xuất Huyết requires sustained pressure
+      // Bleed & Frost accumulation decay + Chấn Lôi (Shock posture vulnerability) timer
       if ((e.bleedAccum ?? 0) > 0 && e.state !== 'dying') {
         e.bleedAccum = Math.max(0, (e.bleedAccum ?? 0) - dt * (e.isBoss ? 6.5 : 4.5));
+      }
+      if ((e.frostAccum ?? 0) > 0 && e.state !== 'dying') {
+        e.frostAccum = Math.max(0, (e.frostAccum ?? 0) - dt * (e.isBoss ? 6.0 : 4.0));
+      }
+      if ((e.shockVulnTimer ?? 0) > 0 && e.state !== 'dying') {
+        e.shockVulnTimer = Math.max(0, (e.shockVulnTimer ?? 0) - dt);
+        if (Math.random() < dt * 9) {
+          this.spawnParticle(
+            e.x + Math.random() * e.w,
+            e.y + e.h * (0.15 + Math.random() * 0.65),
+            (Math.random() - 0.5) * 32,
+            (Math.random() - 0.5) * 32,
+            0.22,
+            2,
+            Math.random() > 0.4 ? '#facc15' : '#fef08a',
+            0,
+            'spark',
+          );
+        }
       }
 
       // Fire Elemental / Bùa Hỏa Ngục Burn DoT (Thiêu Đốt / Cháy Rụi)
@@ -17260,16 +17366,20 @@ export class GameEngine {
               ? Math.random() > 0.45
                 ? '#5eead4'
                 : '#fde047'
-              : proj.kind === 'player_cinnabar_seal'
-              ? Math.random() > 0.45
-                ? '#ef4444'
-                : '#fde047'
-              : proj.kind === 'player_heavy_arrow'
-                ? '#86efac'
-                : proj.kind === 'player_arrow'
-                  ? '#e8dcc4'
-                  : proj.reflected
-                    ? '#ffe57a'
+              : proj.kind === 'azure_sword_wave'
+                ? Math.random() > 0.45
+                  ? '#38bdf8'
+                  : '#e0f2fe'
+                : proj.kind === 'player_cinnabar_seal'
+                  ? Math.random() > 0.45
+                    ? '#ef4444'
+                    : '#fde047'
+                  : proj.kind === 'player_heavy_arrow'
+                    ? '#86efac'
+                    : proj.kind === 'player_arrow'
+                      ? '#e8dcc4'
+                      : proj.reflected
+                        ? '#ffe57a'
                     : proj.kind === 'black_lightning'
                       ? '#d28cff'
                       : proj.kind === 'chain_pull'
@@ -17342,20 +17452,29 @@ export class GameEngine {
           this.combatTimer = 5.0;
 
           if (proj.kind === 'flintlock_bullet') {
-            // Starter Súng Hỏa Mai ONLY: 100ms precision Gun Parry triggers instant 100% Posture Stagger!
+            // Starter Súng Hỏa Mai: DEX+INT scaled damage, 100ms precision Gun Parry OR Counter-Shot Posture boost!
             hitEnemy = true;
             const shot = resolveFlintlockShot({
               enemyState: e.state,
               enemyStateTimer: e.stateTimer,
               enemyMaxPosture: e.maxPosture,
+              baseDamage: proj.damage,
+              scaledPostureDamage: proj.postureDamage,
               canGunParry: proj.canGunParry ?? true,
             });
+            const bossNeg =
+              e.isBoss && !shot.isGunParry && e.state !== 'staggered'
+                ? getBossDamageNegation(e.type) * 0.5
+                : 0;
+            const bulletHpDmg = Math.max(1, Math.round(shot.hpDamage * (1 - bossNeg)));
+            const shockMult = (e.shockVulnTimer ?? 0) > 0 ? 1.3 : 1.0;
+            const bulletPostureDmg = Math.round(shot.postureDamage * shockMult);
             const prevHp = e.hp;
-            e.hp = Math.max(0, e.hp - shot.hpDamage);
-            applyEnemyDamageTrail(e, shot.hpDamage, prevHp);
-            e.posture = Math.min(e.maxPosture, e.posture + shot.postureDamage);
+            e.hp = Math.max(0, e.hp - bulletHpDmg);
+            applyEnemyDamageTrail(e, bulletHpDmg, prevHp);
+            e.posture = Math.min(e.maxPosture, e.posture + bulletPostureDmg);
             e.postureDecayDelay = 3.5;
-            e.hitFlashTimer = shot.isGunParry ? 0.28 : 0.12;
+            e.hitFlashTimer = shot.isGunParry ? 0.28 : shot.isCounterShot ? 0.18 : 0.12;
             if (shot.isGunParry) {
               this.stats.perfectDeflects += 1;
               this.sound.playGunshot(true);
@@ -17384,7 +17503,11 @@ export class GameEngine {
                 this.staggerEnemy(e);
               }
             } else {
-              this.sound.playFleshHit(false);
+              this.sound.playFleshHit(shot.isCounterShot);
+              if (shot.isCounterShot) {
+                this.shakeTrauma = Math.max(this.shakeTrauma, 0.28);
+                this.spawnFloatingText(e.x + e.w / 2, e.y - 18, 'BẮN PHẢN CÔNG — CHẤN THẾ!', '#fde047');
+              }
               if (e.hp <= 0) {
                 this.killEnemy(e);
               } else if (e.posture >= e.maxPosture && e.state !== 'staggered') {
@@ -17406,7 +17529,8 @@ export class GameEngine {
             const prevHp = e.hp;
             e.hp = Math.max(0, e.hp - proj.damage);
             applyEnemyDamageTrail(e, proj.damage, prevHp);
-            e.posture = Math.min(e.maxPosture, e.posture + proj.postureDamage);
+            const rangedShockMult = (e.shockVulnTimer ?? 0) > 0 ? 1.3 : 1.0;
+            e.posture = Math.min(e.maxPosture, e.posture + Math.round(proj.postureDamage * rangedShockMult));
             e.postureDecayDelay = 3.2;
             e.hitFlashTimer = proj.kind === 'heavy_slug' ? 0.22 : 0.14;
             if (proj.knockback && !e.isBoss) {
@@ -17463,6 +17587,7 @@ export class GameEngine {
             proj.kind === 'flame_dash_wave' ||
             proj.kind === 'sky_thunder_bolt' ||
             proj.kind === 'player_water_dragon' ||
+            proj.kind === 'azure_sword_wave' ||
             proj.kind === 'player_cinnabar_seal' ||
             proj.kind === 'player_acoustic_burst'
           ) {
@@ -17499,8 +17624,10 @@ export class GameEngine {
                             : 1.0),
               ),
             );
+            const spellShockMult = (e.shockVulnTimer ?? 0) > 0 ? 1.3 : 1.0;
             const finalPosture = Math.round(
               proj.postureDamage *
+                spellShockMult *
                 (isWaterBossFireResist
                   ? 0.6
                   : isMocVuongFireWeak
@@ -17544,6 +17671,24 @@ export class GameEngine {
                   e.stateTimer = 0.24;
                 }
               }
+            } else if (proj.kind === 'azure_sword_wave') {
+              // Thiên Thanh Pháp Kiếm Heavy Sword-Aura Wave: frost buildup + crisp slash!
+              e.slowTimer = Math.max(e.slowTimer ?? 0, 1.8);
+              this.sound.playFleshHit(true);
+              this.spawnFloatingText(e.x + e.w / 2, e.y - 18, `KIẾM KHÍ THIÊN THANH! -${finalDmg}`, '#7dd3fc');
+              const frostThreshold = e.isBoss ? 260 : e.isElite ? 125 : 100;
+              e.frostAccum = (e.frostAccum ?? 0) + 24;
+              if (e.frostAccum >= frostThreshold) {
+                e.frostAccum = 0;
+                const frostPct = e.isBoss ? 0.036 : 0.12;
+                const frostCap = e.isBoss ? 65 : 110;
+                const frostDmg = Math.min(frostCap, Math.round(e.maxHp * frostPct));
+                const preFrostHp = e.hp;
+                e.hp = Math.max(0, e.hp - frostDmg);
+                applyEnemyDamageTrail(e, frostDmg, preFrostHp);
+                e.slowTimer = Math.max(e.slowTimer ?? 0, 4.0);
+                this.spawnFloatingText(e.x + e.w / 2, e.y - 32, `HÀN SƯƠNG BỘC PHÁT! -${frostDmg}`, '#67e8f9');
+              }
             } else if (proj.kind === 'player_cinnabar_seal') {
               // Trấn Tà Chu Sa Chú: massive Posture impact + fierce banishing blast vs Âm Linh / Oan Hồn!
               this.sound.playDeflectClang(spiritBanish);
@@ -17586,7 +17731,9 @@ export class GameEngine {
               if (!e.isBoss) e.vx += pushDir * 130;
               this.sound.playSoupSplash();
             } else if (proj.kind === 'sky_thunder_bolt') {
+              e.shockVulnTimer = Math.max(e.shockVulnTimer ?? 0, 4.8);
               this.sound.playThunderStrike();
+              this.spawnFloatingText(e.x + e.w / 2, e.y - 20, `CHẤN LÔI! -${finalDmg}`, '#fde047');
             } else {
               if (!isWaterBossFireResist) {
                 e.burnTimer = Math.max(e.burnTimer ?? 0, 2.4);
@@ -17599,29 +17746,33 @@ export class GameEngine {
 
             this.shakeTrauma = Math.max(this.shakeTrauma, 0.3);
             const colA =
-              proj.kind === 'player_acoustic_burst'
-                ? '#2dd4bf'
-                : proj.kind === 'forget_mist_wave'
-                  ? '#34d399'
-                  : proj.kind === 'player_water_dragon'
-                    ? '#22d3ee'
-                    : proj.kind === 'sky_thunder_bolt'
-                      ? '#fde047'
-                      : proj.kind === 'player_cinnabar_seal'
-                        ? '#ef4444'
-                        : '#ff4224';
-            const colB =
-              proj.kind === 'player_acoustic_burst'
-                ? '#fde047'
-                : proj.kind === 'forget_mist_wave'
-                  ? '#a7f3d0'
-                  : proj.kind === 'player_water_dragon'
-                    ? '#cffafe'
-                    : proj.kind === 'sky_thunder_bolt'
-                      ? '#c084fc'
-                      : proj.kind === 'player_cinnabar_seal'
+              proj.kind === 'azure_sword_wave'
+                ? '#38bdf8'
+                : proj.kind === 'player_acoustic_burst'
+                  ? '#2dd4bf'
+                  : proj.kind === 'forget_mist_wave'
+                    ? '#34d399'
+                    : proj.kind === 'player_water_dragon'
+                      ? '#22d3ee'
+                      : proj.kind === 'sky_thunder_bolt'
                         ? '#fde047'
-                        : '#ffd878';
+                        : proj.kind === 'player_cinnabar_seal'
+                          ? '#ef4444'
+                          : '#ff4224';
+            const colB =
+              proj.kind === 'azure_sword_wave'
+                ? '#f0f9ff'
+                : proj.kind === 'player_acoustic_burst'
+                  ? '#fde047'
+                  : proj.kind === 'forget_mist_wave'
+                    ? '#a7f3d0'
+                    : proj.kind === 'player_water_dragon'
+                      ? '#cffafe'
+                      : proj.kind === 'sky_thunder_bolt'
+                        ? '#c084fc'
+                        : proj.kind === 'player_cinnabar_seal'
+                          ? '#fde047'
+                          : '#ffd878';
             for (let k = 0; k < 14; k++) {
               this.spawnParticle(
                 e.x + e.w / 2,
@@ -17669,6 +17820,7 @@ export class GameEngine {
           e.postureDecayDelay = 3.5;
           e.hitFlashTimer = isLightningRev ? 0.3 : 0.16;
           if (isLightningRev) {
+            e.shockVulnTimer = Math.max(e.shockVulnTimer ?? 0, 5.5);
             this.sound.playThunderStrike();
             this.hitstopTimer = 0.11;
             this.shakeTrauma = 0.78;
@@ -17894,6 +18046,12 @@ export class GameEngine {
             : isFireEnemyProj
               ? 'fire'
               : 'physical';
+      const activeWeaponSpeedProj =
+        WEAPON_DEFINITIONS[p.equippedWeapon ?? 'huyet_linh_dao']?.speedMult ?? 1.0;
+      const projPlayerInWindup =
+        p.action === 'attack' || p.action === 'heavy_windup' || p.action === 'heavy_attack';
+      const projPlayerHasHyperArmor =
+        p.action === 'heavy_attack' && activeWeaponSpeedProj <= 0.9;
       const outcome = resolveIncomingEnemyHit({
         damage: proj.damage,
         postureDamage: proj.postureDamage,
@@ -17914,6 +18072,8 @@ export class GameEngine {
           proj.kind === 'thuy_tinh_beam' ||
           proj.kind === 'acoustic_sonic_beam' ||
           proj.kind === 'ash_breath_plume',
+        playerInAttackWindup: projPlayerInWindup,
+        playerHasHyperArmor: projPlayerHasHyperArmor,
       });
 
       if (proj.kind !== 'thuy_tinh_tsunami' && proj.kind !== 'acoustic_sonic_beam') {
@@ -17983,6 +18143,8 @@ export class GameEngine {
           p.action = 'hurt';
           p.actionTimer = HIT_STUN_DURATION_SEC;
           p.actionDuration = HIT_STUN_DURATION_SEC;
+        } else if (projPlayerHasHyperArmor || projPlayerInWindup) {
+          this.spawnFloatingText(p.x + p.w / 2, p.y - 14, 'BẤT ĐỘNG!', '#fde047');
         }
       }
       if (p.hp <= 0) {
@@ -18251,6 +18413,11 @@ export class GameEngine {
       e.type === 'linh_gac_lang_mo'
         ? 'fire'
         : 'physical';
+    const activeWeaponSpeed =
+      WEAPON_DEFINITIONS[p.equippedWeapon ?? 'huyet_linh_dao']?.speedMult ?? 1.0;
+    const playerInAttackWindup =
+      p.action === 'attack' || p.action === 'heavy_windup' || p.action === 'heavy_attack';
+    const playerHasHyperArmor = p.action === 'heavy_attack' && activeWeaponSpeed <= 0.9;
     const outcome = resolveIncomingEnemyHit({
       damage,
       postureDamage,
@@ -18266,6 +18433,8 @@ export class GameEngine {
       equippedRings: this.inventory.equippedRings,
       damageElement: meleeElement,
       unblockable: isPerilousSpin,
+      playerInAttackWindup,
+      playerHasHyperArmor,
     });
 
     if (outcome.kind === 'perfect_dodge') {
@@ -18406,6 +18575,8 @@ export class GameEngine {
         p.attackBufferTimer = 0;
         p.heavyAttackBufferTimer = 0;
         p.dashBufferTimer = 0;
+      } else if (playerHasHyperArmor || playerInAttackWindup) {
+        this.spawnFloatingText(p.x + p.w / 2, p.y - 16, 'BẤT ĐỘNG!', '#fde047');
       }
       // Huyết Mã Vampiric Bite heals +120 HP on successful hit!
       if (e.type === 'huyet_ma' && e.bossMove === 'blood_bite') {

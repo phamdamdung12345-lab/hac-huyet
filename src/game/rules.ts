@@ -221,13 +221,22 @@ export function meetsSpellRequirements(
   };
 }
 
+export function getSoftcappedExtraStat(rawValue: number): number {
+  const safeVal = Number.isFinite(rawValue) ? rawValue : BASE_STAT_VALUE;
+  const rawExtra = Math.max(0, safeVal - BASE_STAT_VALUE);
+  // 100% gain up to stat 25 (15 extra pts), 50% gain from 25..40 (next 15 pts), 25% gain past 40
+  const tier1 = Math.min(15, rawExtra);
+  const tier2 = Math.min(15, Math.max(0, rawExtra - 15)) * 0.5;
+  const tier3 = Math.max(0, rawExtra - 30) * 0.25;
+  return tier1 + tier2 + tier3;
+}
+
 export function getPassiveManaRegenPerSec(
   intelligence: number,
   equippedRings?: Array<RingId | null>,
 ): number {
-  const safeInt = Number.isFinite(intelligence) ? intelligence : BASE_STAT_VALUE;
-  const extraInt = Math.max(0, safeInt - BASE_STAT_VALUE);
-  const baseRate = BASE_MANA_REGEN_PER_SEC + extraInt * MANA_REGEN_PER_INT;
+  const effInt = getSoftcappedExtraStat(intelligence);
+  const baseRate = BASE_MANA_REGEN_PER_SEC + effInt * MANA_REGEN_PER_INT;
   return Math.round(baseRate * getManaRegenMultiplier(equippedRings) * 100) / 100;
 }
 
@@ -426,22 +435,23 @@ export function getDerivedPlayerStats(
   const dexterity = attributes?.dexterity ?? BASE_STAT_VALUE;
   const intelligence = attributes?.intelligence ?? BASE_STAT_VALUE;
 
-  const extraVig = Math.max(0, vigor - BASE_STAT_VALUE);
-  const extraEnd = Math.max(0, endurance - BASE_STAT_VALUE);
-  const extraStr = Math.max(0, strength - BASE_STAT_VALUE);
-  const extraDex = Math.max(0, dexterity - BASE_STAT_VALUE);
-  const extraInt = Math.max(0, intelligence - BASE_STAT_VALUE);
+  const extraVig = getSoftcappedExtraStat(vigor);
+  const extraEnd = getSoftcappedExtraStat(endurance);
+  const extraStr = getSoftcappedExtraStat(strength);
+  const extraDex = getSoftcappedExtraStat(dexterity);
+  const extraInt = getSoftcappedExtraStat(intelligence);
 
   return {
-    maxHp: BASE_MAX_HP + extraVig * HP_PER_VIGOR,
-    maxStamina: BASE_MAX_STAMINA + extraEnd * STAMINA_PER_ENDURANCE,
-    maxMana: BASE_MAX_MANA + extraInt * MANA_PER_INTELLIGENCE,
+    maxHp: Math.round(BASE_MAX_HP + extraVig * HP_PER_VIGOR),
+    maxStamina: Math.round(BASE_MAX_STAMINA + extraEnd * STAMINA_PER_ENDURANCE),
+    maxMana: Math.round(BASE_MAX_MANA + extraInt * MANA_PER_INTELLIGENCE),
     linhLucRegenPerSec: Math.round((BASE_MANA_REGEN_PER_SEC + extraInt * MANA_REGEN_PER_INT) * 100) / 100,
-    heavyDamageMult: 1 + extraStr * STR_HEAVY_POSTURE_PCT,
-    postureDamageMult: 1 + extraStr * STR_HEAVY_POSTURE_PCT,
-    lightSpeedMult: 1 + extraDex * DEX_LIGHT_SPEED_PCT,
-    staggerCritMult: 1.4 + extraDex * DEX_STAGGER_CRIT_PCT,
-    spellPowerPct: 100 + extraInt * INT_SPELL_POWER_PCT,
+    heavyDamageMult: Number((1 + extraStr * STR_HEAVY_POSTURE_PCT).toFixed(4)),
+    postureDamageMult: Number((1 + extraStr * STR_HEAVY_POSTURE_PCT).toFixed(4)),
+    // Cap attack-speed scaling at +28% so 180ms Parry timing and combo animations never break at high DEX
+    lightSpeedMult: Number(Math.min(1.28, 1 + extraDex * DEX_LIGHT_SPEED_PCT).toFixed(4)),
+    staggerCritMult: Number((1.4 + extraDex * DEX_STAGGER_CRIT_PCT).toFixed(4)),
+    spellPowerPct: Math.round(100 + extraInt * INT_SPELL_POWER_PCT),
     spellSlots: getSpellSlotLimit(intelligence, spellSlotUpgrades),
   };
 }
@@ -525,16 +535,30 @@ function advanceScalingGrade(
 export function getEffectiveWeaponScaling(
   weaponId: WeaponId,
   weaponLevel = 0,
-): { scaleStr: ScalingGrade; scaleDex: ScalingGrade } {
+  infusion: WeaponInfusionId = 'none',
+): { scaleStr: ScalingGrade; scaleDex: ScalingGrade; scaleInt: ScalingGrade } {
   const def = WEAPON_DEFINITIONS[weaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
   const baseStr = def.scaleStr ?? 'C';
   const baseDex = def.scaleDex ?? 'C';
+  const baseInt = def.scaleInt ?? '-';
   const strThreshold = baseStr === 'E' ? 6 : 4;
   const dexThreshold = baseDex === 'E' ? 6 : 7;
-  return {
-    scaleStr: advanceScalingGrade(baseStr, def.maxScaleStr, weaponLevel, strThreshold),
-    scaleDex: advanceScalingGrade(baseDex, def.maxScaleDex, weaponLevel, dexThreshold),
-  };
+  const intThreshold = baseInt === 'E' ? 6 : 5;
+  let scaleStr = advanceScalingGrade(baseStr, def.maxScaleStr, weaponLevel, strThreshold);
+  let scaleDex = advanceScalingGrade(baseDex, def.maxScaleDex, weaponLevel, dexThreshold);
+  let scaleInt = advanceScalingGrade(baseInt, def.maxScaleInt, weaponLevel, intThreshold);
+  if (infusion === 'huyen_minh') {
+    // Khảm Huyền Minh converts standard weapons into potent INT-scaling mage blades
+    const stepDown = (g: ScalingGrade): ScalingGrade => {
+      if (g === '-' || g === 'E') return g;
+      const idx = SCALING_GRADE_LADDER.indexOf(g);
+      return idx > 0 ? SCALING_GRADE_LADDER[Math.max(0, idx - 2)] : 'E';
+    };
+    scaleStr = stepDown(scaleStr);
+    scaleDex = stepDown(scaleDex);
+    scaleInt = weaponLevel >= 6 ? 'S' : 'A';
+  }
+  return { scaleStr, scaleDex, scaleInt };
 }
 
 export const BASE_WEAPON_DISPLAY_ATTACK = 26.25;
@@ -584,14 +608,17 @@ export function getWeaponStatScalingMult(
   weaponId: WeaponId,
   attributes?: PlayerAttributes,
   weaponLevel = 0,
+  infusion: WeaponInfusionId = 'none',
 ): number {
   if (!attributes) return 1.0;
-  const eff = getEffectiveWeaponScaling(weaponId, weaponLevel);
-  const extraStr = Math.max(0, attributes.strength - BASE_STAT_VALUE);
-  const extraDex = Math.max(0, attributes.dexterity - BASE_STAT_VALUE);
+  const eff = getEffectiveWeaponScaling(weaponId, weaponLevel, infusion);
+  const extraStr = getSoftcappedExtraStat(attributes.strength);
+  const extraDex = getSoftcappedExtraStat(attributes.dexterity);
+  const extraInt = getSoftcappedExtraStat(attributes.intelligence);
   const bonus =
     extraStr * getScalingGradeFactor(eff.scaleStr) +
-    extraDex * getScalingGradeFactor(eff.scaleDex);
+    extraDex * getScalingGradeFactor(eff.scaleDex) +
+    extraInt * getScalingGradeFactor(eff.scaleInt);
   const req = meetsWeaponRequirements(weaponId, attributes);
   const mult = (1 + bonus) * (req.ok ? 1.0 : 0.1);
   return Number(mult.toFixed(3));
@@ -609,16 +636,18 @@ export function getRangedShotDamage(
       meetsReq: true,
     };
   }
-  const extraStr = Math.max(0, attributes.strength - BASE_STAT_VALUE);
-  const extraDex = Math.max(0, attributes.dexterity - BASE_STAT_VALUE);
+  const extraStr = getSoftcappedExtraStat(attributes.strength);
+  const extraDex = getSoftcappedExtraStat(attributes.dexterity);
+  const extraInt = getSoftcappedExtraStat(attributes.intelligence);
   const bonus =
     extraStr * getScalingGradeFactor(def.scaleStr) +
-    extraDex * getScalingGradeFactor(def.scaleDex);
+    extraDex * getScalingGradeFactor(def.scaleDex) +
+    extraInt * getScalingGradeFactor(def.scaleInt);
   const req = meetsRangedRequirements(rangedId, attributes);
   const mult = (1 + bonus) * (req.ok ? 1.0 : 0.65);
   return {
     damage: Math.max(1, Math.round(def.baseDamage * mult)),
-    postureDamage: Math.max(1, Math.round(def.postureDamage * (req.ok ? 1 + bonus * 0.5 : 0.7))),
+    postureDamage: Math.max(1, Math.round(def.postureDamage * (req.ok ? 1 + bonus * 0.55 : 0.7))),
     meetsReq: req.ok,
   };
 }
@@ -873,11 +902,12 @@ export function getPlayerAttackDamage(
   attributes?: PlayerAttributes,
   equippedWeapon: WeaponId = 'huyet_linh_dao',
   equippedRings?: Array<RingId | null>,
+  weaponInfusion: WeaponInfusionId = 'none',
 ): number {
   const stats = getWeaponStats(weaponLevel);
   const wDef = WEAPON_DEFINITIONS[equippedWeapon] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
   const derived = getDerivedPlayerStats(attributes);
-  const statScale = getWeaponStatScalingMult(equippedWeapon, attributes, weaponLevel);
+  const statScale = getWeaponStatScalingMult(equippedWeapon, attributes, weaponLevel, weaponInfusion);
   const baseByStep: Record<1 | 2 | 3, number> = {
     1: stats.combo1,
     2: stats.combo2,
@@ -914,6 +944,12 @@ export function getPlayerAttackDamage(
   );
 }
 
+export function getDashStaminaMultiplier(equippedArmor: ArmorId = 'chien_bao_lam_son'): number {
+  const baseDr = ARMOR_DEFINITIONS[equippedArmor]?.baseDamageReduction ?? 0.08;
+  // Light Armor (baseDamageReduction <= 0.14) reduces dash [Shift] stamina cost by 20%
+  return baseDr <= 0.14 ? 0.8 : 1.0;
+}
+
 export function getStaminaRegenMultiplier(
   activeBuffs: ActiveBuff[],
   blackFireBurnTimer = 0,
@@ -935,9 +971,12 @@ export function getStaminaRegenMultiplier(
       )
     : 1.0;
   const buffMult = Math.max(troTanMult, cuongCanMult);
-  const armorBonus = ARMOR_DEFINITIONS[equippedArmor]?.staminaRegenBonus ?? 0;
+  const armorDef = ARMOR_DEFINITIONS[equippedArmor];
+  const armorBonus = armorDef?.staminaRegenBonus ?? 0;
+  // Light Armor (baseDamageReduction <= 0.14) grants +15% stamina regen identity bonus
+  const lightArmorRegenBonus = (armorDef?.baseDamageReduction ?? 0.08) <= 0.14 ? 0.15 : 0;
   const burnMult = blackFireBurnTimer > 0 ? BLACK_FIRE_STAMINA_MULT : 1.0;
-  return Number((buffMult * (1 + armorBonus) * burnMult).toFixed(4));
+  return Number((buffMult * (1 + armorBonus + lightArmorRegenBonus) * burnMult).toFixed(4));
 }
 
 export function getPostureRecoveryMultiplier(
@@ -1053,6 +1092,8 @@ export interface IncomingHitInput {
   equippedRings?: Array<RingId | null>;
   damageElement?: 'physical' | 'water' | 'lightning' | 'fire';
   unblockable?: boolean; // True for Red Kanji Perilous attacks (cannot be deflected or guarded!)
+  playerInAttackWindup?: boolean; // True during player melee/heavy windups for Heavy Armor Poise
+  playerHasHyperArmor?: boolean; // True during active swing frames of slow heavy weapons (speedMult <= 0.90)
 }
 
 export interface IncomingHitOutcome {
@@ -1151,9 +1192,16 @@ export function resolveIncomingEnemyHit(input: IncomingHitInput): IncomingHitOut
     };
   }
 
-  // Direct hit — triggers 0.35s Hit Stun unless Tro Tàn / Bột Tro poise buff or Trọng Giáp Hộ Vệ Đền Tản super-poise is active
-  const heavyArmorPoise = armor.postureResistance >= 0.35 && input.postureDamage <= 22 && !input.unblockable;
-  const poiseProtected = (hasPoiseProtection(input.activeBuffs) || heavyArmorPoise) && !input.unblockable;
+  // Direct hit — Heavy Armor (baseDamageReduction >= 0.22) grants Poise so light hits do not interrupt attack windups,
+  // and slow Heavy Weapons (speedMult <= 0.90) grant Hyper Armor during active Heavy Attack [U] swings!
+  const armorDef = ARMOR_DEFINITIONS[input.equippedArmor ?? 'chien_bao_lam_son'];
+  const isHeavyArmor = (armorDef?.baseDamageReduction ?? 0) >= 0.22;
+  const heavyArmorPoise =
+    (isHeavyArmor && input.postureDamage <= 26 && (input.playerInAttackWindup || armor.postureResistance >= 0.25)) ||
+    (armor.postureResistance >= 0.35 && input.postureDamage <= 22);
+  const hyperArmorPoise = Boolean(input.playerHasHyperArmor);
+  const poiseProtected =
+    (hasPoiseProtection(input.activeBuffs) || heavyArmorPoise || hyperArmorPoise) && !input.unblockable;
   return {
     kind: 'hit',
     hpLoss: reducedDamage,
@@ -1174,6 +1222,7 @@ export interface PlayerSlashOnEnemyInput {
   isHeavy?: boolean;
   weaponLevel?: number;
   equippedWeapon?: WeaponId;
+  weaponInfusion?: WeaponInfusionId;
   equippedRings?: Array<RingId | null>;
   attributes?: PlayerAttributes;
 }
@@ -1201,6 +1250,7 @@ export function resolvePlayerSlashOnEnemy(
     input.attributes,
     equippedWeapon,
     input.equippedRings,
+    input.weaponInfusion ?? 'none',
   );
   const basePosture = isHeavy
     ? wStats.heavyPosture
@@ -1829,11 +1879,13 @@ export interface FlintlockShotInput {
   enemyStateTimer: number; // remaining windup seconds before attack hits
   enemyMaxPosture: number;
   baseDamage?: number;
+  scaledPostureDamage?: number;
   canGunParry?: boolean;
 }
 
 export interface FlintlockShotOutcome {
   isGunParry: boolean;
+  isCounterShot: boolean;
   hpDamage: number;
   postureDamage: number;
   instantStagger: boolean;
@@ -1841,6 +1893,7 @@ export interface FlintlockShotOutcome {
 
 export function resolveFlintlockShot(input: FlintlockShotInput): FlintlockShotOutcome {
   const baseDmg = input.baseDamage ?? GUN_BASE_DAMAGE;
+  const basePosture = input.scaledPostureDamage ?? 16;
   const parryAllowed = input.canGunParry ?? true;
   // Exact 100ms (0.10s) window right before the enemy's strike lands — ONLY allowed for starter Súng Hỏa Mai!
   const isGunParry =
@@ -1852,16 +1905,20 @@ export function resolveFlintlockShot(input: FlintlockShotInput): FlintlockShotOu
   if (isGunParry) {
     return {
       isGunParry: true,
-      hpDamage: baseDmg,
+      isCounterShot: true,
+      hpDamage: Math.round(baseDmg * 1.25),
       postureDamage: Math.max(1, Math.ceil(input.enemyMaxPosture)),
       instantStagger: true,
     };
   }
 
+  // Counter-shot (hitting enemy mid-windup or mid-attack outside the 100ms parry window): bonus Posture impact!
+  const isCounterShot = input.enemyState === 'windup' || input.enemyState === 'attack';
   return {
     isGunParry: false,
-    hpDamage: baseDmg,
-    postureDamage: 10,
+    isCounterShot,
+    hpDamage: isCounterShot ? Math.round(baseDmg * 1.2) : baseDmg,
+    postureDamage: isCounterShot ? Math.round(basePosture * 1.85) + 18 : basePosture,
     instantStagger: false,
   };
 }
@@ -2574,6 +2631,8 @@ export interface ElementalMatchupResult {
   burnSec?: number;
   slowSec?: number;
   bleedBuild?: number;
+  frostBuild?: number;
+  shockVulnSec?: number;
   accentColor: string;
 }
 
@@ -2748,6 +2807,19 @@ export function resolveElementalMatchup(
         accentColor: '#fb923c',
       };
     }
+    case 'huyen_minh': {
+      const tax = getEnemyTaxonomy(enemyType);
+      const weak = tax === 'giap_kim' || tax === 'am_linh';
+      return {
+        damageMult: weak ? 1.26 : 1.12,
+        postureMult: weak ? 1.16 : 1.06,
+        relation: weak ? 'weak' : 'neutral',
+        procLabel: weak ? 'HUYỀN MINH XUYÊN GIÁP!' : null,
+        slowSec: isHeavy ? 2.2 : 1.2,
+        frostBuild: isHeavy ? 18 : 10,
+        accentColor: '#7dd3fc',
+      };
+    }
     case 'loi': {
       const weak =
         enemyType === 'thuy_tinh' ||
@@ -2771,7 +2843,8 @@ export function resolveElementalMatchup(
           waterAmp,
         postureMult: weak ? 1.35 : woodResist ? 0.75 : 1.15,
         relation: weak || enemyInWater ? 'weak' : resist ? 'resist' : 'neutral',
-        procLabel: weak || enemyInWater ? 'KHẮC CHẾ LÔI!' : woodResist ? 'KHÁNG LÔI!' : 'LÔI ĐIỆN',
+        procLabel: weak || enemyInWater ? 'KHẮC CHẾ LÔI!' : woodResist ? 'KHÁNG LÔI!' : 'CHẤN LÔI',
+        shockVulnSec: woodResist ? 2.2 : isHeavy ? 5.2 : 4.2,
         accentColor: '#fde047',
       };
     }
@@ -2793,6 +2866,7 @@ export function resolveElementalMatchup(
         relation: weak ? 'weak' : resist ? 'resist' : 'neutral',
         procLabel: weak ? 'KHẮC CHẾ HÀN!' : 'HÀN BĂNG',
         slowSec: isHeavy ? 3.8 : 2.4,
+        frostBuild: resist ? 10 : isHeavy ? (weak ? 42 : 30) : weak ? 26 : 18,
         accentColor: '#7dd3fc',
       };
     }
@@ -2936,7 +3010,7 @@ export function infuseWeaponInInventory(
   }
   const def = WEAPON_INFUSION_DEFINITIONS[infusionId];
   const unlocked = inventory.unlockedEmbers ?? [];
-  if (!unlocked.includes(def.requiredEmber)) {
+  if (def.requiredEmber && !unlocked.includes(def.requiredEmber)) {
     return {
       ok: false,
       reason: `Cần trao ${INFUSION_EMBER_DEFINITIONS[def.requiredEmber].name} cho Lão Tượng Thần trước.`,

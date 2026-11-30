@@ -3241,6 +3241,32 @@ function drawProjectiles(
       // Glowing dragon eye
       px(ctx, 11, -3, 2, 2, '#fde047');
       ctx.restore();
+    } else if (proj.kind === 'azure_sword_wave') {
+      // Thiên Thanh Pháp Kiếm Heavy Slash: luminous azure-frost crescent sword-aura arc!
+      const dir = proj.vx >= 0 ? 1 : -1;
+      drawHalo(ctx, atlas, 'halo_soul', cx, cy, 1.32, 0.94);
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.scale(dir, 1);
+      ctx.strokeStyle = '#0284c7';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(-6, 0, 14, -1.2, 1.2);
+      ctx.stroke();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(-4, 0, 14, -1.12, 1.12);
+      ctx.stroke();
+      ctx.strokeStyle = '#f0f9ff';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(-2, 0, 14.5, -0.95, 0.95);
+      ctx.stroke();
+      px(ctx, 9, -6, 2, 2, '#e0f2fe');
+      px(ctx, 11, 0, 2, 2, '#ffffff');
+      px(ctx, 9, 5, 2, 2, '#7dd3fc');
+      ctx.restore();
     } else if (proj.kind === 'acoustic_crescent') {
       // Mạc Thanh Âm "Ngũ Cung Trảm Âm": glowing jade-gold pentatonic sound-wave crescent!
       const dir = proj.vx >= 0 ? 1 : -1;

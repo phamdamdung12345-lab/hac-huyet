@@ -101,8 +101,8 @@ export default function App() {
   const showTouchControls =
     manualTouchOverride !== null ? manualTouchOverride : isMobileDevice;
 
-  const handleMoveAxis = useCallback((dir: -1 | 0 | 1, dropDown: boolean) => {
-    engineRef.current?.setVirtualAxis(dir, dropDown);
+  const handleMoveAxis = useCallback((dir: -1 | 0 | 1) => {
+    engineRef.current?.setVirtualAxis(dir);
   }, []);
   const handleJump = useCallback((pressed: boolean) => {
     engineRef.current?.triggerVirtualJump(pressed);

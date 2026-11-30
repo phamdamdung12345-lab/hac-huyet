@@ -3,7 +3,7 @@ import { HudSnapshot } from '../game/types';
 
 interface MobileControlsProps {
   hud: HudSnapshot;
-  onMoveAxis: (dir: -1 | 0 | 1, dropDown: boolean) => void;
+  onMoveAxis: (dir: -1 | 0 | 1) => void;
   onJump: (pressed: boolean) => void;
   onAttack: (pressed: boolean) => void;
   onHeavyAttack: () => void;
@@ -15,7 +15,6 @@ interface MobileControlsProps {
 
 const JOYSTICK_MAX_RADIUS = 28;
 const JOYSTICK_HORIZ_DEADZONE = 10;
-const JOYSTICK_DROP_THRESHOLD = 18;
 
 export const MobileControls: React.FC<MobileControlsProps> = ({
   hud,
@@ -30,15 +29,11 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
 }) => {
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
   const joyPointerIdRef = useRef<number | null>(null);
-  const lastAxisRef = useRef<{ dir: -1 | 0 | 1; dropDown: boolean }>({
-    dir: 0,
-    dropDown: false,
-  });
+  const lastAxisRef = useRef<-1 | 0 | 1>(0);
 
   const [knobOffset, setKnobOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [joyActive, setJoyActive] = useState(false);
   const [joyDir, setJoyDir] = useState<-1 | 0 | 1>(0);
-  const [joyDrop, setJoyDrop] = useState(false);
 
   const [pressedMap, setPressedMap] = useState<Record<string, boolean>>({});
   const buttonPointersRef = useRef<Record<string, number | null>>({});
@@ -50,7 +45,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
   // Ensure all virtual touches reset cleanly on unmount or phase changes
   useEffect(() => {
     return () => {
-      onMoveAxis(0, false);
+      onMoveAxis(0);
       onDeflect(false);
       onAttack(false);
       onJump(false);
@@ -80,18 +75,12 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           : rawDx >= JOYSTICK_HORIZ_DEADZONE
             ? 1
             : 0;
-      const dropDown =
-        rawDy >= JOYSTICK_DROP_THRESHOLD && rawDy >= Math.abs(rawDx) * 0.85;
 
       setJoyDir(dir);
-      setJoyDrop(dropDown);
 
-      if (
-        lastAxisRef.current.dir !== dir ||
-        lastAxisRef.current.dropDown !== dropDown
-      ) {
-        lastAxisRef.current = { dir, dropDown };
-        onMoveAxis(dir, dropDown);
+      if (lastAxisRef.current !== dir) {
+        lastAxisRef.current = dir;
+        onMoveAxis(dir);
       }
     },
     [onMoveAxis],
@@ -102,10 +91,9 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
     setJoyActive(false);
     setKnobOffset({ x: 0, y: 0 });
     setJoyDir(0);
-    setJoyDrop(false);
-    if (lastAxisRef.current.dir !== 0 || lastAxisRef.current.dropDown) {
-      lastAxisRef.current = { dir: 0, dropDown: false };
-      onMoveAxis(0, false);
+    if (lastAxisRef.current !== 0) {
+      lastAxisRef.current = 0;
+      onMoveAxis(0);
     }
   }, [onMoveAxis]);
 
@@ -208,7 +196,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
         <div
           ref={joyBaseRef}
           role="slider"
-          aria-label="Cần điều khiển di chuyển trái phải và thả xuống bệ"
+          aria-label="Cần điều khiển di chuyển trái phải"
           aria-valuemin={-1}
           aria-valuemax={1}
           aria-valuenow={joyDir}
@@ -227,7 +215,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           {/* Inner engraved bronze compass ring */}
           <div className="absolute inset-2 rounded-full border border-[#8c693a]/50 pointer-events-none" />
 
-          {/* Directional Indicators: Left, Right, Drop-Down */}
+          {/* Directional Indicators: Left & Right */}
           <span
             className={`absolute left-1.5 text-[11px] font-bold pointer-events-none transition-colors ${
               joyDir === -1 ? 'text-[#ffe49e] scale-110' : 'text-[#c9a97c]/75'
@@ -244,23 +232,13 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           >
             ►
           </span>
-          <span
-            className={`absolute bottom-1 text-[9px] font-bold pointer-events-none transition-colors ${
-              joyDrop ? 'text-[#78f5e5] scale-110' : 'text-[#9e876a]/70'
-            }`}
-            aria-hidden="true"
-          >
-            ▼
-          </span>
 
           {/* Tactile Glowing Thumbstick Knob (~40px) */}
           <div
             className={`w-[40px] h-[40px] rounded-full border-2 flex items-center justify-center pointer-events-none transition-colors duration-75 ${
-              joyDrop
-                ? 'bg-[#163834] border-[#78f5e5] shadow-[0_0_14px_rgba(120,245,229,0.7)]'
-                : joyActive
-                  ? 'bg-[#3d1c16] border-[#ffe08a] shadow-[0_0_14px_rgba(245,199,98,0.75)]'
-                  : 'bg-[#211712] border-[#d4a44a] shadow-[0_3px_10px_rgba(0,0,0,0.9)]'
+              joyActive
+                ? 'bg-[#3d1c16] border-[#ffe08a] shadow-[0_0_14px_rgba(245,199,98,0.75)]'
+                : 'bg-[#211712] border-[#d4a44a] shadow-[0_3px_10px_rgba(0,0,0,0.9)]'
             }`}
             style={{
               transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
@@ -270,7 +248,7 @@ export const MobileControls: React.FC<MobileControlsProps> = ({
           </div>
         </div>
         <div className="mt-0.5 text-center text-[8.5px] font-bold tracking-[0.12em] text-[#ecd7b2]/85 hud-text-shadow pointer-events-none">
-          {joyDrop ? 'XUỐNG BỆ' : 'DI CHUYỂN'}
+          DI CHUYỂN
         </div>
       </div>
 

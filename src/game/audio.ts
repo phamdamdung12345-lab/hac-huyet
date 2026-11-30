@@ -258,7 +258,7 @@ export class SoundEngine {
         }
       }
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.isContextSuspendedOrInterrupted(this.ctx)) {
       this.ctx.resume().catch(() => {});
     }
     if (!this.noiseBuffer && this.ctx) {
@@ -304,44 +304,84 @@ export class SoundEngine {
 
   private mobileUnlockBound = false;
   private mobileUnlockHandler: (() => void) | null = null;
+  private visibilityRecoveryHandler: (() => void) | null = null;
+  private focusRecoveryHandler: (() => void) | null = null;
 
   constructor() {
     this.bindMobileAudioUnlock();
   }
 
+  private isContextSuspendedOrInterrupted(ctx: AudioContext | null): boolean {
+    if (!ctx) return false;
+    const state = ctx.state as string;
+    return state === 'suspended' || state === 'interrupted';
+  }
+
+  private primeSilentBuffer(ctx: AudioContext) {
+    try {
+      const masterOut = this.getMasterOut(ctx);
+      // Silent 1-sample buffer primes iOS Safari Web Audio reliably after unlock or interruption
+      const silent = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = silent;
+      src.connect(masterOut);
+      src.start(0);
+    } catch {
+      // Ignore if browser rejects early playback
+    }
+  }
+
   private bindMobileAudioUnlock() {
     if (this.mobileUnlockBound || typeof window === 'undefined') return;
     this.mobileUnlockBound = true;
-    const onFirstTouch = () => {
-      this.unlock();
-      if (this.ctx && this.ctx.state === 'running') {
-        window.removeEventListener('touchstart', onFirstTouch);
-        window.removeEventListener('touchend', onFirstTouch);
-        window.removeEventListener('pointerdown', onFirstTouch);
-        this.mobileUnlockHandler = null;
+
+    // Keep lightweight guarded touch/pointer listener alive permanently so iOS/Android
+    // can always re-resume after screen lock, incoming calls, or PWA app switching.
+    const onUserTouch = () => {
+      if (this.ctx && this.ctx.state === 'running' && this.bgmInitialized) {
+        return;
       }
+      this.unlock();
     };
-    this.mobileUnlockHandler = onFirstTouch;
-    window.addEventListener('touchstart', onFirstTouch, { passive: true });
-    window.addEventListener('touchend', onFirstTouch, { passive: true });
-    window.addEventListener('pointerdown', onFirstTouch, { passive: true });
+    this.mobileUnlockHandler = onUserTouch;
+    window.addEventListener('touchstart', onUserTouch, { passive: true });
+    window.addEventListener('touchend', onUserTouch, { passive: true });
+    window.addEventListener('pointerdown', onUserTouch, { passive: true });
+
+    const onVisibilityRecover = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') {
+        return;
+      }
+      this.recoverAudio();
+    };
+    this.visibilityRecoveryHandler = onVisibilityRecover;
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityRecover);
+    }
+
+    const onFocusRecover = () => {
+      this.recoverAudio();
+    };
+    this.focusRecoveryHandler = onFocusRecover;
+    window.addEventListener('pageshow', onFocusRecover);
+    window.addEventListener('focus', onFocusRecover);
+  }
+
+  private recoverAudio() {
+    if (!this.ctx) return;
+    if (this.ctx.state !== 'running') {
+      this.primeSilentBuffer(this.ctx);
+      this.ctx.resume().catch(() => {});
+    }
+    this.unlock();
   }
 
   public unlock() {
     const ctx = this.ensureContext(true);
     if (!ctx) return;
-    const masterOut = this.getMasterOut(ctx);
-    if (ctx.state === 'suspended') {
-      try {
-        // Silent 1-sample buffer primes iOS Safari Web Audio reliably on first touchstart
-        const silent = ctx.createBuffer(1, 1, 22050);
-        const src = ctx.createBufferSource();
-        src.buffer = silent;
-        src.connect(masterOut);
-        src.start(0);
-      } catch {
-        // Ignore if browser rejects early playback
-      }
+    this.getMasterOut(ctx);
+    if (this.isContextSuspendedOrInterrupted(ctx) || ctx.state !== 'running') {
+      this.primeSilentBuffer(ctx);
       ctx.resume().catch(() => {});
     }
     if (!this.bgmInitialized) {
@@ -1473,6 +1513,16 @@ export class SoundEngine {
       window.removeEventListener('pointerdown', this.mobileUnlockHandler);
       this.mobileUnlockHandler = null;
     }
+    if (this.visibilityRecoveryHandler && typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', this.visibilityRecoveryHandler);
+      this.visibilityRecoveryHandler = null;
+    }
+    if (this.focusRecoveryHandler && typeof window !== 'undefined') {
+      window.removeEventListener('pageshow', this.focusRecoveryHandler);
+      window.removeEventListener('focus', this.focusRecoveryHandler);
+      this.focusRecoveryHandler = null;
+    }
+    this.mobileUnlockBound = false;
     if (this.stepTimer !== null) {
       window.clearTimeout(this.stepTimer);
       this.stepTimer = null;

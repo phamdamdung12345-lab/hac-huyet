@@ -197,7 +197,8 @@ export type WeaponId =
   | 'thai_dao_uchigatana'
   | 'truong_thai_dao_washing_pole'
   | 'than_kich_tran_thuy'
-  | 'truong_thuong_thiet_hoa';
+  | 'truong_thuong_thiet_hoa'
+  | 'thien_thanh_phap_kiem';
 
 export type RangedWeaponId =
   | 'sung_hoa_mai'
@@ -206,7 +207,7 @@ export type RangedWeaponId =
   | 'sung_hoa_mai_nong_dai'
   | 'sung_hai_nong_tay_duong';
 
-export type WeaponInfusionId = 'none' | 'hoa' | 'loi' | 'han' | 'xuat_huyet' | 'tran_ma';
+export type WeaponInfusionId = 'none' | 'hoa' | 'loi' | 'han' | 'xuat_huyet' | 'tran_ma' | 'huyen_minh';
 
 export type InfusionEmberId =
   | 'than_hoa_nguc'
@@ -219,7 +220,7 @@ export interface WeaponInfusionDefinition {
   id: Exclude<WeaponInfusionId, 'none'>;
   name: string;
   titleLabel: string;
-  requiredEmber: InfusionEmberId;
+  requiredEmber?: InfusionEmberId;
   soulCost: number;
   color: string;
   accent: string;
@@ -417,8 +418,10 @@ export interface WeaponDefinition {
   reqInt?: number;
   scaleStr?: ScalingGrade;
   scaleDex?: ScalingGrade;
+  scaleInt?: ScalingGrade;
   maxScaleStr?: ScalingGrade;
   maxScaleDex?: ScalingGrade;
+  maxScaleInt?: ScalingGrade;
   reachBonus?: number;
   speedMult?: number;
   gripStyle?: WeaponGripStyle;
@@ -456,6 +459,7 @@ export interface RangedWeaponDefinition {
   reqDex: number;
   scaleStr: ScalingGrade;
   scaleDex: ScalingGrade;
+  scaleInt?: ScalingGrade;
   price?: number;
   accent: string;
   description: string;
@@ -828,7 +832,8 @@ export interface Projectile {
     | 'flame_ground_wave'
     | 'ash_breath_plume'
     | 'falling_branch'
-    | 'explosive_fire_talisman';
+    | 'explosive_fire_talisman'
+    | 'azure_sword_wave';
   mapId: MapId;
   x: number;
   y: number;
@@ -1015,6 +1020,7 @@ export interface EnemyEntity {
   burnTimer?: number;
   burnRate?: number;
   shockAccum?: number;
+  shockVulnTimer?: number;
   frostAccum?: number;
   bleedAccum?: number;
   ambushHidden?: boolean;

@@ -336,6 +336,41 @@ export const EQUIPMENT_VISUALS: {
       rigPivotX: 14,
       rigPivotY: 2,
     },
+    thien_thanh_phap_kiem: {
+      id: 'thien_thanh_phap_kiem',
+      palette: {
+        outline: '#091421',
+        steelSpine: '#1e5b88',
+        steelEdge: '#7dd3fc',
+        steelEdgeUpgraded: '#e0f2fe',
+        steelGlint: '#ffffff',
+        bloodVeinDark: '#0369a1',
+        bloodVeinBright: '#38bdf8',
+        bloodVeinUpgraded: '#bae6fd',
+        tsubaDark: '#475569',
+        tsubaBase: '#94a3b8',
+        tsubaHi: '#fde68a',
+        hiltCrimson: '#0f4c75',
+        hiltDark: '#0b1d2e',
+        pommelBase: '#cbd5e1',
+        pommelHi: '#fef9c3',
+        tasselDark: '#0369a1',
+        tasselBase: '#38bdf8',
+        tasselHi: '#e0f2fe',
+        glowRgb: '56, 189, 248',
+        glowRgbUpgraded: '186, 230, 253',
+      },
+      // Luminous azure-jade Daoist spirit straight sword (Thiên Thanh Pháp Kiếm)
+      rigRows: [
+        '         y                  ',
+        '         G  kssVVVVVVVVssWW ',
+        '  pHrhGGyGyKVVVVVVVVVVVVWWwk',
+        '  tT     G  kwwwwwwwwwwwwWW ',
+        ' tTT     y                  ',
+      ],
+      rigPivotX: 5,
+      rigPivotY: 2,
+    },
     // === 10 BINH KHÍ CỔ TRUYỀN ĐẠI VIỆT ===
     truong_con_go_lim: {
       id: 'truong_con_go_lim',
@@ -2476,6 +2511,34 @@ export function renderWeaponSprite(
     };
     drawMace(-1);
     drawMace(1);
+    ctx.restore();
+    return;
+  }
+
+  if (weaponId === 'thien_thanh_phap_kiem') {
+    // Gleaming azure-jade spiritual straight sword (Thiên Thanh Pháp Kiếm)
+    for (let i = 0; i < 20; i++) {
+      const bx = 11 + i;
+      const by = 23 - i + bob;
+      px(ctx, bx - 1, by - 1, 4, 4, p.outline);
+      px(ctx, bx, by, 2, 2, i > 15 ? p.steelGlint : p.steelEdge);
+      if (i % 2 === 0 && i < 16) {
+        px(ctx, bx, by + 1, 1, 1, p.bloodVeinBright);
+      }
+    }
+    // Silver-gold lotus crossguard
+    px(ctx, 8, 20 + bob, 8, 8, p.outline);
+    px(ctx, 9, 21 + bob, 6, 2, p.tsubaHi);
+    px(ctx, 11, 23 + bob, 4, 2, p.tsubaBase);
+    px(ctx, 10, 22 + bob, 2, 2, p.steelGlint);
+    // Wrapped azure grip + jade pommel + flowing silk tassel
+    for (let h = 0; h < 6; h++) {
+      px(ctx, 5 + h, 28 - h + bob, 2, 2, h % 2 === 0 ? p.hiltCrimson : p.hiltDark);
+    }
+    px(ctx, 3, 28 + bob, 3, 3, p.pommelHi);
+    const sway = Math.round(Math.sin(t * 4.8));
+    px(ctx, 2, 30 + bob, 2, 2, p.tasselBase);
+    px(ctx, 1 + sway, 32 + bob, 3, 2, p.tasselHi);
     ctx.restore();
     return;
   }
