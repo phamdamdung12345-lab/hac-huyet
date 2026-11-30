@@ -9,6 +9,9 @@ import {
   GOURD_UPGRADE_ITEM_DEFINITIONS,
   HERB_DEFINITIONS,
   HERB_ORDER,
+  LINH_CHAU_HOAN_COT_DEFINITION,
+  MANH_KHAC_PHU_DEFINITION,
+  MAX_SPELL_SLOTS,
   RANGED_WEAPON_DEFINITIONS,
   RANGED_WEAPON_ORDER,
   RECIPE_DEFINITIONS,
@@ -17,6 +20,7 @@ import {
   RING_ORDER,
   SPELL_DEFINITIONS,
   SPELL_ORDER,
+  SPELL_SLOT_INT_THRESHOLDS,
   STAT_DEFINITIONS,
   STAT_ORDER,
   UPGRADE_MATERIAL_DEFINITIONS,
@@ -33,6 +37,7 @@ import {
   getWeaponBaseAttack,
   isArmorOverencumbered,
   meetsRangedRequirements,
+  meetsSpellRequirements,
   meetsWeaponRequirements,
   syncEquippedSpells,
 } from '../game/rules';
@@ -60,6 +65,8 @@ interface InventoryModalProps {
   onEquipSpell: (spellId: SpellId) => boolean;
   onUnequipSpell?: (spellId: SpellId) => boolean;
   onConsumeBossAsh: (ashId: BossAshId) => boolean;
+  hasNgocBoiTranSon?: boolean;
+  hasKhacMinhRelics?: boolean;
   onClose: () => void;
 }
 
@@ -98,10 +105,11 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
     const effScale = getEffectiveWeaponScaling(wid, wLv);
     const baseAtk = getWeaponBaseAttack(wid, wLv);
     const isEquipped = (inventory.equippedWeapon ?? 'huyet_linh_dao') === wid;
-    const meetsReq = meetsWeaponRequirements(wid, inventory.attributes);
+    const req = meetsWeaponRequirements(wid, inventory.attributes);
+    const reqText = `YC SM ${req.reqStr}/KL ${req.reqDex}${req.reqInt > 10 ? `/LC ${req.reqInt}` : ''}`;
     return {
       title: `${wdef.name}${wLv > 0 ? ` +${wLv}` : ''}`,
-      category: `${wdef.weaponClass}${wdef.archetypeLabel ? ` · ${wdef.archetypeLabel}` : ''} · Công ${baseAtk} · YC SM ${wdef.reqStr ?? 10}/KL ${wdef.reqDex ?? 10} · Cộng hưởng SM ${effScale.scaleStr}/KL ${effScale.scaleDex}${isEquipped ? ' · Đang Trang Bị' : ''}${!meetsReq ? ' · Thiếu Căn Cơ' : ''}`,
+      category: `${wdef.weaponClass}${wdef.archetypeLabel ? ` · ${wdef.archetypeLabel}` : ''} · Công ${baseAtk} · ${reqText} · Cộng hưởng SM ${effScale.scaleStr}/KL ${effScale.scaleDex}${isEquipped ? ' · Đang Trang Bị' : ''}${!req.ok ? ' · Chưa Đủ Tư Chất — Uy Lực Suy Giảm Nghiêm Trọng' : ''}`,
       lore: wdef.lore,
       accentClass:
         wid === 'muoi_dong_vong_tinh'
@@ -110,11 +118,13 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
             ? 'text-[#67e8f9]'
             : wid === 'song_phu_loi_nguc'
               ? 'text-[#d8b4fe]'
-              : wid === 'huyet_nha_dao'
-                ? 'text-[#ff7866]'
-                : wid === 'huyet_linh_dao'
-                  ? 'text-[#ff8f8f]'
-                  : 'text-[#f5d590]',
+              : wid === 'truong_thuong_thiet_hoa'
+                ? 'text-[#fb923c]'
+                : wid === 'huyet_nha_dao'
+                  ? 'text-[#ff7866]'
+                  : wid === 'huyet_linh_dao'
+                    ? 'text-[#ff8f8f]'
+                    : 'text-[#f5d590]',
     };
   }
   if (itemId in RANGED_WEAPON_DEFINITIONS) {
@@ -146,7 +156,7 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
           ? 'text-[#67e8f9]'
           : aid === 'thach_cam_nhac_su_bao' || aid === 'y_phuc_manh_ba'
             ? 'text-[#6ef0db]'
-            : aid === 'huyet_ma_chien_giap'
+            : aid === 'huyet_ma_chien_giap' || aid === 'giap_cam_ve_thiet_hoa'
               ? 'text-[#ff7866]'
               : aid === 'ho_phap_nam_thien_giap'
                 ? 'text-[#d8b4fe]'
@@ -228,7 +238,9 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
     case 'dan_giai_doc_hac_thuy':
     case 'linh_dan_cuong_can':
     case 'tu_linh_dan':
-    case 'huyet_khi_tan': {
+    case 'huyet_khi_tan':
+    case 'thanh_tam_dan':
+    case 'ho_mach_dan': {
       const def = CONSUMABLE_DEFINITIONS[itemId];
       const qty = inventory.consumables[itemId] ?? 0;
       return {
@@ -236,11 +248,11 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
         category: `Đan Dược Bỏ Túi · [1] Dùng / [2] Đổi · Sở hữu: x${qty}`,
         lore: def.description,
         accentClass:
-          itemId === 'dan_giai_doc_hac_thuy'
+          itemId === 'dan_giai_doc_hac_thuy' || itemId === 'thanh_tam_dan'
             ? 'text-[#7ef2e2]'
             : itemId === 'linh_tuc_dan' || itemId === 'tu_linh_dan'
               ? 'text-[#9ce0ff]'
-              : itemId === 'linh_dan_cuong_can'
+              : itemId === 'linh_dan_cuong_can' || itemId === 'ho_mach_dan'
                 ? 'text-[#f5c762]'
                 : itemId === 'huyet_khi_tan'
                   ? 'text-[#ff7a66]'
@@ -339,12 +351,49 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
         lore: 'Chiếc vòng cương sắt đen cháy xém còn âm ỉ huyết hỏa từ chiến mã bất tử. Mang nó trở lại cho vị kỵ sĩ vô danh để chấm dứt lời nguyền bất diệt nơi vực sâu.',
         accentClass: 'text-[#ff7e66]',
       };
+    case 'ngoc_boi_tran_son':
+      return {
+        title: 'Ngọc Bội Trấn Sơn',
+        category: 'Di Vật Nhiệm Vụ · x1',
+        lore: 'Ngọc bội khắc ấn Sơn Thánh Tản Viên ấm tựa nắng sớm, dù vùi giữa tro tàn rừng thiêng vẫn tỏa ra luồng thanh khí xua tan tà hỏa. Hãy mang trả lại cho Người Canh Miếu Hấp Hối nơi Miếu Thần Bị Thiêu Rụi.',
+        accentClass: 'text-[#6ee7b7]',
+      };
+    case 'binh_dan_sa_tran_hoa':
+      return {
+        title: 'Bình Đan Sa Trấn Hỏa',
+        category: 'Di Vật Nhiệm Vụ · x1',
+        lore: 'Bình sứ lam đựng bột đan sa luyện cùng sương đỉnh núi Tản, do Đạo Sĩ Khắc Minh giữ chặt trong lòng tới tận hơi thở cuối cùng nơi hầm mộ cổ. Hãy mang về trao lại cho sư muội Bảo Quyên đang trú trên mái miếu cổ Rừng Thiêng.',
+        accentClass: 'text-[#7dd3fc]',
+      };
+    case 'thu_tuyet_menh_khac_minh':
+      return {
+        title: 'Thư Tuyệt Mệnh của Khắc Minh',
+        category: 'Di Vật Nhiệm Vụ · x1',
+        lore: 'Mảnh lụa vàng loang vết máu khô cùng tro tàn, nét chữ run rẩy căn dặn sư muội Bảo Quyên chớ quay lại hầm tro mà hãy trở về Đền Tản Viên giữ lấy mạch đạo môn thanh tĩnh.',
+        accentClass: 'text-[#fde68a]',
+      };
+    case 'linh_chau_hoan_cot':
+      return {
+        title: LINH_CHAU_HOAN_COT_DEFINITION.name,
+        category: `Kỳ Vật Tẩy Tủy · Sở hữu: x${inventory.linhChauHoanCot ?? 0} · Dùng tại Nữ Đạo Sĩ Bảo Quyên`,
+        lore: LINH_CHAU_HOAN_COT_DEFINITION.lore,
+        accentClass: 'text-[#5eead4]',
+      };
+    case 'manh_khac_phu':
+      return {
+        title: MANH_KHAC_PHU_DEFINITION.name,
+        category: `Kỳ Vật Khai Ấn · Sở hữu: x${inventory.manhKhacPhu ?? 0} · Mở Rộng Ô Phép Thuật`,
+        lore: MANH_KHAC_PHU_DEFINITION.lore,
+        accentClass: 'text-[#fde68a]',
+      };
     case 'bua_hoa_nguc':
+    case 'liet_hoa_bao_phu':
     case 'kim_cang_phu':
     case 'than_hanh_phu':
     case 'tran_ta_chu':
     case 'thach_cam_chan_hon':
     case 'thanh_tam_tinh_thuy':
+    case 'thanh_tam_tinh_hoa_chu':
     case 'thiet_bo_sam_phu':
     case 'hoa_vu_ho_than_chu':
     case 'bua_vong_tinh':
@@ -354,9 +403,14 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
       const sdef = SPELL_DEFINITIONS[itemId];
       const isActive = inventory.equippedSpell === itemId;
       const inSlot = (inventory.equippedSpells ?? []).includes(itemId);
+      const spellReq = meetsSpellRequirements(itemId, inventory.attributes);
+      const reqLabel =
+        sdef.reqInt > 0
+          ? `YC Linh Căn ${sdef.reqInt}${spellReq.ok ? '' : ' (Chưa Đủ Linh Căn)'}`
+          : 'Không Yêu Cầu Linh Căn';
       return {
         title: sdef.name,
-        category: `${sdef.school}${isActive ? ' · Đang Chọn [3]' : inSlot ? ' · Đã Gắn Ô Phép' : ''} · [3] Thi Triển · [4] Đổi Phép`,
+        category: `${sdef.school} · ${reqLabel}${isActive ? ' · Đang Chọn [3]' : inSlot ? ' · Đã Gắn Ô Phép' : ''}`,
         lore: sdef.lore,
         accentClass:
           itemId === 'kim_cang_phu' || itemId === 'thiet_bo_sam_phu'
@@ -365,11 +419,13 @@ function getInspectMeta(itemId: InspectItemId, inventory: InventoryState): ItemI
               ? 'text-[#72f2c8]'
               : itemId === 'tran_ta_chu'
                 ? 'text-[#f87171]'
-                : itemId === 'thuy_long_cuong_no' || itemId === 'thanh_tam_tinh_thuy'
+                : itemId === 'thuy_long_cuong_no' ||
+                    itemId === 'thanh_tam_tinh_thuy' ||
+                    itemId === 'thanh_tam_tinh_hoa_chu'
                   ? 'text-[#67e8f9]'
                   : itemId === 'thien_loi_giang_the'
                     ? 'text-[#e9d5ff]'
-                    : itemId === 'hoa_nguc_xung_kich' || itemId === 'hoa_vu_ho_than_chu'
+                    : itemId === 'hoa_nguc_xung_kich' || itemId === 'hoa_vu_ho_than_chu' || itemId === 'liet_hoa_bao_phu'
                       ? 'text-[#ff7a59]'
                       : 'text-[#ff9c54]',
       };
@@ -426,6 +482,8 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
   onEquipSpell,
   onUnequipSpell,
   onConsumeBossAsh,
+  hasNgocBoiTranSon = false,
+  hasKhacMinhRelics = false,
   onClose,
 }) => {
   const equippedWeaponId: WeaponId = inventory.equippedWeapon ?? 'huyet_linh_dao';
@@ -443,12 +501,14 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
     (id) =>
       (inventory.ownedSpells ?? (inventory.hasBuaHoaNguc ? ['bua_hoa_nguc'] : [])).includes(id),
   );
-  const spellSlotLimit = getSpellSlotLimit(inventory.attributes.intelligence);
+  const spellSlotUpgrades = inventory.spellSlotUpgrades ?? 0;
+  const spellSlotLimit = getSpellSlotLimit(inventory.attributes.intelligence, spellSlotUpgrades);
   const syncedSpells = syncEquippedSpells({
     ownedSpells: ownedSpellsList,
     equippedSpells: inventory.equippedSpells,
     equippedSpell: inventory.equippedSpell,
     intelligence: inventory.attributes.intelligence,
+    spellSlotUpgrades,
   });
   const equippedSpellsList = syncedSpells.equippedSpells;
   const equippedSpellId: SpellId | null = syncedSpells.equippedSpell;
@@ -557,6 +617,10 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
           setSelectedItem('thuy_hanh_phu');
         } else if (inventory.hasAnTinNamThienMon) {
           setSelectedItem('an_tin_nam_thien');
+        } else if (hasNgocBoiTranSon) {
+          setSelectedItem('ngoc_boi_tran_son');
+        } else if (hasKhacMinhRelics) {
+          setSelectedItem('binh_dan_sa_tran_hoa');
         } else if (inventory.hasVongCuongHuyetMa) {
           setSelectedItem('vong_cuong_huyet_ma');
         } else if (inventory.hasChiaKhoaNamThienMon) {
@@ -827,41 +891,44 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                 </div>
               </div>
 
-              {/* Ô Phép Thuật (Mở khóa theo Trí Tuệ INT: 1..4 Ô) & Viễn Chiến */}
+              {/* Ô Phép Thuật (Mở khóa theo Linh Căn & Mảnh Khắc Phù: 1..8 Ô) & Viễn Chiến */}
               <div>
                 <div className="flex items-baseline justify-between mb-1.5">
                   <span className="text-xs font-semibold text-[#c7b397]">
-                    Ô Phép Thuật ({equippedSpellsList.length}/{spellSlotLimit} · INT {inventory.attributes.intelligence})
+                    Ô Phép Thuật ({equippedSpellsList.length}/{spellSlotLimit} · Linh Căn {inventory.attributes.intelligence})
                   </span>
                   <span className="font-mono-num text-[10px] text-[#ffbc80]">
                     [3] Dùng · [4] Đổi
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {Array.from({ length: 4 }).map((_, slotIdx) => {
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                  {Array.from({ length: MAX_SPELL_SLOTS }).map((_, slotIdx) => {
                     const isUnlocked = slotIdx < spellSlotLimit;
                     const sid = equippedSpellsList[slotIdx] ?? null;
                     const sdef = sid ? SPELL_DEFINITIONS[sid] : null;
                     const isActive = sid !== null && sid === equippedSpellId;
-                    const reqInt = slotIdx === 1 ? 14 : slotIdx === 2 ? 18 : slotIdx === 3 ? 22 : 10;
+                    const reqMet = sid ? meetsSpellRequirements(sid, inventory.attributes).ok : true;
+                    const reqInt = SPELL_SLOT_INT_THRESHOLDS[slotIdx - 1] ?? 40;
                     if (sid && sdef) {
                       return (
                         <button
                           key={slotIdx}
                           type="button"
                           onClick={() => setSelectedItem(sid)}
-                          className={`text-left p-2 bg-[#2a1510] border-2 flex flex-col gap-0.5 cursor-pointer transition-colors ${
+                          className={`text-left p-1.5 bg-[#2a1510] border-2 flex flex-col gap-0.5 cursor-pointer transition-colors ${
                             selectedItem === sid
                               ? 'border-[#f0c259] shadow-[0_0_10px_rgba(240,194,89,0.22)]'
-                              : isActive
-                                ? 'border-[#d95b2b] hover:border-[#ff8c42]'
-                                : 'border-[#7a4228] hover:border-[#c9733e]'
+                              : !reqMet
+                                ? 'border-[#dc2626] hover:border-[#f87171]'
+                                : isActive
+                                  ? 'border-[#d95b2b] hover:border-[#ff8c42]'
+                                  : 'border-[#7a4228] hover:border-[#c9733e]'
                           }`}
                         >
                           <div className="flex items-center justify-between gap-1">
                             <span
-                              className="text-[11px] font-bold truncate"
-                              style={{ color: sdef.accent }}
+                              className="text-[10px] font-bold truncate"
+                              style={{ color: reqMet ? sdef.accent : '#ff6b6b' }}
                             >
                               {sdef.name}
                             </span>
@@ -869,8 +936,12 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                               {isActive ? '[3]' : `Ô ${slotIdx + 1}`}
                             </span>
                           </div>
-                          <span className="text-[10px] text-[#d6b89e] truncate">
-                            {sdef.manaCost} Linh Lực
+                          <span
+                            className={`text-[9px] truncate ${
+                              reqMet ? 'text-[#d6b89e]' : 'text-[#ff6b6b] font-semibold'
+                            }`}
+                          >
+                            {reqMet ? `${sdef.manaCost} Linh Lực` : `Thiếu LC (${sdef.reqInt})`}
                           </span>
                         </button>
                       );
@@ -879,20 +950,22 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       return (
                         <div
                           key={slotIdx}
-                          className="p-2 bg-[#17120f] border border-dashed border-[#5c4532] flex flex-col justify-center"
+                          className="p-1.5 bg-[#17120f] border border-dashed border-[#5c4532] flex flex-col justify-center"
                         >
-                          <span className="text-[11px] text-[#9c8770]">Ô Phép {slotIdx + 1} — Trống</span>
-                          <span className="text-[10px] text-[#756452]">Đã mở khóa</span>
+                          <span className="text-[10px] text-[#9c8770]">Ô {slotIdx + 1} · Trống</span>
+                          <span className="text-[9px] text-[#756452]">Đã mở khóa</span>
                         </div>
                       );
                     }
                     return (
                       <div
                         key={slotIdx}
-                        className="p-2 bg-[#120e0d] border border-dashed border-[#382b24] flex flex-col justify-center opacity-75"
+                        className="p-1.5 bg-[#120e0d] border border-dashed border-[#382b24] flex flex-col justify-center opacity-75"
                       >
-                        <span className="text-[11px] text-[#6e5f54]">Ô Phép {slotIdx + 1} — Khóa</span>
-                        <span className="font-mono-num text-[10px] text-[#7d97b8]">Cần INT {reqInt}</span>
+                        <span className="text-[10px] text-[#6e5f54]">Ô {slotIdx + 1} · Khóa</span>
+                        <span className="font-mono-num text-[9px] text-[#7d97b8]">
+                          Cần LC {reqInt}
+                        </span>
                       </div>
                     );
                   })}
@@ -1078,7 +1151,10 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       const widLevel = getItemUpgradeLevel(inventory, wid);
                       const effScale = getEffectiveWeaponScaling(wid, widLevel);
                       const baseAtk = getWeaponBaseAttack(wid, widLevel);
-                      const meetsReq = meetsWeaponRequirements(wid, inventory.attributes);
+                      const req = meetsWeaponRequirements(wid, inventory.attributes);
+                      const strOk = inventory.attributes.strength >= req.reqStr;
+                      const dexOk = inventory.attributes.dexterity >= req.reqDex;
+                      const intOk = inventory.attributes.intelligence >= req.reqInt;
                       return (
                         <div
                           key={wid}
@@ -1086,7 +1162,9 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                           className={`w-full text-left p-3 bg-[#1a1310] border cursor-pointer transition-colors ${
                             isSelected
                               ? 'border-[#f0c259]'
-                              : 'border-[#634832] hover:border-[#9e733b]'
+                              : !req.ok
+                                ? 'border-[#8a2e34] hover:border-[#cf3a44]'
+                                : 'border-[#634832] hover:border-[#9e733b]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3 border-b border-[#3d2d21] pb-2 mb-2">
@@ -1105,18 +1183,37 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                                 <p className="text-[11px] text-[#c7a879] mt-0.5">
                                   {wdef.weaponClass} · {wdef.description}
                                 </p>
-                                <div className="flex flex-wrap items-center gap-x-2.5 text-[10px] font-mono-num mt-0.5">
+                                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-mono-num mt-0.5">
                                   <span className="text-[#f5d590] font-semibold">
                                     Công: {baseAtk}
                                   </span>
-                                  <span className={meetsReq ? 'text-[#bfa98c]' : 'text-[#ff8a7a] font-bold'}>
-                                    YC: SM {wdef.reqStr ?? 10} · KL {wdef.reqDex ?? 10}
-                                    {!meetsReq ? ' (Thiếu căn cơ)' : ''}
+                                  <span className="flex flex-wrap items-center gap-1.5">
+                                    <span className="text-[#bfa98c]">Yêu cầu:</span>
+                                    <span className={strOk ? 'text-[#bfa98c]' : 'text-[#ff5964] font-bold'}>
+                                      Sức Mạnh {req.reqStr}
+                                    </span>
+                                    <span className="text-[#6e5a47]">·</span>
+                                    <span className={dexOk ? 'text-[#bfa98c]' : 'text-[#ff5964] font-bold'}>
+                                      Khéo Léo {req.reqDex}
+                                    </span>
+                                    {req.reqInt > 10 && (
+                                      <>
+                                        <span className="text-[#6e5a47]">·</span>
+                                        <span className={intOk ? 'text-[#bfa98c]' : 'text-[#ff5964] font-bold'}>
+                                          Linh Căn {req.reqInt}
+                                        </span>
+                                      </>
+                                    )}
                                   </span>
                                   <span className="text-[#e6bc70]">
                                     Cộng hưởng: SM {effScale.scaleStr} / KL {effScale.scaleDex}
                                   </span>
                                 </div>
+                                {!req.ok && (
+                                  <div className="mt-1 inline-block px-2 py-0.5 bg-[#361014] border border-[#cf3a44] text-[10px] font-semibold text-[#ff7a82]">
+                                    Chưa Đủ Tư Chất — Uy Lực Suy Giảm Nghiêm Trọng
+                                  </div>
+                                )}
                               </div>
                             </div>
                             <div className="shrink-0">
@@ -1352,10 +1449,10 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                           <strong className="font-mono-num text-[#ffd27d]">
                             {equippedSpellsList.length}/{spellSlotLimit}
                           </strong>{' '}
-                          (Trí Tuệ INT {inventory.attributes.intelligence})
+                          (Linh Căn {inventory.attributes.intelligence})
                         </span>
                         <span className="font-mono-num text-[#9ac8f0]">
-                          Mốc INT: 14→2 · 18→3 · 22→4 Ô · [3] Dùng · [4] Đổi
+                          Mốc LC: 14→2 · 18→3 · 22→4 · 26→5 · 30→6 · 35→7 · 40→8 Ô
                         </span>
                       </div>
                       {ownedSpellsList.map((sid) => {
@@ -1364,6 +1461,7 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                         const isActive = equippedSpellId === sid;
                         const inSlot = equippedSpellsList.includes(sid);
                         const slotNum = equippedSpellsList.indexOf(sid) + 1;
+                        const spellReq = meetsSpellRequirements(sid, inventory.attributes);
                         return (
                           <div
                             key={sid}
@@ -1371,19 +1469,34 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                             className={`w-full text-left p-3.5 bg-[#21130e] border cursor-pointer transition-colors ${
                               isSelected
                                 ? 'border-[#f0c259]'
-                                : inSlot
-                                  ? 'border-[#c46431] hover:border-[#ff8c42]'
-                                  : 'border-[#61402e] hover:border-[#b86f3e]'
+                                : !spellReq.ok
+                                  ? 'border-[#b91c1c] hover:border-[#ef4444]'
+                                  : inSlot
+                                    ? 'border-[#c46431] hover:border-[#ff8c42]'
+                                    : 'border-[#61402e] hover:border-[#b86f3e]'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-4 border-b border-[#4a2b1d] pb-2 mb-2">
                               <div>
-                                <h4
-                                  className="font-display font-bold text-base"
-                                  style={{ color: sdef.accent }}
-                                >
-                                  {sdef.name}
-                                </h4>
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h4
+                                    className="font-display font-bold text-base"
+                                    style={{ color: sdef.accent }}
+                                  >
+                                    {sdef.name}
+                                  </h4>
+                                  {sdef.reqInt > 0 && (
+                                    <span
+                                      className={`font-mono-num text-[11px] font-bold ${
+                                        spellReq.ok ? 'text-[#9ce0ad]' : 'text-[#ff6b6b]'
+                                      }`}
+                                    >
+                                      {spellReq.ok
+                                        ? `YC Linh Căn ${sdef.reqInt}`
+                                        : `Chưa Đủ Linh Căn (${inventory.attributes.intelligence}/${sdef.reqInt})`}
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="text-xs text-[#d6b28e] mt-0.5">
                                   {sdef.school} · {sdef.description} ·{' '}
                                   <span className="font-mono-num text-[#ffe08a]">[3] Thi Triển</span>
@@ -1640,11 +1753,15 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                     ownedRecipesList.length === 0 &&
                     (inventory.manhBauRuou ?? 0) === 0 &&
                     (inventory.hatGiongCoThu ?? 0) === 0 &&
+                    (inventory.linhChauHoanCot ?? 0) === 0 &&
+                    (inventory.manhKhacPhu ?? 0) === 0 &&
                     !inventory.hasThuyHanhPhu &&
                     !inventory.hasLenhBai &&
                     !inventory.hasChiaKhoaCauNaiHa &&
                     !inventory.hasChiaKhoaNamThienMon &&
                     !inventory.hasVongCuongHuyetMa &&
+                    !hasNgocBoiTranSon &&
+                    !hasKhacMinhRelics &&
                     !inventory.hasAnTinNamThienMon ? (
                       <div className="w-full p-5 bg-[#161110] border border-[#3d2f24] text-center">
                         <p className="text-xs text-[#a8947d] italic">
@@ -1653,6 +1770,80 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                       </div>
                     ) : (
                       <>
+                        {/* Kỳ Vật Tẩy Tủy & Mở Ô Phép */}
+                        {((inventory.linhChauHoanCot ?? 0) > 0 || (inventory.manhKhacPhu ?? 0) > 0) && (
+                          <div className="flex flex-col gap-2 pb-1 border-b border-[#345459]">
+                            <div className="flex items-center justify-between px-1">
+                              <span className="text-[11px] font-display font-bold uppercase tracking-[0.14em] text-[#5eead4]">
+                                Kỳ Vật · Tẩy Tủy &amp; Khai Ấn Phép Thuật
+                              </span>
+                              <span className="text-[10px] text-[#9ec5cc]">
+                                Dùng tại Bảo Quyên / Lư Hương
+                              </span>
+                            </div>
+                            {(inventory.linhChauHoanCot ?? 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedItem('linh_chau_hoan_cot')}
+                                className={`w-full text-left p-2.5 border cursor-pointer transition-colors ${
+                                  selectedItem === 'linh_chau_hoan_cot'
+                                    ? 'bg-[#122a2e] border-[#5eead4]'
+                                    : 'bg-[#101e21] border-[#3d7c82] hover:border-[#67e8f9]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="p-0.5 bg-[#0b1314] border border-[#5eead4] shrink-0">
+                                    <ItemPreviewCanvas itemId="linh_chau_hoan_cot" size={44} />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <h4 className="font-display font-bold text-sm text-[#99f6e4] truncate">
+                                        {LINH_CHAU_HOAN_COT_DEFINITION.name}
+                                      </h4>
+                                      <span className="font-mono-num text-xs font-bold text-[#ccfbf1] shrink-0">
+                                        x{inventory.linhChauHoanCot}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-[#a9ced4] mt-0.5">
+                                      {LINH_CHAU_HOAN_COT_DEFINITION.shortEffect}
+                                    </p>
+                                  </div>
+                                </div>
+                              </button>
+                            )}
+                            {(inventory.manhKhacPhu ?? 0) > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedItem('manh_khac_phu')}
+                                className={`w-full text-left p-2.5 border cursor-pointer transition-colors ${
+                                  selectedItem === 'manh_khac_phu'
+                                    ? 'bg-[#2b2012] border-[#fde047]'
+                                    : 'bg-[#1f170e] border-[#a87c3e] hover:border-[#f5c762]'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="p-0.5 bg-[#120e0a] border border-[#e6be5c] shrink-0">
+                                    <ItemPreviewCanvas itemId="manh_khac_phu" size={44} />
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center justify-between gap-2">
+                                      <h4 className="font-display font-bold text-sm text-[#fde68a] truncate">
+                                        {MANH_KHAC_PHU_DEFINITION.name}
+                                      </h4>
+                                      <span className="font-mono-num text-xs font-bold text-[#fef3c7] shrink-0">
+                                        x{inventory.manhKhacPhu}
+                                      </span>
+                                    </div>
+                                    <p className="text-xs text-[#cbb89e] mt-0.5">
+                                      {MANH_KHAC_PHU_DEFINITION.shortEffect}
+                                    </p>
+                                  </div>
+                                </div>
+                              </button>
+                            )}
+                          </div>
+                        )}
+
                         {/* Kỳ Vật — Pháp Bảo Cường Hóa Bình Hồ Lô */}
                         {((inventory.manhBauRuou ?? 0) > 0 || (inventory.hatGiongCoThu ?? 0) > 0) && (
                           <div className="flex flex-col gap-2 pb-1 border-b border-[#4a3625]">
@@ -1932,6 +2123,72 @@ export const InventoryModal: React.FC<InventoryModalProps> = ({
                               Mang trả cho Linh Hồn Kỵ Sĩ Vô Danh trên vách Hỏa Vực.
                             </p>
                           </button>
+                        )}
+
+                        {hasNgocBoiTranSon && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedItem('ngoc_boi_tran_son')}
+                            className={`w-full text-left p-3 border cursor-pointer transition-colors ${
+                              selectedItem === 'ngoc_boi_tran_son'
+                                ? 'bg-[#132922] border-[#6ee7b7]'
+                                : 'bg-[#0f1d18] border-[#34785e] hover:border-[#6ee7b7]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <h4 className="font-display font-bold text-sm text-[#6ee7b7]">
+                                Ngọc Bội Trấn Sơn
+                              </h4>
+                              <span className="font-mono-num text-xs text-[#bbf7d0]">x1</span>
+                            </div>
+                            <p className="text-xs text-[#a9d4c2] mt-1">
+                              Mang trả cho Người Canh Miếu Hấp Hối tại Miếu Thần Bị Thiêu Rụi.
+                            </p>
+                          </button>
+                        )}
+
+                        {hasKhacMinhRelics && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setSelectedItem('binh_dan_sa_tran_hoa')}
+                              className={`w-full text-left p-3 border cursor-pointer transition-colors ${
+                                selectedItem === 'binh_dan_sa_tran_hoa'
+                                  ? 'bg-[#122635] border-[#7dd3fc]'
+                                  : 'bg-[#0e1b26] border-[#38708f] hover:border-[#7dd3fc]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <h4 className="font-display font-bold text-sm text-[#7dd3fc]">
+                                  Bình Đan Sa Trấn Hỏa
+                                </h4>
+                                <span className="font-mono-num text-xs text-[#bae6fd]">x1</span>
+                              </div>
+                              <p className="text-xs text-[#a9c8db] mt-1">
+                                Di vật của Đạo Sĩ Khắc Minh — mang về trao cho Nữ Đạo Sĩ Bảo Quyên.
+                              </p>
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => setSelectedItem('thu_tuyet_menh_khac_minh')}
+                              className={`w-full text-left p-3 border cursor-pointer transition-colors ${
+                                selectedItem === 'thu_tuyet_menh_khac_minh'
+                                  ? 'bg-[#2a2214] border-[#fde68a]'
+                                  : 'bg-[#1d1810] border-[#8c703b] hover:border-[#fde68a]'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <h4 className="font-display font-bold text-sm text-[#fde68a]">
+                                  Thư Tuyệt Mệnh của Khắc Minh
+                                </h4>
+                                <span className="font-mono-num text-xs text-[#fef3c7]">x1</span>
+                              </div>
+                              <p className="text-xs text-[#d1c09b] mt-1">
+                                Di thư nhắn gửi sư muội Bảo Quyên đang chờ trên mái miếu cổ Rừng Thiêng.
+                              </p>
+                            </button>
+                          </>
                         )}
 
                         {inventory.hasThuyHanhPhu && (

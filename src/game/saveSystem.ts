@@ -4,6 +4,7 @@ import {
   HAT_GIONG_CO_THU_CHEST_IDS,
   INFUSION_EMBER_ORDER,
   MANH_BAU_RUOU_CHEST_IDS,
+  MAX_SPELL_SLOTS,
   MAX_UPGRADE_LEVEL,
   RANGED_WEAPON_ORDER,
   RING_ORDER,
@@ -82,6 +83,11 @@ export interface SaveDataV1 {
   hatGiongCoThu?: number;
   gourdChargeUpgrades?: number;
   gourdPotencyUpgrades?: number;
+  linhChauHoanCot?: number;
+  manhKhacPhu?: number;
+  spellSlotUpgrades?: number;
+  baoQuyenRespecPearlBought?: boolean;
+  baoQuyenSpellSlotBought?: boolean;
   // Act 1 World & Quest Progress (RESET during Act 1 Reset)
   hasLenhBai: boolean;
   hasChiaKhoaCauNaiHa: boolean;
@@ -121,14 +127,25 @@ export interface SaveDataV1 {
   shrineBiaRungChayLit?: boolean;
   shrineThungLungTroLit?: boolean;
   shrineRungThiengLit?: boolean;
+  shrineMoCoLit?: boolean;
   thachCamDongUnsealed?: boolean;
   macThanhAmDefeated?: boolean;
   chuXichViemDefeated?: boolean;
+  lyThietYDefeated?: boolean;
   mocVuongDefeated?: boolean;
   tramThuyDrawbridgeDropped?: boolean;
   tramThuySluiceOpen?: boolean;
   bachDangShortcutDropped?: boolean;
   rungThiengShortcutDropped?: boolean;
+  z4ShrineKeeperState?: KnightQuestState;
+  z4HasNgocBoiTranSon?: boolean;
+  z4WaterChannelOpened?: boolean;
+  z4BurnableWallBroken?: boolean;
+  z4TombWallBroken?: boolean;
+  z4BaoQuyenState?: KnightQuestState;
+  z4HasKhacMinhRelics?: boolean;
+  z4BellsCleared?: number[];
+  z4BellRewardClaimed?: boolean;
   ferrymanMet?: boolean;
   hasThuyHanhPhu?: boolean;
   daoSiMet?: boolean;
@@ -136,6 +153,7 @@ export interface SaveDataV1 {
   tranHacThuyDefeated?: boolean;
   thuyTinhDefeated?: boolean;
   thuyTinhIntroSeen?: boolean;
+  minhDucCompanionAccepted?: boolean;
   visitedAreaBanners?: string[];
   worldState?: WorldState;
 }
@@ -148,6 +166,7 @@ const VALID_WORLD_BOSSES: WorldBossId[] = [
   'thuy_tinh',
   'mac_thanh_am',
   'chu_xich_viem',
+  'ly_thiet_y',
   'moc_vuong',
 ];
 
@@ -156,6 +175,8 @@ const VALID_WORLD_NPCS: WorldNpcId[] = [
   'mac_thanh_am',
   'lao_lai_do_mu',
   'dao_si_thu_den',
+  'bao_quyen',
+  'minh_duc',
 ];
 
 export function deriveWorldState(params: {
@@ -166,7 +187,11 @@ export function deriveWorldState(params: {
   thuyTinhDefeated?: boolean;
   macThanhAmDefeated?: boolean;
   chuXichViemDefeated?: boolean;
+  lyThietYDefeated?: boolean;
   mocVuongDefeated?: boolean;
+  z4TombWallBroken?: boolean;
+  z4BaoQuyenCompleted?: boolean;
+  minhDucCompanionAccepted?: boolean;
   act2Unlocked?: boolean;
   unlockedEmbers?: InfusionEmberId[];
   thachCamDongUnsealed?: boolean;
@@ -189,6 +214,7 @@ export function deriveWorldState(params: {
   if (params.thuyTinhDefeated) bossSet.add('thuy_tinh');
   if (params.macThanhAmDefeated) bossSet.add('mac_thanh_am');
   if (params.chuXichViemDefeated) bossSet.add('chu_xich_viem');
+  if (params.lyThietYDefeated) bossSet.add('ly_thiet_y');
   if (params.mocVuongDefeated) bossSet.add('moc_vuong');
   const defeatedBosses = VALID_WORLD_BOSSES.filter((b) => bossSet.has(b));
 
@@ -221,6 +247,9 @@ export function deriveWorldState(params: {
   if (params.macThanhAmDefeated || bossSet.has('mac_thanh_am')) {
     rescuedSet.add('mac_thanh_am');
   }
+  if (params.z4BaoQuyenCompleted) {
+    rescuedSet.add('bao_quyen');
+  }
   const rescuedNpcs = VALID_WORLD_NPCS.filter((n) => rescuedSet.has(n));
 
   let worldPhase: WorldPhaseId = 'act1_am_ti';
@@ -236,6 +265,11 @@ export function deriveWorldState(params: {
     worldPhase = 'act2_tan_vien_arrival';
   }
 
+  const minhDucAccepted = Boolean(
+    params.minhDucCompanionAccepted ||
+      params.existing?.minhDucCompanionAccepted ||
+      params.existing?.storyFlags?.minh_duc_companion_accepted,
+  );
   const storyFlags: Record<string, boolean> = {
     ...(params.existing?.storyFlags && typeof params.existing.storyFlags === 'object'
       ? Object.fromEntries(
@@ -247,6 +281,9 @@ export function deriveWorldState(params: {
     sluice_opened: Boolean(params.tramThuySluiceOpen),
     thach_cam_unsealed: Boolean(params.thachCamDongUnsealed || params.macThanhAmDefeated),
     mac_thanh_am_at_tan_vien: Boolean(params.macThanhAmDefeated || rescuedSet.has('mac_thanh_am')),
+    mo_co_unsealed: Boolean(params.z4TombWallBroken || params.lyThietYDefeated),
+    bao_quyen_at_tan_vien: Boolean(params.z4BaoQuyenCompleted || rescuedSet.has('bao_quyen')),
+    minh_duc_companion_accepted: minhDucAccepted,
     zone4_gate_unsealed: bossSet.has('thuy_tinh'),
     zone5_gate_unsealed: bossSet.has('moc_vuong'),
     ferryman_met: Boolean(params.ferrymanMet),
@@ -260,6 +297,7 @@ export function deriveWorldState(params: {
     deliveredEmbers,
     rescuedNpcs,
     worldPhase,
+    minhDucCompanionAccepted: minhDucAccepted,
     storyFlags,
   };
 }
@@ -386,6 +424,8 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       linh_dan_cuong_can: sanitizeNumber(parsed.consumables?.linh_dan_cuong_can, 0),
       tu_linh_dan: sanitizeNumber(parsed.consumables?.tu_linh_dan, 0),
       huyet_khi_tan: sanitizeNumber(parsed.consumables?.huyet_khi_tan, 0),
+      thanh_tam_dan: sanitizeNumber(parsed.consumables?.thanh_tam_dan, 0),
+      ho_mach_dan: sanitizeNumber(parsed.consumables?.ho_mach_dan, 0),
     };
 
     const parsedThanThiet = sanitizeNumber(parsed.thanThiet, 0);
@@ -428,6 +468,8 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       'thanh_tam_tinh_thuy',
       'thiet_bo_sam_phu',
       'hoa_vu_ho_than_chu',
+      'liet_hoa_bao_phu',
+      'thanh_tam_tinh_hoa_chu',
     ];
     const bossAshes: Record<BossAshId, number> = {
       tan_tro_manh_ba: sanitizeNumber(parsed.bossAshes?.tan_tro_manh_ba, 0),
@@ -470,18 +512,21 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       'bia_rung_chay',
       'thung_lung_tro',
       'rung_thieng',
+      'mo_co_tuong_quan',
       'vong_huong_dai',
     ];
     const duoBossDefeated = Boolean(parsed.duoBossDefeated);
     const thuyTinhDefeated = Boolean(parsed.thuyTinhDefeated);
     const macThanhAmDefeated = Boolean(parsed.macThanhAmDefeated);
     const chuXichViemDefeated = Boolean(parsed.chuXichViemDefeated);
+    const lyThietYDefeated = Boolean(parsed.lyThietYDefeated);
     const mocVuongDefeated = Boolean(parsed.mocVuongDefeated);
     const isBossShrineAllowed = (id: ShrineLocationId): boolean => {
       if (id === 'dien_phan_xet') return duoBossDefeated;
       if (id === 'thuy_cung') return thuyTinhDefeated;
       if (id === 'thach_cam_dong') return macThanhAmDefeated;
       if (id === 'rung_thieng') return mocVuongDefeated;
+      if (id === 'mo_co_tuong_quan') return lyThietYDefeated;
       return true;
     };
     const unlockedShrines: ShrineLocationId[] = Array.isArray(parsed.unlockedShrines)
@@ -510,7 +555,7 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
           ? 'rung_duoc'
           : rawActiveShrine === 'thach_cam_dong'
             ? 'dinh_ngap_nuoc'
-            : rawActiveShrine === 'rung_thieng'
+            : rawActiveShrine === 'rung_thieng' || rawActiveShrine === 'mo_co_tuong_quan'
               ? 'thung_lung_tro'
               : 'dai_phan_xet';
 
@@ -564,7 +609,7 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
     if (equippedSpell && !rawEquippedSpells.includes(equippedSpell)) {
       rawEquippedSpells.unshift(equippedSpell);
     }
-    const equippedSpells = rawEquippedSpells.slice(0, 4);
+    const equippedSpells = rawEquippedSpells.slice(0, MAX_SPELL_SLOTS);
 
     const legacyWeaponLevel = Math.min(MAX_UPGRADE_LEVEL, sanitizeNumber(parsed.weaponLevel, 0));
     const legacyArmorLevel = Math.min(MAX_UPGRADE_LEVEL, sanitizeNumber(parsed.armorLevel, 0));
@@ -666,6 +711,11 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       hatGiongCoThu: reconciledGourdRelics.hatGiongCoThu,
       gourdChargeUpgrades,
       gourdPotencyUpgrades,
+      linhChauHoanCot: sanitizeNumber(parsed.linhChauHoanCot, 0),
+      manhKhacPhu: sanitizeNumber(parsed.manhKhacPhu, 0),
+      spellSlotUpgrades: Math.min(MAX_SPELL_SLOTS - 1, sanitizeNumber(parsed.spellSlotUpgrades, 0)),
+      baoQuyenRespecPearlBought: Boolean(parsed.baoQuyenRespecPearlBought),
+      baoQuyenSpellSlotBought: Boolean(parsed.baoQuyenSpellSlotBought),
       hasLenhBai: Boolean(parsed.hasLenhBai),
       hasChiaKhoaCauNaiHa: Boolean(parsed.hasChiaKhoaCauNaiHa),
       hasChiaKhoaNamThienMon: Boolean(parsed.hasChiaKhoaNamThienMon),
@@ -715,14 +765,39 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       shrineBiaRungChayLit: Boolean(parsed.shrineBiaRungChayLit),
       shrineThungLungTroLit: Boolean(parsed.shrineThungLungTroLit),
       shrineRungThiengLit: Boolean(parsed.shrineRungThiengLit) && mocVuongDefeated,
+      shrineMoCoLit: Boolean(parsed.shrineMoCoLit) && lyThietYDefeated,
       thachCamDongUnsealed: Boolean(parsed.thachCamDongUnsealed) || macThanhAmDefeated,
       macThanhAmDefeated,
       chuXichViemDefeated,
+      lyThietYDefeated,
       mocVuongDefeated,
       tramThuyDrawbridgeDropped: Boolean(parsed.tramThuyDrawbridgeDropped),
       tramThuySluiceOpen: Boolean(parsed.tramThuySluiceOpen),
       bachDangShortcutDropped: Boolean(parsed.bachDangShortcutDropped),
       rungThiengShortcutDropped: Boolean(parsed.rungThiengShortcutDropped),
+      z4ShrineKeeperState:
+        parsed.z4ShrineKeeperState === 'active' || parsed.z4ShrineKeeperState === 'completed'
+          ? parsed.z4ShrineKeeperState
+          : 'not_started',
+      z4HasNgocBoiTranSon: Boolean(parsed.z4HasNgocBoiTranSon),
+      z4WaterChannelOpened: Boolean(parsed.z4WaterChannelOpened),
+      z4BurnableWallBroken: Boolean(parsed.z4BurnableWallBroken),
+      z4TombWallBroken: Boolean(parsed.z4TombWallBroken) || lyThietYDefeated,
+      z4BaoQuyenState:
+        parsed.z4BaoQuyenState === 'active' || parsed.z4BaoQuyenState === 'completed'
+          ? parsed.z4BaoQuyenState
+          : 'not_started',
+      z4HasKhacMinhRelics: Boolean(parsed.z4HasKhacMinhRelics),
+      z4BellsCleared: Array.isArray(parsed.z4BellsCleared)
+        ? Array.from(
+            new Set(
+              parsed.z4BellsCleared.filter(
+                (n): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 2,
+              ),
+            ),
+          )
+        : [],
+      z4BellRewardClaimed: Boolean(parsed.z4BellRewardClaimed),
       ferrymanMet: Boolean(parsed.ferrymanMet),
       hasThuyHanhPhu: Boolean(parsed.hasThuyHanhPhu) || ownedRings.includes('thuy_hanh_phu'),
       daoSiMet: Boolean(parsed.daoSiMet),
@@ -730,6 +805,11 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
       tranHacThuyDefeated: Boolean(parsed.tranHacThuyDefeated),
       thuyTinhDefeated,
       thuyTinhIntroSeen: Boolean(parsed.thuyTinhIntroSeen || thuyTinhDefeated),
+      minhDucCompanionAccepted: Boolean(
+        parsed.minhDucCompanionAccepted ||
+          parsed.worldState?.minhDucCompanionAccepted ||
+          parsed.worldState?.storyFlags?.minh_duc_companion_accepted,
+      ),
       ringSlotsUnlocked,
       ownedRings,
       equippedRings,
@@ -744,7 +824,15 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
         thuyTinhDefeated,
         macThanhAmDefeated,
         chuXichViemDefeated,
+        lyThietYDefeated,
         mocVuongDefeated,
+        z4TombWallBroken: Boolean(parsed.z4TombWallBroken) || lyThietYDefeated,
+        z4BaoQuyenCompleted: parsed.z4BaoQuyenState === 'completed',
+        minhDucCompanionAccepted: Boolean(
+          parsed.minhDucCompanionAccepted ||
+            parsed.worldState?.minhDucCompanionAccepted ||
+            parsed.worldState?.storyFlags?.minh_duc_companion_accepted,
+        ),
         act2Unlocked:
           Boolean(parsed.act2Unlocked) ||
           unlockedShrines.includes('den_tan_vien') ||
@@ -757,7 +845,8 @@ export function parseSaveData(raw: string | null | undefined): SaveDataV1 | null
           unlockedShrines.includes('thach_cam_dong') ||
           unlockedShrines.includes('bia_rung_chay') ||
           unlockedShrines.includes('thung_lung_tro') ||
-          unlockedShrines.includes('rung_thieng'),
+          unlockedShrines.includes('rung_thieng') ||
+          unlockedShrines.includes('mo_co_tuong_quan'),
         unlockedEmbers,
         thachCamDongUnsealed: Boolean(parsed.thachCamDongUnsealed) || macThanhAmDefeated,
         tramThuySluiceOpen: Boolean(parsed.tramThuySluiceOpen),
@@ -987,6 +1076,11 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
     hatGiongCoThu: sanitizeNumber(current.hatGiongCoThu, 0),
     gourdChargeUpgrades: sanitizeNumber(current.gourdChargeUpgrades, 0),
     gourdPotencyUpgrades: sanitizeNumber(current.gourdPotencyUpgrades, 0),
+    linhChauHoanCot: sanitizeNumber(current.linhChauHoanCot, 0),
+    manhKhacPhu: sanitizeNumber(current.manhKhacPhu, 0),
+    spellSlotUpgrades: Math.min(MAX_SPELL_SLOTS - 1, sanitizeNumber(current.spellSlotUpgrades, 0)),
+    baoQuyenRespecPearlBought: Boolean(current.baoQuyenRespecPearlBought),
+    baoQuyenSpellSlotBought: Boolean(current.baoQuyenSpellSlotBought),
     // Reset Act 1 story, bosses, gates, chests, key items, and shrines
     hasLenhBai: false,
     hasChiaKhoaCauNaiHa: false,
@@ -1025,14 +1119,25 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
     shrineBiaRungChayLit: Boolean(current.shrineBiaRungChayLit),
     shrineThungLungTroLit: Boolean(current.shrineThungLungTroLit),
     shrineRungThiengLit: Boolean(current.shrineRungThiengLit),
+    shrineMoCoLit: Boolean(current.shrineMoCoLit),
     thachCamDongUnsealed: Boolean(current.thachCamDongUnsealed),
     macThanhAmDefeated: Boolean(current.macThanhAmDefeated),
     chuXichViemDefeated: Boolean(current.chuXichViemDefeated),
+    lyThietYDefeated: Boolean(current.lyThietYDefeated),
     mocVuongDefeated: Boolean(current.mocVuongDefeated),
     tramThuyDrawbridgeDropped: Boolean(current.tramThuyDrawbridgeDropped),
     tramThuySluiceOpen: Boolean(current.tramThuySluiceOpen),
     bachDangShortcutDropped: Boolean(current.bachDangShortcutDropped),
     rungThiengShortcutDropped: Boolean(current.rungThiengShortcutDropped),
+    z4ShrineKeeperState: current.z4ShrineKeeperState ?? 'not_started',
+    z4HasNgocBoiTranSon: Boolean(current.z4HasNgocBoiTranSon),
+    z4WaterChannelOpened: Boolean(current.z4WaterChannelOpened),
+    z4BurnableWallBroken: Boolean(current.z4BurnableWallBroken),
+    z4TombWallBroken: Boolean(current.z4TombWallBroken),
+    z4BaoQuyenState: current.z4BaoQuyenState ?? 'not_started',
+    z4HasKhacMinhRelics: Boolean(current.z4HasKhacMinhRelics),
+    z4BellsCleared: [...(current.z4BellsCleared ?? [])],
+    z4BellRewardClaimed: Boolean(current.z4BellRewardClaimed),
     ferrymanMet: Boolean(current.ferrymanMet),
     hasThuyHanhPhu: Boolean(current.hasThuyHanhPhu),
     daoSiMet: Boolean(current.daoSiMet),
@@ -1040,6 +1145,7 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
     tranHacThuyDefeated: Boolean(current.tranHacThuyDefeated),
     thuyTinhDefeated: Boolean(current.thuyTinhDefeated),
     thuyTinhIntroSeen: Boolean(current.thuyTinhIntroSeen),
+    minhDucCompanionAccepted: Boolean(current.minhDucCompanionAccepted),
     visitedAreaBanners: [...(current.visitedAreaBanners ?? [])],
     worldState: deriveWorldState({
       manhBaDefeated: false,
@@ -1049,7 +1155,11 @@ export function buildAct1ResetSaveData(current: SaveDataV1): SaveDataV1 {
       thuyTinhDefeated: Boolean(current.thuyTinhDefeated),
       macThanhAmDefeated: Boolean(current.macThanhAmDefeated),
       chuXichViemDefeated: Boolean(current.chuXichViemDefeated),
+      lyThietYDefeated: Boolean(current.lyThietYDefeated),
       mocVuongDefeated: Boolean(current.mocVuongDefeated),
+      z4TombWallBroken: Boolean(current.z4TombWallBroken),
+      z4BaoQuyenCompleted: current.z4BaoQuyenState === 'completed',
+      minhDucCompanionAccepted: Boolean(current.minhDucCompanionAccepted),
       act2Unlocked: Boolean(current.act2Unlocked),
       unlockedEmbers: [...(current.unlockedEmbers ?? [])],
       thachCamDongUnsealed: Boolean(current.thachCamDongUnsealed),
@@ -1103,20 +1213,32 @@ export function buildSaveFromState(params: {
   shrineBiaRungChayLit?: boolean;
   shrineThungLungTroLit?: boolean;
   shrineRungThiengLit?: boolean;
+  shrineMoCoLit?: boolean;
   thachCamDongUnsealed?: boolean;
   macThanhAmDefeated?: boolean;
   chuXichViemDefeated?: boolean;
+  lyThietYDefeated?: boolean;
   mocVuongDefeated?: boolean;
   tramThuyDrawbridgeDropped?: boolean;
   tramThuySluiceOpen?: boolean;
   bachDangShortcutDropped?: boolean;
   rungThiengShortcutDropped?: boolean;
+  z4ShrineKeeperState?: KnightQuestState;
+  z4HasNgocBoiTranSon?: boolean;
+  z4WaterChannelOpened?: boolean;
+  z4BurnableWallBroken?: boolean;
+  z4TombWallBroken?: boolean;
+  z4BaoQuyenState?: KnightQuestState;
+  z4HasKhacMinhRelics?: boolean;
+  z4BellsCleared?: number[];
+  z4BellRewardClaimed?: boolean;
   ferrymanMet?: boolean;
   daoSiMet?: boolean;
   blacksmithTalked?: boolean;
   tranHacThuyDefeated?: boolean;
   thuyTinhDefeated?: boolean;
   thuyTinhIntroSeen?: boolean;
+  minhDucCompanionAccepted?: boolean;
   visitedAreaBanners?: string[];
   worldState?: WorldState;
 }): SaveDataV1 {
@@ -1153,7 +1275,7 @@ export function buildSaveFromState(params: {
       ...(inventory.equippedSpells ?? []).filter((s) => ownedSpells.includes(s)),
       ...(equippedSpell ? [equippedSpell] : []),
     ]),
-  ).slice(0, 4);
+  ).slice(0, MAX_SPELL_SLOTS);
   return {
     version: 1,
     savedAt: Date.now(),
@@ -1207,6 +1329,11 @@ export function buildSaveFromState(params: {
     hatGiongCoThu: sanitizeNumber(inventory.hatGiongCoThu, 0),
     gourdChargeUpgrades: sanitizeNumber(inventory.gourdChargeUpgrades, 0),
     gourdPotencyUpgrades: sanitizeNumber(inventory.gourdPotencyUpgrades, 0),
+    linhChauHoanCot: sanitizeNumber(inventory.linhChauHoanCot, 0),
+    manhKhacPhu: sanitizeNumber(inventory.manhKhacPhu, 0),
+    spellSlotUpgrades: Math.min(MAX_SPELL_SLOTS - 1, sanitizeNumber(inventory.spellSlotUpgrades, 0)),
+    baoQuyenRespecPearlBought: Boolean(inventory.baoQuyenRespecPearlBought),
+    baoQuyenSpellSlotBought: Boolean(inventory.baoQuyenSpellSlotBought),
     hasLenhBai: inventory.hasLenhBai,
     hasChiaKhoaCauNaiHa: inventory.hasChiaKhoaCauNaiHa,
     hasChiaKhoaNamThienMon: inventory.hasChiaKhoaNamThienMon,
@@ -1252,14 +1379,26 @@ export function buildSaveFromState(params: {
     shrineBiaRungChayLit: Boolean(params.shrineBiaRungChayLit),
     shrineThungLungTroLit: Boolean(params.shrineThungLungTroLit),
     shrineRungThiengLit: Boolean(params.shrineRungThiengLit) && Boolean(params.mocVuongDefeated),
+    shrineMoCoLit: Boolean(params.shrineMoCoLit) && Boolean(params.lyThietYDefeated),
     thachCamDongUnsealed: Boolean(params.thachCamDongUnsealed) || Boolean(params.macThanhAmDefeated),
     macThanhAmDefeated: Boolean(params.macThanhAmDefeated),
     chuXichViemDefeated: Boolean(params.chuXichViemDefeated),
+    lyThietYDefeated: Boolean(params.lyThietYDefeated),
     mocVuongDefeated: Boolean(params.mocVuongDefeated),
     bachDangShortcutDropped: Boolean(params.bachDangShortcutDropped),
     rungThiengShortcutDropped: Boolean(params.rungThiengShortcutDropped),
+    z4ShrineKeeperState: params.z4ShrineKeeperState ?? 'not_started',
+    z4HasNgocBoiTranSon: Boolean(params.z4HasNgocBoiTranSon),
+    z4WaterChannelOpened: Boolean(params.z4WaterChannelOpened),
+    z4BurnableWallBroken: Boolean(params.z4BurnableWallBroken),
+    z4TombWallBroken: Boolean(params.z4TombWallBroken) || Boolean(params.lyThietYDefeated),
+    z4BaoQuyenState: params.z4BaoQuyenState ?? 'not_started',
+    z4HasKhacMinhRelics: Boolean(params.z4HasKhacMinhRelics),
+    z4BellsCleared: [...(params.z4BellsCleared ?? [])],
+    z4BellRewardClaimed: Boolean(params.z4BellRewardClaimed),
     thuyTinhDefeated: Boolean(params.thuyTinhDefeated),
     thuyTinhIntroSeen: Boolean(params.thuyTinhIntroSeen),
+    minhDucCompanionAccepted: Boolean(params.minhDucCompanionAccepted),
     visitedAreaBanners: [...(params.visitedAreaBanners ?? [])],
     worldState: deriveWorldState({
       manhBaDefeated: params.manhBaDefeated,
@@ -1269,7 +1408,11 @@ export function buildSaveFromState(params: {
       thuyTinhDefeated: Boolean(params.thuyTinhDefeated),
       macThanhAmDefeated: Boolean(params.macThanhAmDefeated),
       chuXichViemDefeated: Boolean(params.chuXichViemDefeated),
+      lyThietYDefeated: Boolean(params.lyThietYDefeated),
       mocVuongDefeated: Boolean(params.mocVuongDefeated),
+      z4TombWallBroken: Boolean(params.z4TombWallBroken) || Boolean(params.lyThietYDefeated),
+      z4BaoQuyenCompleted: params.z4BaoQuyenState === 'completed',
+      minhDucCompanionAccepted: Boolean(params.minhDucCompanionAccepted),
       act2Unlocked: Boolean(params.act2Unlocked),
       unlockedEmbers: [...(inventory.unlockedEmbers ?? [])],
       thachCamDongUnsealed: Boolean(params.thachCamDongUnsealed) || Boolean(params.macThanhAmDefeated),

@@ -3,13 +3,11 @@ import {
   ARMOR_DEFINITIONS,
   ARMOR_ORDER,
   ARMOR_UPGRADE_TIERS,
-  BLACKSMITH_EMBER_UNKNOWN_REPLY,
   BLACKSMITH_MAX_UPGRADE_LEVEL,
   BOSS_ARMOR_ORDER,
   BOSS_ASH_DEFINITIONS,
   BOSS_ASH_ORDER,
   BOSS_ASH_TRANSMUTATIONS,
-  getDynamicBlacksmithDialogues,
   getDynamicBlacksmithGreeting,
   INFUSION_EMBER_DEFINITIONS,
   INFUSION_EMBER_ORDER,
@@ -55,7 +53,7 @@ interface BlacksmithModalProps {
   inventory: InventoryState;
   blacksmithTalked: boolean;
   worldState?: WorldState;
-  onTalkBlacksmith: () => { unlockedJustNow: boolean };
+  onStartDialogue: () => void;
   onForgeWeapon: (weaponId: WeaponId) => boolean;
   onForgeArmor: (armorId: ArmorId) => boolean;
   onBuyWeapon: (weaponId: WeaponId) => boolean;
@@ -73,7 +71,6 @@ interface BlacksmithModalProps {
 }
 
 type BlacksmithTab =
-  | 'tro_chuyen'
   | 'ren_trang_bi'
   | 'kham_nguyen_to'
   | 'mua_binh_khi'
@@ -86,7 +83,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
   inventory,
   blacksmithTalked,
   worldState,
-  onTalkBlacksmith,
+  onStartDialogue,
   onForgeWeapon,
   onForgeArmor,
   onBuyWeapon,
@@ -104,23 +101,9 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<BlacksmithTab>('ren_trang_bi');
   const [shopFilter, setShopFilter] = useState<ShopFilter>('all');
-  const [dialogueIdx, setDialogueIdx] = useState<number>(0);
-  const [justUnlockedRings, setJustUnlockedRings] = useState<boolean>(false);
-  const [askedEmberLocation, setAskedEmberLocation] = useState<boolean>(false);
   const [selectedInfuseWeapon, setSelectedInfuseWeapon] = useState<WeaponId>(
     inventory.equippedWeapon ?? 'huyet_linh_dao',
   );
-
-  const handleOpenTalkTab = () => {
-    setActiveTab('tro_chuyen');
-    if (!blacksmithTalked || !inventory.ringSlotsUnlocked) {
-      const res = onTalkBlacksmith();
-      if (res.unlockedJustNow) {
-        setJustUnlockedRings(true);
-        setDialogueIdx(0);
-      }
-    }
-  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -172,9 +155,6 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
   });
   const filteredRangedShop =
     shopFilter === 'all' || shopFilter === 'vien_chien' ? SHOP_RANGED_ORDER : [];
-  const dynamicDialogues = getDynamicBlacksmithDialogues(worldState);
-  const safeDialogueIdx = dialogueIdx % Math.max(1, dynamicDialogues.length);
-  const activeDialogueEntry = dynamicDialogues[safeDialogueIdx] ?? dynamicDialogues[0];
   const dynamicGreeting = getDynamicBlacksmithGreeting(worldState);
   const defeatedBosses = worldState?.defeatedBosses ?? [];
   const unlockedBossArmors = BOSS_ARMOR_ORDER.filter((aid) => {
@@ -255,15 +235,12 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={activeTab === 'tro_chuyen'}
-              onClick={handleOpenTalkTab}
+              onClick={onStartDialogue}
+              data-testid="blacksmith-talk-btn"
               className={`px-3.5 py-2 text-xs font-display font-bold tracking-wider border transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
-                activeTab === 'tro_chuyen'
-                  ? 'bg-[#6e1a21] border-[#e0b865] text-[#fff4db]'
-                  : !blacksmithTalked || !inventory.ringSlotsUnlocked
-                    ? 'bg-[#2a1d11] border-[#d9a441] text-[#ffe19c] hover:bg-[#3b2816]'
-                    : 'bg-[#1a1410] border-[#4d3a2a] text-[#bda88d] hover:text-[#f2e2c9] hover:border-[#8c6943]'
+                !blacksmithTalked || !inventory.ringSlotsUnlocked
+                  ? 'bg-[#2a1d11] border-[#d9a441] text-[#ffe19c] hover:bg-[#3b2816]'
+                  : 'bg-[#1a1410] border-[#4d3a2a] text-[#bda88d] hover:text-[#f2e2c9] hover:border-[#8c6943]'
               }`}
             >
               <span>Trò Chuyện</span>
@@ -359,114 +336,6 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
               Đúc Tàn Tro Linh Hồn
             </button>
           </div>
-
-          {/* TAB 0: TRÒ CHUYỆN VỚI LÃO TƯỢNG THẦN (MỞ KHÓA 2 Ô NHẪN & BÙA HỘ MỆNH) */}
-          {activeTab === 'tro_chuyen' && (
-            <div className="flex flex-col gap-4" data-testid="blacksmith-talk-tab">
-              {/* Reliquary Gift & Ring Slots Unlock Notice */}
-              <div className="p-3.5 bg-[#221810] border-2 border-[#d9a441] flex flex-wrap items-center justify-between gap-3 shadow-[inset_0_0_20px_rgba(217,164,65,0.14)]">
-                <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <div className="p-0.5 bg-[#120d0b] border border-[#e6be6c] shrink-0">
-                    <ItemPreviewCanvas itemId="nhan_ho_tam_dong_co" size={52} />
-                  </div>
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-semibold tracking-[0.18em] uppercase text-[#f5c762]">
-                      {justUnlockedRings
-                        ? 'VỪA KHAI MỞ TRÁP ĐỒNG CỔ TẢN VIÊN'
-                        : 'TRÁP ĐỒNG CỔ ĐÃ KHAI MỞ VĨNH VIỄN'}
-                    </div>
-                    <div className="font-display font-bold text-sm text-[#fff0cc] mt-0.5">
-                      Đã Mở Khóa 2 Ô Nhẫn &amp; Bùa Hộ Mệnh · Quà Tặng: Nhẫn Hộ Tâm Đồng Cổ
-                    </div>
-                    <p className="text-[11px] text-[#d6c2a8] mt-0.5">
-                      {RING_DEFINITIONS.nhan_ho_tam_dong_co.shortEffect}. Mở{' '}
-                      <strong className="text-[#ffe08a]">Cuộn Hành Trang [I] → Nhẫn &amp; Bùa</strong> để trang bị tối đa 2 Nhẫn hoặc Bùa Hộ Mệnh cùng lúc.
-                    </p>
-                  </div>
-                </div>
-                <span className="font-mono-num text-xs font-bold px-2.5 py-1 bg-[#1b2e22] border border-[#4ade80] text-[#9ce0ad] shrink-0">
-                  2 Ô Nhẫn &amp; Bùa: Đã Mở
-                </span>
-              </div>
-
-              {/* Dialogue Card */}
-              <div className="p-5 bg-[#16100d] border border-[#7a5b38] flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2 border-b border-[#3d2d21] pb-2">
-                  <div>
-                    <div className="text-[10px] tracking-[0.18em] uppercase text-[#c7a46b]">
-                      LÃO TƯỢNG THẦN · TRUYỀN THUYẾT &amp; LỜI DẶN
-                    </div>
-                    <h3 className="font-display font-bold text-base md:text-lg text-[#f7e3bd] mt-0.5">
-                      {activeDialogueEntry.title}
-                    </h3>
-                  </div>
-                  <span className="font-mono-num text-xs text-[#cbb89e] shrink-0">
-                    Lời kể {safeDialogueIdx + 1}/{dynamicDialogues.length}
-                  </span>
-                </div>
-
-                <p className="text-sm text-[#efe2cc] leading-relaxed italic min-h-[4.5rem]">
-                  &ldquo;{activeDialogueEntry.text}&rdquo;
-                </p>
-
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#3b2c20]">
-                  <div className="flex items-center gap-1.5">
-                    {dynamicDialogues.map((entry, idx) => (
-                      <button
-                        key={entry.title}
-                        type="button"
-                        onClick={() => setDialogueIdx(idx)}
-                        className={`px-2 py-0.5 font-mono-num text-[11px] border cursor-pointer transition-colors ${
-                          safeDialogueIdx === idx
-                            ? 'bg-[#6e1a21] border-[#e0b865] text-[#fff4db]'
-                            : 'bg-[#1a1410] border-[#4d3a2a] text-[#a8947d] hover:text-[#f2e2c9]'
-                        }`}
-                      >
-                        {idx + 1}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setDialogueIdx((prev) => (prev + 1) % Math.max(1, dynamicDialogues.length))
-                    }
-                    className="px-4 py-1.5 bg-[#7a161e] hover:bg-[#991c26] border border-[#e0b865] text-xs font-display font-bold tracking-wider text-[#fff4db] cursor-pointer"
-                  >
-                    Nghe Tiếp →
-                  </button>
-                </div>
-              </div>
-
-              {/* Follow-up Inquiry about Than Nguyên Tố & Than Hồng Ngàn Năm */}
-              <div className="p-4 bg-[#19120e] border border-[#6e5030] flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] font-display font-bold tracking-[0.14em] uppercase text-[#e6bc70]">
-                    THỈNH GIÁO CHUYỆN THAN LỬA CỔ XƯA
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setAskedEmberLocation((prev) => !prev)}
-                    className="px-3.5 py-1.5 bg-[#2a1b12] hover:bg-[#3d2718] border border-[#d9a441] text-xs font-display font-bold tracking-wide text-[#ffe6a3] cursor-pointer transition-colors"
-                    data-testid="blacksmith-ask-ember-btn"
-                  >
-                    Hỏi về nơi tìm Than Nguyên Tố và Than Hồng Ngàn Năm
-                  </button>
-                </div>
-                {askedEmberLocation && (
-                  <div
-                    className="p-3.5 bg-[#120d0a] border-l-2 border-[#d98c38] text-xs sm:text-sm text-[#f0e0c6] italic leading-relaxed"
-                    data-testid="blacksmith-ember-reply"
-                  >
-                    <div className="text-[10px] not-italic font-display font-bold tracking-[0.16em] uppercase text-[#e6b355] mb-1">
-                      LÃO TƯỢNG THẦN LẮC ĐẦU ĐÁP:
-                    </div>
-                    &ldquo;{BLACKSMITH_EMBER_UNKNOWN_REPLY}&rdquo;
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
 
           {/* TAB 1: RÈN BINH KHÍ & GIÁP (UP TO +6) */}
           {activeTab === 'ren_trang_bi' && (
@@ -925,7 +794,8 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                 </div>
                 <div className="font-mono-num text-[11px] text-[#cbb89e]">
                   Căn cơ hiện tại: <strong className="text-[#ff9c78]">SM {inventory.attributes.strength}</strong> ·{' '}
-                  <strong className="text-[#9ce0ad]">KL {inventory.attributes.dexterity}</strong>
+                  <strong className="text-[#9ce0ad]">KL {inventory.attributes.dexterity}</strong> ·{' '}
+                  <strong className="text-[#7dd3fc]">LC {inventory.attributes.intelligence}</strong>
                 </div>
               </div>
 
@@ -936,12 +806,17 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                   const owned = ownedWeaponsList.includes(wid);
                   const equipped = equippedWeaponId === wid;
                   const canAfford = inventory.honPhach >= price;
-                  const meetsReq = meetsWeaponRequirements(wid, inventory.attributes);
+                  const req = meetsWeaponRequirements(wid, inventory.attributes);
+                  const strOk = inventory.attributes.strength >= req.reqStr;
+                  const dexOk = inventory.attributes.dexterity >= req.reqDex;
+                  const intOk = inventory.attributes.intelligence >= req.reqInt;
                   const wLv = getItemUpgradeLevel(inventory, wid);
                   return (
                     <div
                       key={wid}
-                      className="p-3 bg-[#18120f] border border-[#634832] flex flex-col justify-between gap-2.5"
+                      className={`p-3 bg-[#18120f] border flex flex-col justify-between gap-2.5 ${
+                        !req.ok ? 'border-[#8a2e34]' : 'border-[#634832]'
+                      }`}
                     >
                       <div className="flex items-start gap-3">
                         <div className="p-0.5 bg-[#120d0b] border border-[#9e733b] shrink-0">
@@ -966,8 +841,23 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                             <span className="text-[#f5d590] font-semibold">
                               Công: {getWeaponBaseAttack(wid, wLv)}
                             </span>
-                            <span className={meetsReq ? 'text-[#c9b79c]' : 'text-[#ff8a7a] font-bold'}>
-                              YC: SM {wdef.reqStr ?? 10} · KL {wdef.reqDex ?? 10}
+                            <span className="flex items-center gap-1">
+                              <span className="text-[#c9b79c]">YC:</span>
+                              <span className={strOk ? 'text-[#c9b79c]' : 'text-[#ff5964] font-bold'}>
+                                SM {req.reqStr}
+                              </span>
+                              <span className="text-[#6e5a47]">·</span>
+                              <span className={dexOk ? 'text-[#c9b79c]' : 'text-[#ff5964] font-bold'}>
+                                KL {req.reqDex}
+                              </span>
+                              {req.reqInt > 10 && (
+                                <>
+                                  <span className="text-[#6e5a47]">·</span>
+                                  <span className={intOk ? 'text-[#c9b79c]' : 'text-[#ff5964] font-bold'}>
+                                    LC {req.reqInt}
+                                  </span>
+                                </>
+                              )}
                             </span>
                             <span className="text-[#e6bc70]">
                               Cộng hưởng: SM {getEffectiveWeaponScaling(wid, wLv).scaleStr} / KL {getEffectiveWeaponScaling(wid, wLv).scaleDex}
@@ -979,9 +869,13 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#3b2c20]">
-                        <span className="text-[10px] text-[#b09d86] italic truncate flex-1">
-                          {!meetsReq
-                            ? 'Thiếu căn cơ · Khó phát huy toàn lực binh khí'
+                        <span
+                          className={`text-[10px] truncate flex-1 ${
+                            !req.ok ? 'text-[#ff6b74] font-semibold' : 'text-[#b09d86] italic'
+                          }`}
+                        >
+                          {!req.ok
+                            ? 'Chưa Đủ Tư Chất — Uy Lực Suy Giảm Nghiêm Trọng'
                             : wdef.lore}
                         </span>
                         {owned ? (
@@ -1315,7 +1209,7 @@ export const BlacksmithModal: React.FC<BlacksmithModalProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={handleOpenTalkTab}
+                    onClick={onStartDialogue}
                     className="px-3 py-1 bg-[#7a161e] hover:bg-[#991c26] border border-[#e0b865] text-xs font-display font-bold text-[#fff4db] cursor-pointer shrink-0"
                   >
                     Trò Chuyện Ngay

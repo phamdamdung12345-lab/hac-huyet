@@ -317,7 +317,7 @@ test('Luyện Tửu enforces herb ownership, recipe unlock & max 2 steeped herbs
     equippedSpell: null,
     herbs: { bi_ngan: 2, bun_lanh: 1, tro_tan: 0, hoa_u_lan: 0, mat_dang: 0, thuy_lien_den: 0, re_da_ngan_nam: 0, suong_mu_thao: 0, huyet_duong_xi: 0 },
     steepedHerbs: [],
-    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 },
+    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 },
     unlockedRecipes: ['bi_kip_ngam_ruou_am_ty'],
     honPhach: 120,
     thanThiet: 1,
@@ -361,7 +361,7 @@ test('Đúc Binh Khí & Đúc Giáp Trụ upgrade stats, consume materials, and 
     equippedSpell: null,
     herbs: { bi_ngan: 1, bun_lanh: 1, tro_tan: 1, hoa_u_lan: 0, mat_dang: 0, thuy_lien_den: 0, re_da_ngan_nam: 0, suong_mu_thao: 0, huyet_duong_xi: 0 },
     steepedHerbs: [],
-    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 },
+    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 },
     unlockedRecipes: [],
     honPhach: 220,
     thanThiet: 2,
@@ -436,7 +436,7 @@ test('Pha Chế crafts pocket consumables from herbs + Hồn Phách when recipe 
     equippedSpell: null,
     herbs: { bi_ngan: 0, bun_lanh: 1, tro_tan: 1, hoa_u_lan: 0, mat_dang: 0, thuy_lien_den: 0, re_da_ngan_nam: 0, suong_mu_thao: 0, huyet_duong_xi: 0 },
     steepedHerbs: [],
-    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 },
+    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 },
     unlockedRecipes: ['bi_kip_ho_than'],
     honPhach: 100,
     thanThiet: 0,
@@ -836,7 +836,7 @@ test('Persistent Auto-Save (huyet_le_nam_thien_save_v1) roundtrip, storage helpe
     equippedSpell: 'bua_hoa_nguc' as const,
     herbs: { bi_ngan: 3, bun_lanh: 2, tro_tan: 4, hoa_u_lan: 2, mat_dang: 1, thuy_lien_den: 0, re_da_ngan_nam: 0, suong_mu_thao: 0, huyet_duong_xi: 0 },
     steepedHerbs: ['bi_ngan' as const, 'mat_dang' as const],
-    consumables: { dan_hoan_hoi_khi: 2, bot_tro_ho_than: 1, huyet_dan_cap_toc: 3, linh_tuc_dan: 1, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 },
+    consumables: { dan_hoan_hoi_khi: 2, bot_tro_ho_than: 1, huyet_dan_cap_toc: 3, linh_tuc_dan: 1, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 },
     unlockedRecipes: ['bi_kip_ho_than' as const, 'bi_kip_huyet_dan' as const],
     hasLenhBai: true,
     hasChiaKhoaCauNaiHa: true,
@@ -1001,7 +1001,7 @@ test('Progression, Quick-Slot Cycling [2]/[1], +10 Tiered Upgrades, Hoa U Lan & 
   assert.equal(getScaledHudBarWidth(1000, 100, 180, 320), 320);
 
   // 2. Dark Souls Quick-Item cycling [2] & auto-sync [1]
-  const bag = { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 2, huyet_dan_cap_toc: 1, linh_tuc_dan: 3, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 };
+  const bag = { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 2, huyet_dan_cap_toc: 1, linh_tuc_dan: 3, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 };
   const first = syncSelectedConsumable(null, bag);
   assert.equal(first, 'bot_tro_ho_than');
   const second = cycleSelectedConsumable(first, bag);
@@ -1021,6 +1021,8 @@ test('Progression, Quick-Slot Cycling [2]/[1], +10 Tiered Upgrades, Hoa U Lan & 
       linh_dan_cuong_can: 0,
       tu_linh_dan: 0,
       huyet_khi_tan: 0,
+      thanh_tam_dan: 0,
+      ho_mach_dan: 0,
     }),
     null,
   );
@@ -1039,7 +1041,7 @@ test('Progression, Quick-Slot Cycling [2]/[1], +10 Tiered Upgrades, Hoa U Lan & 
     equippedSpell: null,
     herbs: { bi_ngan: 1, bun_lanh: 1, tro_tan: 1, hoa_u_lan: 2, mat_dang: 1, thuy_lien_den: 0, re_da_ngan_nam: 0, suong_mu_thao: 0, huyet_duong_xi: 0 },
     steepedHerbs: [],
-    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 },
+    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 },
     unlockedRecipes: ['bi_kip_ho_than', 'bi_kip_huyet_dan', 'bi_kip_ngam_ruou_am_ty'],
     honPhach: 50000,
     thanThiet: 10,
@@ -1198,7 +1200,7 @@ test('Act 1 Material Cap, Boss Soul Ash Consumption/Transmutation, Yellow Damage
     equippedWeapon: 'huyet_linh_dao',
     herbs: { bi_ngan: 0, bun_lanh: 0, tro_tan: 0, hoa_u_lan: 0, mat_dang: 0, thuy_lien_den: 0, re_da_ngan_nam: 0, suong_mu_thao: 0, huyet_duong_xi: 0 },
     steepedHerbs: [],
-    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 },
+    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 },
     unlockedRecipes: [],
     honPhach: 0,
     thanThiet: 0,
@@ -1395,7 +1397,7 @@ test('Per-Item Upgrade Levels (itemUpgrades) isolate individual weapons & armors
     equippedWeapon: 'huyet_linh_dao',
     herbs: { bi_ngan: 0, bun_lanh: 0, tro_tan: 0, hoa_u_lan: 0, mat_dang: 0, thuy_lien_den: 0, re_da_ngan_nam: 0, suong_mu_thao: 0, huyet_duong_xi: 0 },
     steepedHerbs: [],
-    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0 },
+    consumables: { dan_hoan_hoi_khi: 0, bot_tro_ho_than: 0, huyet_dan_cap_toc: 0, linh_tuc_dan: 0, dan_giai_doc_hac_thuy: 0, linh_dan_cuong_can: 0, tu_linh_dan: 0, huyet_khi_tan: 0, thanh_tam_dan: 0, ho_mach_dan: 0 },
     unlockedRecipes: [],
     honPhach: 2000,
     thanThiet: 10,

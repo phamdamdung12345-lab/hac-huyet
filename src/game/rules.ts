@@ -2,9 +2,11 @@ import {
   ARMOR_DEFINITIONS,
   ARMOR_UPGRADE_TIERS,
   BASE_GOURD_CHARGES,
+  BASE_MANA_REGEN_PER_SEC,
   BASE_MAX_HP,
   BASE_MAX_MANA,
   BASE_MAX_STAMINA,
+  BASE_SPELL_SLOTS,
   BASE_STAT_VALUE,
   BLACK_FIRE_BURN_DURATION_SEC,
   BLACK_FIRE_STAMINA_MULT,
@@ -41,6 +43,8 @@ import {
   LAVA_RESPAWN_INVULN_SEC,
   LIGHT_COMBO_DURATIONS,
   MANA_PER_INTELLIGENCE,
+  MANA_REGEN_PER_INT,
+  MAX_SPELL_SLOTS,
   MAX_UPGRADE_LEVEL,
   PERFECT_DODGE_POSTURE_RELIEF_RATIO,
   PERFECT_DODGE_STAMINA_GAIN,
@@ -189,12 +193,93 @@ export function cycleSelectedConsumable(
   return owned[(idx + 1) % owned.length];
 }
 
-export function getSpellSlotLimit(intelligence: number): number {
+export function getSpellSlotLimit(intelligence: number, spellSlotUpgrades = 0): number {
   const safeInt = Number.isFinite(intelligence) ? Math.floor(intelligence) : BASE_STAT_VALUE;
-  if (safeInt >= 22) return 4;
-  if (safeInt >= 18) return 3;
-  if (safeInt >= 14) return 2;
-  return 1;
+  const extraSlots = Number.isFinite(spellSlotUpgrades) ? Math.max(0, Math.floor(spellSlotUpgrades)) : 0;
+  let intSlots = BASE_SPELL_SLOTS;
+  if (safeInt >= 40) intSlots = 8;
+  else if (safeInt >= 35) intSlots = 7;
+  else if (safeInt >= 30) intSlots = 6;
+  else if (safeInt >= 26) intSlots = 5;
+  else if (safeInt >= 22) intSlots = 4;
+  else if (safeInt >= 18) intSlots = 3;
+  else if (safeInt >= 14) intSlots = 2;
+  return Math.max(BASE_SPELL_SLOTS, Math.min(MAX_SPELL_SLOTS, intSlots + extraSlots));
+}
+
+export function meetsSpellRequirements(
+  spellId: SpellId,
+  attributes?: PlayerAttributes,
+): { ok: boolean; reqInt: number; currentInt: number } {
+  const def = SPELL_DEFINITIONS[spellId] ?? SPELL_DEFINITIONS.bua_hoa_nguc;
+  const reqInt = def.reqInt ?? 0;
+  const currentInt = attributes?.intelligence ?? BASE_STAT_VALUE;
+  return {
+    ok: currentInt >= reqInt,
+    reqInt,
+    currentInt,
+  };
+}
+
+export function getPassiveManaRegenPerSec(
+  intelligence: number,
+  equippedRings?: Array<RingId | null>,
+): number {
+  const safeInt = Number.isFinite(intelligence) ? intelligence : BASE_STAT_VALUE;
+  const extraInt = Math.max(0, safeInt - BASE_STAT_VALUE);
+  const baseRate = BASE_MANA_REGEN_PER_SEC + extraInt * MANA_REGEN_PER_INT;
+  return Math.round(baseRate * getManaRegenMultiplier(equippedRings) * 100) / 100;
+}
+
+export function getRespecTotalPoints(attributes: PlayerAttributes): number {
+  return (
+    Math.max(0, attributes.vigor - BASE_STAT_VALUE) +
+    Math.max(0, attributes.endurance - BASE_STAT_VALUE) +
+    Math.max(0, attributes.strength - BASE_STAT_VALUE) +
+    Math.max(0, attributes.dexterity - BASE_STAT_VALUE) +
+    Math.max(0, attributes.intelligence - BASE_STAT_VALUE)
+  );
+}
+
+export function validateAndApplyRespec(
+  current: PlayerAttributes,
+  proposed: Omit<PlayerAttributes, 'level'>,
+): { ok: boolean; reason?: string; nextAttributes: PlayerAttributes } {
+  const totalBudget = getRespecTotalPoints(current);
+  const keys: StatKey[] = ['vigor', 'endurance', 'strength', 'dexterity', 'intelligence'];
+  let spent = 0;
+  for (const k of keys) {
+    const val = Math.floor(proposed[k]);
+    if (!Number.isFinite(val) || val < BASE_STAT_VALUE) {
+      return {
+        ok: false,
+        reason: 'Mỗi căn cốt không thể thấp hơn mức căn bản.',
+        nextAttributes: { ...current },
+      };
+    }
+    spent += val - BASE_STAT_VALUE;
+  }
+  if (spent !== totalBudget) {
+    return {
+      ok: false,
+      reason:
+        spent < totalBudget
+          ? `Vẫn còn ${totalBudget - spent} điểm căn cốt chưa phân bổ.`
+          : 'Điểm căn cốt vượt quá cấp độ hiện tại.',
+      nextAttributes: { ...current },
+    };
+  }
+  return {
+    ok: true,
+    nextAttributes: {
+      level: current.level,
+      vigor: Math.floor(proposed.vigor),
+      endurance: Math.floor(proposed.endurance),
+      strength: Math.floor(proposed.strength),
+      dexterity: Math.floor(proposed.dexterity),
+      intelligence: Math.floor(proposed.intelligence),
+    },
+  };
 }
 
 export function sortSpellsByCanonicalOrder(spells: readonly SpellId[]): SpellId[] {
@@ -207,12 +292,13 @@ export function syncEquippedSpells(input: {
   equippedSpells?: readonly SpellId[] | null;
   equippedSpell?: SpellId | null;
   intelligence: number;
+  spellSlotUpgrades?: number;
 }): {
   equippedSpells: SpellId[];
   equippedSpell: SpellId | null;
   maxSlots: number;
 } {
-  const maxSlots = getSpellSlotLimit(input.intelligence);
+  const maxSlots = getSpellSlotLimit(input.intelligence, input.spellSlotUpgrades ?? 0);
   const owned = sortSpellsByCanonicalOrder(input.ownedSpells);
   if (owned.length === 0) {
     return { equippedSpells: [], equippedSpell: null, maxSlots };
@@ -245,6 +331,7 @@ export function equipSpellInMemorySlots(input: {
   equippedSpell?: SpellId | null;
   spellId: SpellId;
   intelligence: number;
+  spellSlotUpgrades?: number;
 }): {
   ok: boolean;
   equippedSpells: SpellId[];
@@ -295,6 +382,7 @@ export function unequipSpellFromMemorySlots(input: {
   equippedSpell?: SpellId | null;
   spellId: SpellId;
   intelligence: number;
+  spellSlotUpgrades?: number;
 }): {
   ok: boolean;
   equippedSpells: SpellId[];
@@ -328,7 +416,10 @@ export function cycleEquippedSpell(
   return ordered[(idx + 1) % ordered.length];
 }
 
-export function getDerivedPlayerStats(attributes?: PlayerAttributes) {
+export function getDerivedPlayerStats(
+  attributes?: PlayerAttributes,
+  spellSlotUpgrades = 0,
+) {
   const vigor = attributes?.vigor ?? BASE_STAT_VALUE;
   const endurance = attributes?.endurance ?? BASE_STAT_VALUE;
   const strength = attributes?.strength ?? BASE_STAT_VALUE;
@@ -345,22 +436,28 @@ export function getDerivedPlayerStats(attributes?: PlayerAttributes) {
     maxHp: BASE_MAX_HP + extraVig * HP_PER_VIGOR,
     maxStamina: BASE_MAX_STAMINA + extraEnd * STAMINA_PER_ENDURANCE,
     maxMana: BASE_MAX_MANA + extraInt * MANA_PER_INTELLIGENCE,
+    linhLucRegenPerSec: Math.round((BASE_MANA_REGEN_PER_SEC + extraInt * MANA_REGEN_PER_INT) * 100) / 100,
     heavyDamageMult: 1 + extraStr * STR_HEAVY_POSTURE_PCT,
     postureDamageMult: 1 + extraStr * STR_HEAVY_POSTURE_PCT,
     lightSpeedMult: 1 + extraDex * DEX_LIGHT_SPEED_PCT,
     staggerCritMult: 1.4 + extraDex * DEX_STAGGER_CRIT_PCT,
     spellPowerPct: 100 + extraInt * INT_SPELL_POWER_PCT,
-    spellSlots: getSpellSlotLimit(intelligence),
+    spellSlots: getSpellSlotLimit(intelligence, spellSlotUpgrades),
   };
 }
 
-export function getCharacterStatSheet(attributes: PlayerAttributes, weaponLevel = 0) {
-  const derived = getDerivedPlayerStats(attributes);
+export function getCharacterStatSheet(
+  attributes: PlayerAttributes,
+  weaponLevel = 0,
+  spellSlotUpgrades = 0,
+) {
+  const derived = getDerivedPlayerStats(attributes, spellSlotUpgrades);
   const weapon = getWeaponStats(weaponLevel);
   return {
     maxHp: derived.maxHp,
     maxStamina: derived.maxStamina,
     maxMana: derived.maxMana,
+    linhLucRegenPerSec: derived.linhLucRegenPerSec,
     physicalAttack: Math.round(weapon.heavyHp * derived.heavyDamageMult),
     postureBreak: Math.round(weapon.heavyPosture * derived.postureDamageMult),
     attackSpeedPct: Math.round(derived.lightSpeedMult * 100),
@@ -453,16 +550,19 @@ export function getWeaponBaseAttack(weaponId: WeaponId, weaponLevel = 0): number
 export function meetsWeaponRequirements(
   weaponId: WeaponId,
   attributes?: PlayerAttributes,
-): { ok: boolean; reqStr: number; reqDex: number } {
+): { ok: boolean; reqStr: number; reqDex: number; reqInt: number } {
   const def = WEAPON_DEFINITIONS[weaponId] ?? WEAPON_DEFINITIONS.huyet_linh_dao;
   const reqStr = def.reqStr ?? BASE_STAT_VALUE;
   const reqDex = def.reqDex ?? BASE_STAT_VALUE;
+  const reqInt = def.reqInt ?? BASE_STAT_VALUE;
   const str = attributes?.strength ?? BASE_STAT_VALUE;
   const dex = attributes?.dexterity ?? BASE_STAT_VALUE;
+  const intel = attributes?.intelligence ?? BASE_STAT_VALUE;
   return {
-    ok: str >= reqStr && dex >= reqDex,
+    ok: str >= reqStr && dex >= reqDex && intel >= reqInt,
     reqStr,
     reqDex,
+    reqInt,
   };
 }
 
@@ -493,7 +593,7 @@ export function getWeaponStatScalingMult(
     extraStr * getScalingGradeFactor(eff.scaleStr) +
     extraDex * getScalingGradeFactor(eff.scaleDex);
   const req = meetsWeaponRequirements(weaponId, attributes);
-  const mult = (1 + bonus) * (req.ok ? 1.0 : 0.65);
+  const mult = (1 + bonus) * (req.ok ? 1.0 : 0.1);
   return Number(mult.toFixed(3));
 }
 
@@ -532,9 +632,13 @@ export function getLightComboDuration(
   const weaponSpeed = equippedWeapon
     ? (WEAPON_DEFINITIONS[equippedWeapon]?.speedMult ?? 1.0)
     : 1.0;
+  const reqPenalty =
+    equippedWeapon && attributes && !meetsWeaponRequirements(equippedWeapon, attributes).ok
+      ? 1.22
+      : 1.0;
   const base = LIGHT_COMBO_DURATIONS[comboStep];
   const combinedSpeed = Math.max(0.65, Math.min(1.65, lightSpeedMult * weaponSpeed));
-  return Number((base / combinedSpeed).toFixed(3));
+  return Number(((base / combinedSpeed) * reqPenalty).toFixed(3));
 }
 
 export function canEquipArmor(
@@ -607,7 +711,14 @@ export function getMaxHpWithRings(
 }
 
 export function getSoulGainMultiplier(equippedRings?: Array<RingId | null>): number {
-  return hasEquippedRing(equippedRings, 'nhan_hut_hon_bach_ngoc') ? 1.15 : 1.0;
+  let mult = 1.0;
+  if (hasEquippedRing(equippedRings, 'nhan_hut_hon_bach_ngoc')) mult *= 1.15;
+  if (hasEquippedRing(equippedRings, 'nhan_chien_hon_tan_vien')) mult *= 1.18;
+  return Number(mult.toFixed(3));
+}
+
+export function getKillStaminaRestore(equippedRings?: Array<RingId | null>): number {
+  return hasEquippedRing(equippedRings, 'nhan_chien_hon_tan_vien') ? 16 : 0;
 }
 
 export function getDeflectWindowSec(equippedRings?: Array<RingId | null>): number {
@@ -633,7 +744,9 @@ export function getManaRegenMultiplier(equippedRings?: Array<RingId | null>): nu
 }
 
 export function getBurnResistanceMultiplier(equippedRings?: Array<RingId | null>): number {
-  return hasEquippedRing(equippedRings, 'hoa_tinh_ngoc_boi') ? 0.55 : 1.0;
+  const hoaTinh = hasEquippedRing(equippedRings, 'hoa_tinh_ngoc_boi') ? 0.55 : 1.0;
+  const hoMenh = hasEquippedRing(equippedRings, 'ho_menh_tran_son') ? 0.7 : 1.0;
+  return Number((hoaTinh * hoMenh).toFixed(4));
 }
 
 export function getFireSpellRingMultiplier(
@@ -643,7 +756,8 @@ export function getFireSpellRingMultiplier(
   const isFireSpell =
     spellId === 'bua_hoa_nguc' ||
     spellId === 'hoa_nguc_xung_kich' ||
-    spellId === 'hoa_vu_ho_than_chu';
+    spellId === 'hoa_vu_ho_than_chu' ||
+    spellId === 'liet_hoa_bao_phu';
   return isFireSpell && hasEquippedRing(equippedRings, 'hoa_tinh_ngoc_boi') ? 1.22 : 1.0;
 }
 
@@ -790,9 +904,14 @@ export function getPlayerAttackDamage(
       )
     : 1.0;
   const ringPhysicalMult = hasEquippedRing(equippedRings, 'nhan_cuong_luc_son_than') ? 1.12 : 1.0;
-  const ringHeavyMult =
+  const ringHeavyTramThuy =
     isHeavy && hasEquippedRing(equippedRings, 'an_do_doc_tram_thuy') ? 1.12 : 1.0;
-  return Math.max(1, Math.round(base * biNganMult * huyetKhiMult * ringPhysicalMult * ringHeavyMult));
+  const ringHeavyTranSon =
+    isHeavy && hasEquippedRing(equippedRings, 'ho_menh_tran_son') ? 1.14 : 1.0;
+  return Math.max(
+    1,
+    Math.round(base * biNganMult * huyetKhiMult * ringPhysicalMult * ringHeavyTramThuy * ringHeavyTranSon),
+  );
 }
 
 export function getStaminaRegenMultiplier(
@@ -932,7 +1051,7 @@ export interface IncomingHitInput {
   armorLevel?: number;
   equippedArmor?: ArmorId;
   equippedRings?: Array<RingId | null>;
-  damageElement?: 'physical' | 'water' | 'lightning';
+  damageElement?: 'physical' | 'water' | 'lightning' | 'fire';
   unblockable?: boolean; // True for Red Kanji Perilous attacks (cannot be deflected or guarded!)
 }
 
@@ -991,7 +1110,9 @@ export function resolveIncomingEnemyHit(input: IncomingHitInput): IncomingHitOut
     (input.damageElement === 'water' || input.damageElement === 'lightning') &&
     hasEquippedRing(input.equippedRings, 'ngoc_boi_long_vuong')
       ? 0.65
-      : 1.0;
+      : input.damageElement === 'fire'
+        ? getBurnResistanceMultiplier(input.equippedRings)
+        : 1.0;
   const incomingScale = Math.max(0.05, (1 - armor.damageReduction - defenseDelta) * elementalMult);
   const reducedDamage = Math.max(1, Math.round(input.damage * incomingScale));
   const deflectWindow = getDeflectWindowSec(input.equippedRings);
@@ -1087,14 +1208,18 @@ export function resolvePlayerSlashOnEnemy(
       ? Math.round(22 * wStats.postureMult)
       : wStats.lightPosture;
   const ringPostureMult = hasEquippedRing(input.equippedRings, 'nhan_cuong_luc_son_than') ? 1.15 : 1.0;
+  const reqOk = input.attributes
+    ? meetsWeaponRequirements(equippedWeapon, input.attributes).ok
+    : true;
+  const clumsyPostureMult = reqOk ? 1.0 : 0.25;
   const fullPosture = Math.round(
-    basePosture * derived.postureDamageMult * wDef.postureMult * ringPostureMult,
+    basePosture * derived.postureDamageMult * wDef.postureMult * ringPostureMult * clumsyPostureMult,
   );
 
   if (input.enemyStaggered) {
     // Golden 2.8s Stagger window: uncontested full combo & heavy attack punish (scales with DEX!)
     return {
-      hpDamage: Math.round(fullDamage * derived.staggerCritMult),
+      hpDamage: Math.max(1, Math.round(fullDamage * derived.staggerCritMult)),
       postureDamage: 0,
       wasBlocked: false,
     };
@@ -1103,18 +1228,19 @@ export function resolvePlayerSlashOnEnemy(
     // Quỷ Sai blocks light slashes heavily, while Heavy Attack still hammers Posture!
     if (isHeavy) {
       return {
-        hpDamage: Math.max(12, Math.round(fullDamage * 0.45)),
+        hpDamage: Math.max(reqOk ? 12 : 1, Math.round(fullDamage * 0.45)),
         postureDamage: Math.round(fullPosture * 0.85),
         wasBlocked: true,
       };
     }
     return {
-      hpDamage: Math.max(3, Math.round(fullDamage * 0.2)),
+      hpDamage: Math.max(reqOk ? 3 : 1, Math.round(fullDamage * 0.2)),
       postureDamage: Math.round(
         (input.comboStep === 3 ? 11 : 6) *
           derived.postureDamageMult *
           wDef.postureMult *
-          ringPostureMult,
+          ringPostureMult *
+          clumsyPostureMult,
       ),
       wasBlocked: true,
     };
@@ -2478,12 +2604,17 @@ export function getEnemyTaxonomy(enemyType: EnemyType): 'thao_moc' | 'giap_kim' 
   ) {
     return 'thao_moc';
   }
-  if (enemyType === 'thach_linh_ho_ve') {
+  if (
+    enemyType === 'thach_linh_ho_ve' ||
+    enemyType === 'linh_gac_lang_mo' ||
+    enemyType === 'ly_thiet_y'
+  ) {
     return 'giap_kim';
   }
   if (
     enemyType === 'vong_hon' ||
     enemyType === 'oan_hon' ||
+    enemyType === 'oan_hon_kiem_si' ||
     enemyType === 'phu_thuy_suong_mu' ||
     enemyType === 'mac_thanh_am' ||
     enemyType === 'quy_sai' ||
@@ -2516,6 +2647,8 @@ export function getBossDamageNegation(enemyType: EnemyType): number {
       return 0.22;
     case 'chu_xich_viem':
       return 0.2;
+    case 'ly_thiet_y':
+      return 0.21;
     case 'moc_vuong':
       return 0.24;
     default:
@@ -2532,6 +2665,7 @@ export function isSpiritOrUndeadEnemy(enemyType: EnemyType): boolean {
   return (
     enemyType === 'vong_hon' ||
     enemyType === 'oan_hon' ||
+    enemyType === 'oan_hon_kiem_si' ||
     enemyType === 'phu_thuy_suong_mu' ||
     enemyType === 'quy_sai' ||
     enemyType === 'quy_sai_hac_am' ||
@@ -2571,9 +2705,9 @@ export function resolveElementalMatchup(
           accentColor: '#38bdf8',
         };
       }
-      if (enemyType === 'chu_xich_viem') {
+      if (enemyType === 'chu_xich_viem' || enemyType === 'ly_thiet_y') {
         return {
-          damageMult: 0.55,
+          damageMult: 0.52,
           postureMult: 0.72,
           relation: 'resist',
           procLabel: 'KHÁNG HỎA!',
@@ -2603,7 +2737,8 @@ export function resolveElementalMatchup(
       const resist =
         enemyType === 'giao_long_con' ||
         enemyType === 'huyet_ma' ||
-        enemyType === 'tan_binh_hoa_nguc';
+        enemyType === 'tan_binh_hoa_nguc' ||
+        enemyType === 'linh_gac_lang_mo';
       return {
         damageMult: weak ? 1.32 : resist ? 0.72 : 1.1,
         postureMult: weak ? 1.18 : 1.04,
@@ -2621,7 +2756,9 @@ export function resolveElementalMatchup(
         enemyType === 'linh_thuy_binh' ||
         enemyType === 'thuy_quy_phuc_kich' ||
         enemyType === 'tran_hac_thuy' ||
-        enemyType === 'thach_linh_ho_ve';
+        enemyType === 'thach_linh_ho_ve' ||
+        enemyType === 'linh_gac_lang_mo' ||
+        enemyType === 'ly_thiet_y';
       const woodResist =
         enemyType === 'moc_tinh_kho_heo' ||
         enemyType === 'yeu_cay_gai_doc' ||
@@ -2642,6 +2779,8 @@ export function resolveElementalMatchup(
       const weak =
         enemyType === 'huyet_ma' ||
         enemyType === 'chu_xich_viem' ||
+        enemyType === 'ly_thiet_y' ||
+        enemyType === 'linh_gac_lang_mo' ||
         enemyType === 'tan_binh_hoa_nguc' ||
         enemyType === 'cung_thu_lua_den' ||
         enemyType === 'phu_thuy_suong_mu' ||
@@ -2696,6 +2835,7 @@ export function resolveElementalMatchup(
       const weak =
         enemyType === 'vong_hon' ||
         enemyType === 'oan_hon' ||
+        enemyType === 'oan_hon_kiem_si' ||
         enemyType === 'quy_sai' ||
         enemyType === 'quy_sai_hac_am' ||
         enemyType === 'manh_ba' ||

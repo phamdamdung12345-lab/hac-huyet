@@ -6,6 +6,7 @@ import {
   compileWeaponRigPixels,
   getArmorVisualSpec,
 } from './equipmentVisuals';
+import { SummonCompanionEntity } from './summonSystem';
 import {
   CungThuLuaDenRigPose,
   CungThuRigPose,
@@ -3138,6 +3139,191 @@ export function renderFerrymanNpcRig(
   ctx.restore();
 }
 
+const SHRINE_KEEPER_COL = {
+  ashRobeBase: hexToAbgr('#4e3d33'),
+  ashRobeHi: hexToAbgr('#6b5548'),
+  ashRobeDark: hexToAbgr('#2b201b'),
+  indigoBase: hexToAbgr('#2a364c'),
+  indigoHi: hexToAbgr('#405270'),
+  indigoDark: hexToAbgr('#181f2c'),
+  soot: hexToAbgr('#1c1412'),
+  skin: hexToAbgr('#c79a72'),
+  skinHi: hexToAbgr('#dfb58e'),
+  skinShade: hexToAbgr('#865f42'),
+  hair: hexToAbgr('#d1d5db'),
+  hairShade: hexToAbgr('#8a929e'),
+  bambooBase: hexToAbgr('#6b5332'),
+  bambooChar: hexToAbgr('#261a14'),
+  bambooTip: hexToAbgr('#140d0a'),
+  jade: hexToAbgr('#34d399'),
+};
+
+export function renderShrineKeeperNpcRig(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  time: number,
+  completed: boolean,
+) {
+  const cx = Math.round(x);
+  const fy = Math.round(baseY);
+
+  // 1. Cracked mossy stone altar plinth & flickering incense bowl to his left
+  ctx.save();
+  const altarX = cx - 22;
+  // Base stone plinth
+  ctx.fillStyle = '#2b211e';
+  ctx.fillRect(altarX, fy - 14, 18, 14);
+  ctx.fillStyle = '#3f312c';
+  ctx.fillRect(altarX + 1, fy - 16, 16, 4);
+  ctx.fillStyle = '#685249';
+  ctx.fillRect(altarX, fy - 17, 18, 2);
+  // Cracks & mossy patches along stone altar
+  ctx.fillStyle = '#17100e';
+  ctx.fillRect(altarX + 5, fy - 15, 1, 7);
+  ctx.fillRect(altarX + 6, fy - 9, 2, 4);
+  ctx.fillRect(altarX + 12, fy - 12, 1, 6);
+  ctx.fillStyle = '#3d5234';
+  ctx.fillRect(altarX + 1, fy - 15, 4, 3);
+  ctx.fillRect(altarX + 12, fy - 6, 5, 4);
+  ctx.fillStyle = '#5a7a47';
+  ctx.fillRect(altarX + 2, fy - 15, 2, 2);
+  ctx.fillRect(altarX + 13, fy - 5, 3, 2);
+
+  // Small cracked ceramic incense bowl & flickering stick of incense
+  const bowlX = altarX + 8;
+  const bowlY = fy - 20;
+  ctx.fillStyle = '#362723';
+  ctx.fillRect(bowlX - 3, bowlY, 7, 3);
+  ctx.fillStyle = '#52403a';
+  ctx.fillRect(bowlX - 2, bowlY - 1, 5, 1);
+  // Tilted incense stick
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(bowlX, bowlY - 6, 1, 5);
+  const emberFlicker = 0.55 + Math.sin(time * 8.5) * 0.35;
+  const incGlow = ctx.createRadialGradient(bowlX, bowlY - 6, 0.5, bowlX, bowlY - 6, completed ? 14 : 9);
+  incGlow.addColorStop(
+    0,
+    completed
+      ? `rgba(110, 231, 183, ${(0.72 * emberFlicker + 0.2).toFixed(2)})`
+      : `rgba(251, 146, 60, ${(0.68 * emberFlicker + 0.15).toFixed(2)})`,
+  );
+  incGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = incGlow;
+  ctx.beginPath();
+  ctx.arc(bowlX, bowlY - 6, completed ? 14 : 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = completed ? '#6ee7b7' : '#fb923c';
+  ctx.fillRect(bowlX, bowlY - 7, 1, 2);
+  // Drifting incense smoke wisp
+  const smokePhase = (time * 14) % 12;
+  ctx.fillStyle = 'rgba(214, 211, 209, 0.34)';
+  ctx.fillRect(Math.round(bowlX + Math.sin(time * 2.5) * 1.5), Math.round(bowlY - 8 - smokePhase * 0.7), 1, 2);
+  ctx.fillRect(Math.round(bowlX - 1 + Math.cos(time * 2.1) * 1.6), Math.round(bowlY - 11 - smokePhase * 0.5), 1, 2);
+  ctx.restore();
+
+  // 2. Procedural 2D skeletal/pixel-art rig for the slumped 16th-century elder shrine-keeper
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const breath = Math.sin(time * (completed ? 2.1 : 3.2)) * (completed ? 0.65 : 0.85);
+  const chestRise = Math.sin(time * (completed ? 2.1 : 3.2) - 0.5) * 0.45;
+  // Weak slump leaning back slightly toward the altar plinth (rig local X: facing right = +1)
+  const hipX = -1.5;
+  const hipY = -4.0;
+  const chestX = -3.8 + chestRise * 0.3;
+  const chestY = -13.5 + breath;
+  const headX = -2.0 + chestRise * 0.4;
+  const headY = -19.2 + breath * 1.1;
+
+  // Seated legs & tattered indigo trousers bent weakly on flagstones
+  rig.fillCapsule(hipX, hipY, hipX + 4.8, -5.8, 2.0, SHRINE_KEEPER_COL.indigoDark, SHRINE_KEEPER_COL.indigoBase, SHRINE_KEEPER_COL.soot);
+  rig.fillCapsule(hipX + 4.8, -5.8, hipX + 7.2, -1.2, 1.7, SHRINE_KEEPER_COL.indigoBase, SHRINE_KEEPER_COL.indigoHi, SHRINE_KEEPER_COL.indigoDark);
+  rig.fillCapsule(hipX + 7.2, -1.2, hipX + 9.4, -0.8, 1.1, SHRINE_KEEPER_COL.soot, SHRINE_KEEPER_COL.ashRobeDark, SHRINE_KEEPER_COL.soot);
+
+  rig.fillCapsule(hipX + 1.0, hipY + 0.6, hipX + 6.4, -4.4, 2.0, SHRINE_KEEPER_COL.indigoBase, SHRINE_KEEPER_COL.indigoHi, SHRINE_KEEPER_COL.indigoDark);
+  rig.fillCapsule(hipX + 6.4, -4.4, hipX + 9.2, -1.0, 1.6, SHRINE_KEEPER_COL.ashRobeDark, SHRINE_KEEPER_COL.indigoBase, SHRINE_KEEPER_COL.soot);
+
+  // Back arm clutching scorched bamboo staff upright beside him
+  const staffX = hipX + 9.5;
+  rig.fillCapsule(chestX + 1.2, chestY + 1.5, staffX - 2.4, chestY + 5.8, 1.5, SHRINE_KEEPER_COL.ashRobeDark, SHRINE_KEEPER_COL.ashRobeBase, SHRINE_KEEPER_COL.soot);
+  rig.fillCapsule(staffX - 2.4, chestY + 5.8, staffX + 0.2, chestY + 3.2, 1.3, SHRINE_KEEPER_COL.skinShade, SHRINE_KEEPER_COL.skin, SHRINE_KEEPER_COL.soot);
+  // Scorched bamboo staff (charred top & bamboo nodes)
+  rig.fillCapsule(staffX + 1.4, -0.5, staffX - 1.2, -26.5, 0.95, SHRINE_KEEPER_COL.bambooChar, SHRINE_KEEPER_COL.bambooBase, SHRINE_KEEPER_COL.bambooTip);
+  rig.fillCapsule(staffX - 0.8, -22.0, staffX - 1.3, -27.2, 1.05, SHRINE_KEEPER_COL.bambooTip, SHRINE_KEEPER_COL.bambooChar, SHRINE_KEEPER_COL.soot);
+
+  // Slumped tattered ash-brown outer robe & faded indigo inner collar
+  rig.fillQuad(
+    { x: chestX - 3.6, y: chestY - 1.5 },
+    { x: chestX + 3.8, y: chestY - 1.2 },
+    { x: hipX + 5.2, y: -0.5 },
+    { x: hipX - 4.8, y: -0.5 },
+    SHRINE_KEEPER_COL.ashRobeBase,
+    SHRINE_KEEPER_COL.ashRobeDark,
+  );
+  // Faded indigo collar & frayed robe folds
+  rig.fillCapsule(chestX, chestY + 0.2, hipX + 1.2, hipY, 3.6, SHRINE_KEEPER_COL.ashRobeBase, SHRINE_KEEPER_COL.ashRobeHi, SHRINE_KEEPER_COL.ashRobeDark);
+  rig.fillCapsule(chestX + 1.2, chestY - 1.8, chestX + 3.0, chestY + 2.6, 1.2, SHRINE_KEEPER_COL.indigoBase, SHRINE_KEEPER_COL.indigoHi, SHRINE_KEEPER_COL.indigoDark);
+  // Ragged soot-stained hem patches
+  rig.setLocalPx(Math.round(hipX - 4), -1, SHRINE_KEEPER_COL.soot);
+  rig.setLocalPx(Math.round(hipX + 4), -1, SHRINE_KEEPER_COL.indigoDark);
+
+  // Gaunt weathered face, disheveled white hair in a loose topknot, long wispy white beard
+  rig.fillCircle(headX, headY, 2.8, SHRINE_KEEPER_COL.skin, SHRINE_KEEPER_COL.skinHi);
+  // Sunken cheek shade & tired brow
+  rig.setLocalPx(Math.round(headX + 1), Math.round(headY + 1), SHRINE_KEEPER_COL.skinShade);
+  rig.setLocalPx(Math.round(headX + 2), Math.round(headY), completed ? SHRINE_KEEPER_COL.jade : SHRINE_KEEPER_COL.skinShade);
+  // Disheveled white hair & loose crooked topknot
+  rig.fillCapsule(headX - 2.6, headY - 1.8, headX + 1.8, headY - 2.4, 1.2, SHRINE_KEEPER_COL.hairShade, SHRINE_KEEPER_COL.hair, SHRINE_KEEPER_COL.soot);
+  rig.fillCircle(headX - 1.6, headY - 3.8, 1.5, SHRINE_KEEPER_COL.hairShade, SHRINE_KEEPER_COL.hair);
+  rig.fillCapsule(headX - 2.8, headY - 1.0, headX - 4.0, headY + 2.4, 0.75, SHRINE_KEEPER_COL.hair, SHRINE_KEEPER_COL.hairShade, SHRINE_KEEPER_COL.soot);
+  // Long wispy white beard over his chest
+  rig.fillQuad(
+    { x: headX + 0.6, y: headY + 1.4 },
+    { x: headX + 2.6, y: headY + 1.8 },
+    { x: headX + 1.6, y: headY + 7.4 },
+    { x: headX - 0.6, y: headY + 5.8 },
+    SHRINE_KEEPER_COL.hair,
+    SHRINE_KEEPER_COL.hairShade,
+  );
+
+  // Front arm & hand pressed weakly against his chest (heaving gently with breath)
+  const frontShX = chestX - 0.8;
+  const frontShY = chestY + 1.0;
+  const frontElbX = chestX - 2.6;
+  const frontElbY = chestY + 5.2;
+  const frontHandX = chestX + 2.2;
+  const frontHandY = chestY + 3.4 + breath * 0.4;
+  rig.fillCapsule(frontShX, frontShY, frontElbX, frontElbY, 1.7, SHRINE_KEEPER_COL.ashRobeBase, SHRINE_KEEPER_COL.ashRobeHi, SHRINE_KEEPER_COL.ashRobeDark);
+  rig.fillCapsule(frontElbX, frontElbY, frontHandX, frontHandY, 1.45, SHRINE_KEEPER_COL.indigoBase, SHRINE_KEEPER_COL.ashRobeHi, SHRINE_KEEPER_COL.ashRobeDark);
+  rig.fillCircle(frontHandX + 0.4, frontHandY, 1.05, SHRINE_KEEPER_COL.skin, SHRINE_KEEPER_COL.skinHi);
+
+  // Hand clutching bamboo staff (drawn on top of staff shaft)
+  rig.fillCircle(staffX + 0.2, chestY + 3.2, 1.05, SHRINE_KEEPER_COL.skin, SHRINE_KEEPER_COL.skinHi);
+
+  if (completed) {
+    // Glowing Ngọc Bội Trấn Sơn warm jade talisman held gently against his chest
+    rig.fillCircle(frontHandX + 1.0, frontHandY + 1.4, 1.2, SHRINE_KEEPER_COL.jade, SHRINE_KEEPER_COL.hair);
+  }
+
+  rig.finalizeAndDraw(ctx, cx, fy, 1, 'normal');
+
+  if (!completed) {
+    // Subtle pulsing amber quest beckon glow above the dying elder
+    ctx.save();
+    const beckon = 0.52 + Math.sin(time * 4.5) * 0.35;
+    const aura = ctx.createRadialGradient(cx + 1, fy - 30, 1, cx + 1, fy - 30, 10);
+    aura.addColorStop(0, `rgba(251, 191, 36, ${beckon.toFixed(2)})`);
+    aura.addColorStop(1, 'rgba(251, 191, 36, 0)');
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(cx + 1, fy - 30, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+
 // =====================================================================
 // ACT 2 ZONE 2 MINI-BOSS: ĐÔ ĐỐC SA NGÃ – TRẦN HẮC THỦY
 // 16th-century Đại Việt Fallen Naval Commander Duelist:
@@ -5180,6 +5366,1168 @@ export function renderMocVuongRig(
     clawTip: { x: cx + e.facing * fClawX, y: bottomY + fClawY },
   };
 }
+
+// =====================================================================
+// SUB-AREA 4B (MỘ CỔ TƯỚNG QUÂN) & ZONE 4 SIDE QUESTS PIXEL RIGS
+// =====================================================================
+
+const MO_CO_COL = {
+  ironChar: hexToAbgr('#120a0a'),
+  ironDark: hexToAbgr('#261717'),
+  ironBase: hexToAbgr('#3f2826'),
+  ironHi: hexToAbgr('#6e4740'),
+  bronzeDark: hexToAbgr('#4a2810'),
+  bronzeMid: hexToAbgr('#a86324'),
+  bronzeGold: hexToAbgr('#f5b942'),
+  emberDark: hexToAbgr('#991b1b'),
+  emberCore: hexToAbgr('#ef4444'),
+  emberBright: hexToAbgr('#fb923c'),
+  emberWhite: hexToAbgr('#fef08a'),
+  capeDark: hexToAbgr('#2a0909'),
+  capeBase: hexToAbgr('#6b1717'),
+  capeHi: hexToAbgr('#b91c1c'),
+  spiritDark: hexToAbgr('#0f2c33'),
+  spiritBase: hexToAbgr('#155e75'),
+  spiritMid: hexToAbgr('#22d3ee'),
+  spiritBright: hexToAbgr('#a5f3fc'),
+  spiritWhite: hexToAbgr('#ecfeff'),
+  indigoDark: hexToAbgr('#151d38'),
+  indigoBase: hexToAbgr('#283b6e'),
+  indigoHi: hexToAbgr('#4e6eb8'),
+  sashJade: hexToAbgr('#2dd4bf'),
+  cinnabar: hexToAbgr('#dc2626'),
+  skin: hexToAbgr('#e5be9e'),
+  skinHi: hexToAbgr('#f7dac1'),
+  hairDark: hexToAbgr('#16131c'),
+  silverPin: hexToAbgr('#e2e8f0'),
+};
+
+export function renderLinhGacLangMoRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const walk = Math.abs(e.vx) > 6 ? Math.sin(time * 8.5) : 0;
+  const breath = Math.sin(time * 3.0) * 0.6;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const isGuard = e.state === 'guard' || e.state === 'patrol' || e.state === 'chase';
+
+  const hipY = -12;
+  const chestY = -21 + breath;
+  const headY = -28 + breath;
+
+  // Back leg
+  rig.fillCapsule(-2, hipY, -4 - walk * 3, -5, 1.8, MO_CO_COL.ironDark, MO_CO_COL.ironBase, MO_CO_COL.ironChar);
+  rig.fillCapsule(-4 - walk * 3, -5, -4 - walk * 4, -1, 1.5, MO_CO_COL.ironChar, MO_CO_COL.ironDark, MO_CO_COL.ironChar);
+
+  // Tattered charred royal cape
+  const capeSway = Math.sin(time * 4.5 + e.x * 0.03) * 1.8;
+  rig.fillQuad(
+    { x: -3, y: chestY - 1 },
+    { x: 0, y: chestY + 2 },
+    { x: -5 + capeSway, y: -3 },
+    { x: -9 + capeSway, y: -5 },
+    MO_CO_COL.capeDark,
+    MO_CO_COL.capeBase,
+  );
+
+  // Front leg
+  rig.fillCapsule(2, hipY, 4 + walk * 3, -5, 1.9, MO_CO_COL.ironBase, MO_CO_COL.ironHi, MO_CO_COL.ironChar);
+  rig.fillCapsule(4 + walk * 3, -5, 5 + walk * 4, -1, 1.6, MO_CO_COL.ironDark, MO_CO_COL.ironBase, MO_CO_COL.ironChar);
+
+  // Charred imperial lamellar torso with glowing ember cracks
+  rig.fillCapsule(0, hipY, 0, chestY, 4.2, MO_CO_COL.ironBase, MO_CO_COL.ironHi, MO_CO_COL.ironChar);
+  rig.fillCapsule(-2, hipY + 1, 2, hipY + 1, 1.1, MO_CO_COL.bronzeMid, MO_CO_COL.bronzeGold, MO_CO_COL.ironChar);
+  rig.setLocalPx(1, chestY + 2, MO_CO_COL.emberBright);
+  rig.setLocalPx(0, chestY + 4, MO_CO_COL.emberCore);
+
+  // Conical charred iron helmet & glowing coal eyes
+  rig.fillCircle(0, headY, 3.2, MO_CO_COL.ironDark, MO_CO_COL.ironHi);
+  rig.fillQuad(
+    { x: -4.5, y: headY - 1 },
+    { x: 4.5, y: headY - 1 },
+    { x: 1.5, y: headY - 5 },
+    { x: -1.5, y: headY - 5 },
+    MO_CO_COL.ironBase,
+    MO_CO_COL.bronzeMid,
+  );
+  rig.setLocalPx(2, headY, MO_CO_COL.emberWhite);
+  rig.setLocalPx(1, headY, MO_CO_COL.emberBright);
+
+  // Flaming bronze-iron spear thrusting forward
+  const spearX = isAttack ? 18 : isWindup ? -4 : 6;
+  const spearY = isAttack ? chestY + 1 : isWindup ? chestY - 2 : chestY + 2;
+  rig.fillCapsule(spearX - 18, spearY + 2, spearX + 7, spearY - 1, 1.1, MO_CO_COL.bronzeDark, MO_CO_COL.bronzeMid, MO_CO_COL.ironChar);
+  rig.fillCapsule(spearX + 7, spearY - 1, spearX + 14, spearY - 2, 1.5, MO_CO_COL.emberCore, MO_CO_COL.emberBright, MO_CO_COL.emberDark);
+  rig.setLocalPx(spearX + 14, spearY - 2, MO_CO_COL.emberWhite);
+
+  // Front shield-bearing arm + heavy bronze-rimmed royal tomb shield
+  const shX = isAttack ? 4 : isGuard ? 7.5 : 5;
+  const shY = chestY + 3;
+  rig.fillQuad(
+    { x: shX - 2, y: shY - 7 },
+    { x: shX + 3, y: shY - 6 },
+    { x: shX + 3, y: shY + 7 },
+    { x: shX - 2, y: shY + 8 },
+    MO_CO_COL.ironDark,
+    MO_CO_COL.bronzeMid,
+  );
+  rig.fillCapsule(shX + 0.5, shY - 5, shX + 0.5, shY + 5, 1.2, MO_CO_COL.emberDark, MO_CO_COL.emberCore, MO_CO_COL.ironChar);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return { topY: bottomY - 36 };
+}
+
+export function renderLyThietYRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number } {
+  const rig = getBossRigCanvas();
+  rig.clear();
+  const isPhase2 = Boolean(e.phase2Triggered);
+  const walk = Math.abs(e.vx) > 6 && e.state !== 'dying' ? Math.sin(time * 7.2) : 0;
+  const breath = Math.sin(time * 2.8) * 1.0;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+  const isDying = e.state === 'dying';
+  const collapse = isDying ? Math.max(0, Math.min(1, 1 - e.stateTimer / 0.9)) : 0;
+  const move = e.bossMove;
+
+  const hipY = -18 + collapse * 14;
+  const chestX = isAttack ? 3 : isWindup ? -3 : 0;
+  const chestY = hipY - 14 + breath + collapse * 6;
+  const headX = chestX + 1;
+  const headY = chestY - 11;
+
+  // Towering red-hot imperial cape billowing with embers
+  const cWave = Math.sin(time * 5.2) * 3.0;
+  rig.fillQuad(
+    { x: chestX - 5, y: chestY - 3 },
+    { x: chestX + 2, y: chestY + 2 },
+    { x: -10 + cWave, y: -2 },
+    { x: -18 + cWave, y: -4 },
+    MO_CO_COL.capeDark,
+    MO_CO_COL.capeBase,
+  );
+  rig.fillCapsule(-15 + cWave, -4, -11 + cWave, -2, 1.2, MO_CO_COL.emberCore, MO_CO_COL.emberBright, MO_CO_COL.capeDark);
+
+  // Heavy iron armored legs
+  rig.fillCapsule(-4, hipY, -7 - walk * 4, -8, 3.0, MO_CO_COL.ironDark, MO_CO_COL.ironBase, MO_CO_COL.ironChar);
+  rig.fillCapsule(-7 - walk * 4, -8, -8 - walk * 5, -1, 2.6, MO_CO_COL.ironChar, MO_CO_COL.ironDark, MO_CO_COL.ironChar);
+  rig.fillCapsule(4, hipY, 7 + walk * 4, -8, 3.2, MO_CO_COL.ironBase, MO_CO_COL.ironHi, MO_CO_COL.ironChar);
+  rig.fillCapsule(7 + walk * 4, -8, 9 + walk * 5, -1, 2.7, MO_CO_COL.ironDark, MO_CO_COL.ironHi, MO_CO_COL.ironChar);
+
+  // Broad-shouldered black-iron imperial breastplate glowing with molten seams
+  rig.fillCapsule(0, hipY, chestX, chestY, 7.2, MO_CO_COL.ironBase, MO_CO_COL.ironHi, MO_CO_COL.ironChar);
+  rig.fillCircle(chestX - 6, chestY - 2, 4.4, MO_CO_COL.ironDark, MO_CO_COL.bronzeMid);
+  rig.fillCircle(chestX + 6, chestY - 2, 4.4, MO_CO_COL.ironBase, MO_CO_COL.bronzeGold);
+  // Glowing molten furnace cracks on chest
+  rig.fillCapsule(chestX - 2, chestY - 2, chestX + 3, chestY + 5, 1.1, MO_CO_COL.emberCore, isPhase2 ? MO_CO_COL.emberWhite : MO_CO_COL.emberBright, MO_CO_COL.emberDark);
+  rig.fillCapsule(chestX - 5, hipY - 1, chestX + 5, hipY - 1, 1.6, MO_CO_COL.bronzeMid, MO_CO_COL.bronzeGold, MO_CO_COL.ironChar);
+
+  // Imperial horned iron war helm + burning visor slit + crimson horsehair plume
+  rig.fillCircle(headX, headY, 5.2, MO_CO_COL.ironDark, MO_CO_COL.ironHi);
+  rig.fillCapsule(headX - 3, headY - 4, headX - 8, headY - 11, 1.5, MO_CO_COL.bronzeMid, MO_CO_COL.bronzeGold, MO_CO_COL.ironChar);
+  rig.fillCapsule(headX + 3, headY - 4, headX + 8, headY - 11, 1.5, MO_CO_COL.bronzeMid, MO_CO_COL.bronzeGold, MO_CO_COL.ironChar);
+  rig.fillCapsule(headX - 1, headY - 6, headX - 9 + cWave * 0.4, headY - 13, 2.2, MO_CO_COL.capeBase, MO_CO_COL.emberBright, MO_CO_COL.capeDark);
+  rig.fillCapsule(headX + 1, headY, headX + 4.5, headY, 1.0, MO_CO_COL.emberBright, MO_CO_COL.emberWhite, MO_CO_COL.emberCore);
+
+  // Right arm: Chùy Gai Nung Đỏ (Red-Hot Spiked Imperial Mace)
+  let maceAng = -0.35;
+  if (move === 'lty_fire_slam') {
+    maceAng = isWindup ? -2.2 : isAttack ? 0.52 : -0.4;
+  } else if (move === 'lty_mace_combo') {
+    const step = e.comboSwingIndex ?? 0;
+    maceAng = step % 2 === 0
+      ? isWindup ? -2.0 : isAttack ? 0.35 : -0.35
+      : isWindup ? 0.95 : isAttack ? -0.75 : -0.35;
+  } else if (move === 'lty_shield_guard') {
+    maceAng = -1.15;
+  }
+  const mHandX = chestX + 5 + Math.cos(maceAng) * 11;
+  const mHandY = chestY + Math.sin(maceAng) * 10;
+  const mHeadX = mHandX + Math.cos(maceAng) * 18;
+  const mHeadY = mHandY + Math.sin(maceAng) * 18;
+  rig.fillCapsule(chestX + 4, chestY - 1, mHandX, mHandY, 2.5, MO_CO_COL.ironBase, MO_CO_COL.ironHi, MO_CO_COL.ironChar);
+  rig.fillCapsule(mHandX, mHandY, mHeadX, mHeadY, 1.5, MO_CO_COL.ironDark, MO_CO_COL.bronzeMid, MO_CO_COL.ironChar);
+  rig.fillCircle(mHeadX, mHeadY, 5.2, MO_CO_COL.emberCore, isPhase2 ? MO_CO_COL.emberWhite : MO_CO_COL.emberBright);
+  rig.fillCircle(mHeadX, mHeadY, 2.6, MO_CO_COL.emberWhite, MO_CO_COL.emberBright);
+  // Mace iron spikes
+  for (let sp = 0; sp < 4; sp++) {
+    const sa = maceAng + sp * (Math.PI / 2) + 0.4;
+    rig.fillCapsule(mHeadX, mHeadY, mHeadX + Math.cos(sa) * 7.5, mHeadY + Math.sin(sa) * 7.5, 1.0, MO_CO_COL.emberBright, MO_CO_COL.emberWhite, MO_CO_COL.emberDark);
+  }
+
+  // Left arm: Đại Khiên Thiết Hỏa (Colossal Blazing Iron Greatshield)
+  const shieldForward =
+    move === 'lty_shield_guard' ||
+    move === 'lty_shield_bash' ||
+    move === 'lty_counter_bash';
+  const shieldBashThrust = (move === 'lty_shield_bash' || move === 'lty_counter_bash') && isAttack;
+  const shX = shieldBashThrust ? chestX + 19 : shieldForward ? chestX + 13 : chestX + 9;
+  const shY = chestY + (move === 'lty_shield_guard' ? 4 : 6);
+  rig.fillQuad(
+    { x: shX - 4, y: shY - 15 },
+    { x: shX + 5, y: shY - 13 },
+    { x: shX + 5, y: shY + 13 },
+    { x: shX - 4, y: shY + 15 },
+    MO_CO_COL.ironDark,
+    MO_CO_COL.bronzeGold,
+  );
+  rig.fillQuad(
+    { x: shX - 2, y: shY - 12 },
+    { x: shX + 3, y: shY - 10 },
+    { x: shX + 3, y: shY + 10 },
+    { x: shX - 2, y: shY + 12 },
+    MO_CO_COL.emberDark,
+    shieldForward || isPhase2 ? MO_CO_COL.emberBright : MO_CO_COL.emberCore,
+  );
+  rig.fillCircle(shX + 1, shY, 3.0, MO_CO_COL.emberBright, MO_CO_COL.emberWhite);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  return { topY: bottomY - 62 };
+}
+
+export function renderOanHonKiemSiRig(
+  ctx: CanvasRenderingContext2D,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash' = 'normal',
+): { topY: number } {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const hover = Math.sin(time * 4.2 + e.x * 0.04) * 2.2;
+  const isWindup = e.state === 'windup';
+  const isAttack = e.state === 'attack';
+
+  const hipY = -14 + hover;
+  const chestY = -24 + hover;
+  const headY = -32 + hover;
+
+  // Ethereal trailing ghost-robe hem
+  const wave = Math.sin(time * 6.0) * 2.5;
+  rig.fillQuad(
+    { x: -4, y: hipY },
+    { x: 4, y: hipY },
+    { x: 6 + wave * 0.4, y: -1 },
+    { x: -7 + wave, y: -2 },
+    MO_CO_COL.spiritDark,
+    MO_CO_COL.spiritBase,
+  );
+
+  // Flowing spectral court ribbon
+  rig.fillCapsule(-3, chestY, -11 + wave, chestY + 6, 1.4, MO_CO_COL.spiritMid, MO_CO_COL.spiritBright, MO_CO_COL.spiritDark);
+
+  // Armored court swordsman torso
+  rig.fillCapsule(0, hipY, 0, chestY, 4.0, MO_CO_COL.spiritBase, MO_CO_COL.spiritMid, MO_CO_COL.spiritDark);
+  rig.fillCapsule(-3.5, hipY + 1, 3.5, hipY + 1, 1.0, MO_CO_COL.bronzeGold, MO_CO_COL.spiritWhite, MO_CO_COL.spiritDark);
+
+  // Ancient Đại Việt court warrior helm & glowing spectral eyes
+  rig.fillCircle(0, headY, 3.4, MO_CO_COL.spiritDark, MO_CO_COL.spiritMid);
+  rig.fillCapsule(-4, headY - 2, 4, headY - 2, 1.1, MO_CO_COL.spiritBase, MO_CO_COL.spiritBright, MO_CO_COL.spiritDark);
+  rig.setLocalPx(2, headY, MO_CO_COL.spiritWhite);
+  rig.setLocalPx(1, headY, MO_CO_COL.spiritBright);
+
+  // Spectral Straight Sword (Trường Kiếm Triều Đình)
+  const swAng = isWindup ? -1.85 : isAttack ? 0.18 : -0.45;
+  const hx = 4 + Math.cos(swAng) * 6;
+  const hy = chestY + 1 + Math.sin(swAng) * 6;
+  const tx = hx + Math.cos(swAng) * 21;
+  const ty = hy + Math.sin(swAng) * 21;
+  rig.fillCapsule(2, chestY, hx, hy, 1.6, MO_CO_COL.spiritBase, MO_CO_COL.spiritMid, MO_CO_COL.spiritDark);
+  rig.fillCapsule(hx, hy, tx, ty, 1.3, MO_CO_COL.spiritMid, MO_CO_COL.spiritWhite, MO_CO_COL.spiritDark);
+  rig.fillCircle(hx, hy, 1.8, MO_CO_COL.bronzeGold, MO_CO_COL.spiritWhite);
+
+  const cx = Math.round(e.x + e.w / 2);
+  const bottomY = Math.round(e.y + e.h);
+  ctx.save();
+  ctx.globalAlpha = variant === 'flash' ? 1 : 0.88;
+  rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+  ctx.restore();
+  return { topY: bottomY - 40 };
+}
+
+export function renderBaoQuyenNpcRig(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  time: number,
+  facing: 1 | -1 = -1,
+  atSanctuary = false,
+) {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+  const breath = Math.sin(time * 2.6) * 0.55;
+  const robeWave = Math.sin(time * 3.1) * 1.4;
+
+  const hipY = -11;
+  const chestY = -19 + breath;
+  const headY = -26 + breath;
+
+  // Tattered indigo Taoist priestess robe skirt
+  rig.fillQuad(
+    { x: -3.5, y: hipY },
+    { x: 3.5, y: hipY },
+    { x: 5.0 + robeWave * 0.35, y: 0 },
+    { x: -5.5 + robeWave, y: 0 },
+    MO_CO_COL.indigoBase,
+    MO_CO_COL.indigoDark,
+  );
+  // Flowing jade-teal silk sash ribbon
+  rig.fillCapsule(1.2, hipY, 2.6 + robeWave * 0.5, -2, 0.85, MO_CO_COL.sashJade, MO_CO_COL.spiritWhite, MO_CO_COL.indigoDark);
+
+  // Upper indigo Taoist robe with tattered hem & silver trim
+  rig.fillCapsule(0, hipY, 0, chestY, 3.2, MO_CO_COL.indigoBase, MO_CO_COL.indigoHi, MO_CO_COL.indigoDark);
+  rig.fillCapsule(-3.0, hipY, 3.0, hipY, 0.9, MO_CO_COL.sashJade, MO_CO_COL.silverPin, MO_CO_COL.indigoDark);
+
+  // Back sleeve holding cinnabar calming bottle
+  rig.fillCapsule(-2.5, chestY + 1, -5.5, chestY + 5, 1.5, MO_CO_COL.indigoDark, MO_CO_COL.indigoBase, MO_CO_COL.indigoDark);
+
+  // Graceful face + high dark hair bun + silver Taoist hairpin
+  rig.fillCircle(0, headY, 2.7, MO_CO_COL.skin, MO_CO_COL.skinHi);
+  rig.fillCircle(-1.2, headY - 2.6, 2.0, MO_CO_COL.hairDark, MO_CO_COL.indigoDark);
+  rig.fillCapsule(-4.0, headY - 3.2, 2.4, headY - 3.0, 0.55, MO_CO_COL.silverPin, MO_CO_COL.sashJade, MO_CO_COL.hairDark);
+  // Soft flowing dark hair lock behind shoulder
+  rig.fillCapsule(-2.2, headY + 1, -4.0 + robeWave * 0.4, chestY + 5, 1.2, MO_CO_COL.hairDark, MO_CO_COL.indigoDark, MO_CO_COL.hairDark);
+
+  // Front wide indigo sleeve holding glowing calming talisman / cinnabar gourd
+  const handY = chestY + 3 + Math.sin(time * 2.2) * 0.7;
+  rig.fillCapsule(2.0, chestY + 1, 5.8, handY, 1.7, MO_CO_COL.indigoBase, MO_CO_COL.indigoHi, MO_CO_COL.indigoDark);
+  rig.fillCircle(6.2, handY, 1.0, MO_CO_COL.skin, MO_CO_COL.skinHi);
+  if (atSanctuary) {
+    rig.fillCircle(7.5, handY + 1.5, 2.0, MO_CO_COL.cinnabar, MO_CO_COL.sashJade);
+    rig.setLocalPx(7.5, handY - 0.8, MO_CO_COL.spiritWhite);
+  } else {
+    rig.fillQuad(
+      { x: 6.5, y: handY - 1 },
+      { x: 8.5, y: handY - 1 },
+      { x: 9.0 + robeWave * 0.4, y: handY + 5 },
+      { x: 7.0 + robeWave * 0.4, y: handY + 5 },
+      MO_CO_COL.sashJade,
+      MO_CO_COL.spiritWhite,
+    );
+  }
+
+  rig.finalizeAndDraw(ctx, Math.round(x), Math.round(baseY), facing, 'normal');
+}
+
+const KHAC_MINH_COL = {
+  robeDark: hexToAbgr('#131b30'),
+  robeBase: hexToAbgr('#1e2e52'),
+  robeMid: hexToAbgr('#2b4170'),
+  robeHi: hexToAbgr('#435e94'),
+  robeTrim: hexToAbgr('#7894a8'),
+  scorchDark: hexToAbgr('#0d0b0d'),
+  ashDust: hexToAbgr('#8b8d96'),
+  skinPale: hexToAbgr('#b4b0a8'),
+  skinShade: hexToAbgr('#817c75'),
+  hairDark: hexToAbgr('#19171c'),
+  woodCapDark: hexToAbgr('#3b2416'),
+  woodCap: hexToAbgr('#664129'),
+  woodCapHi: hexToAbgr('#91613e'),
+  cinnabarDark: hexToAbgr('#7f1d1d'),
+  cinnabar: hexToAbgr('#dc2626'),
+  cinnabarHi: hexToAbgr('#f87171'),
+  vialGlaze: hexToAbgr('#38bdf8'),
+  vialCore: hexToAbgr('#e0f2fe'),
+  parchment: hexToAbgr('#e7d8b5'),
+  peachWood: hexToAbgr('#8c5332'),
+  peachWoodHi: hexToAbgr('#c28051'),
+  bronze: hexToAbgr('#b47d34'),
+  goldSpirit: hexToAbgr('#f5c95c'),
+  jadeSpirit: hexToAbgr('#34d399'),
+  jadeDark: hexToAbgr('#0d5948'),
+  jadeBright: hexToAbgr('#a7f3d0'),
+  spiritWhite: hexToAbgr('#ecfdf5'),
+  goldDark: hexToAbgr('#8a5c14'),
+  goldHi: hexToAbgr('#fef08a'),
+};
+
+/**
+ * High-detail pixel-art shrine scene for Senior Brother Đạo Sĩ Khắc Minh's remains
+ * in Sub-Area 4B (Mộ Cổ Tướng Quân, X: 2250):
+ * - Cracked laterite tomb pillar behind him
+ * - Seated cross-legged meditation pose leaning against pillar
+ * - Tattered scorched indigo Taoist robes, crooked wooden topknot cap & weathered face
+ * - Cradling the crimson-glazed Bình Đan Sa Trấn Hỏa (before inspection)
+ * - Snapped peach-wood ritual sword & half-burnt yellow paper talismans scattered around
+ * - Soft flickering pale-cyan spirit wisp hovering nearby before inspection
+ */
+export function drawKhacMinhRemains(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  floorY: number,
+  time: number,
+  hasRelics: boolean,
+) {
+  const cx = Math.round(x);
+  const fy = Math.round(floorY);
+
+  // 1. Cracked weathered laterite tomb pillar behind Khắc Minh
+  ctx.save();
+  // Pillar base plinth
+  ctx.fillStyle = '#241412';
+  ctx.fillRect(cx - 21, fy - 7, 36, 7);
+  ctx.fillStyle = '#3d221c';
+  ctx.fillRect(cx - 19, fy - 9, 32, 3);
+  // Pillar shaft (reddish-ochre laterite stone blocks with soot shading)
+  ctx.fillStyle = '#341c17';
+  ctx.fillRect(cx - 16, fy - 58, 26, 49);
+  ctx.fillStyle = '#4c2a21';
+  ctx.fillRect(cx - 14, fy - 56, 20, 47);
+  ctx.fillStyle = '#63372a';
+  ctx.fillRect(cx - 13, fy - 55, 6, 44);
+  // Horizontal laterite masonry mortar seams
+  ctx.fillStyle = '#22120f';
+  for (let my = fy - 48; my <= fy - 16; my += 11) {
+    ctx.fillRect(cx - 16, my, 26, 1);
+  }
+  // Broken diagonal top edge of cracked pillar
+  ctx.fillStyle = '#2a1612';
+  ctx.fillRect(cx - 17, fy - 62, 17, 5);
+  ctx.fillStyle = '#4c2a21';
+  ctx.fillRect(cx - 15, fy - 61, 13, 3);
+  ctx.fillStyle = '#3a2019';
+  ctx.fillRect(cx - 13, fy - 65, 8, 4);
+  // Deep vertical jagged fracture cracks & soot burn smudges on pillar
+  ctx.fillStyle = '#140a09';
+  ctx.fillRect(cx - 4, fy - 56, 2, 12);
+  ctx.fillRect(cx - 3, fy - 45, 2, 10);
+  ctx.fillRect(cx - 5, fy - 36, 2, 14);
+  ctx.fillRect(cx + 3, fy - 40, 1, 16);
+  ctx.fillStyle = 'rgba(18, 12, 14, 0.55)';
+  ctx.fillRect(cx - 16, fy - 24, 26, 15);
+  // Subtle ash dust & faint faded Daoist protection seal painted on upper pillar
+  ctx.fillStyle = '#7c2d12';
+  ctx.fillRect(cx - 10, fy - 46, 5, 11);
+  ctx.fillStyle = '#9a3412';
+  ctx.fillRect(cx - 9, fy - 44, 3, 2);
+  ctx.fillRect(cx - 9, fy - 40, 3, 2);
+
+  // 2. Scattered half-burnt yellow paper talismans (bùa giấy cháy dở) on the tomb stone floor
+  const talismans = [
+    { ox: -25, oy: -2, w: 7, h: 3, flip: false },
+    { ox: 15, oy: -3, w: 8, h: 3, flip: true },
+    { ox: 24, oy: -2, w: 6, h: 2, flip: false },
+    { ox: -18, oy: -1, w: 5, h: 2, flip: true },
+  ];
+  for (const t of talismans) {
+    // Charred ash border
+    ctx.fillStyle = '#141112';
+    ctx.fillRect(cx + t.ox - 1, fy + t.oy, t.w + 2, t.h + 1);
+    // Aged yellow talisman paper
+    ctx.fillStyle = '#d4b46a';
+    ctx.fillRect(cx + t.ox, fy + t.oy, t.w - 1, t.h);
+    // Scorched black burnt corner
+    ctx.fillStyle = '#1c1716';
+    ctx.fillRect(cx + t.ox + (t.flip ? 0 : t.w - 2), fy + t.oy, 2, t.h);
+    // Tiny red cinnabar rune mark
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(cx + t.ox + 2, fy + t.oy + 1, 2, 1);
+  }
+
+  // 3. Snapped peach-wood ritual sword (kiếm gỗ đào gãy đôi) resting beside him
+  // Hilt & lower snapped half leaning near his right knee (viewer left)
+  ctx.fillStyle = '#17100c';
+  ctx.fillRect(cx - 26, fy - 4, 15, 4);
+  // Grip wrap & bronze guard
+  ctx.fillStyle = '#2d3a5c';
+  ctx.fillRect(cx - 25, fy - 3, 4, 2);
+  ctx.fillStyle = '#b47d34';
+  ctx.fillRect(cx - 21, fy - 4, 2, 4);
+  // Lower peach-wood blade segment
+  ctx.fillStyle = '#8c5332';
+  ctx.fillRect(cx - 19, fy - 3, 7, 2);
+  ctx.fillStyle = '#c28051';
+  ctx.fillRect(cx - 19, fy - 3, 6, 1);
+  // Snapped tip half resting slightly angled to the right on the flagstones
+  ctx.fillStyle = '#17100c';
+  ctx.fillRect(cx + 12, fy - 3, 10, 3);
+  ctx.fillStyle = '#8c5332';
+  ctx.fillRect(cx + 13, fy - 2, 8, 2);
+  ctx.fillStyle = '#c28051';
+  ctx.fillRect(cx + 14, fy - 2, 6, 1);
+  ctx.fillStyle = '#e5c09b';
+  ctx.fillRect(cx + 12, fy - 2, 1, 1); // splintered wood break edge
+
+  ctx.restore();
+
+  // 4. High-res Pixel Rig of Senior Brother Đạo Sĩ Khắc Minh seated cross-legged in meditation
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  // Cross-legged seated indigo Taoist robe base & draped knees
+  rig.fillQuad(
+    { x: -11.5, y: -1 },
+    { x: 12.0, y: -1 },
+    { x: 9.2, y: -8.5 },
+    { x: -9.5, y: -8.5 },
+    KHAC_MINH_COL.robeDark,
+    KHAC_MINH_COL.robeBase,
+  );
+  // Left & right folded knees with layered robe folds
+  rig.fillCapsule(-9.2, -3.5, -2.0, -6.2, 3.0, KHAC_MINH_COL.robeBase, KHAC_MINH_COL.robeMid, KHAC_MINH_COL.robeDark);
+  rig.fillCapsule(9.5, -3.5, 2.5, -6.0, 3.0, KHAC_MINH_COL.robeMid, KHAC_MINH_COL.robeHi, KHAC_MINH_COL.robeDark);
+  // Tattered scorched robe edges & settled grey tomb ash across lower hem
+  rig.setLocalPx(-10, -1, KHAC_MINH_COL.scorchDark);
+  rig.setLocalPx(-7, -2, KHAC_MINH_COL.ashDust);
+  rig.setLocalPx(-3, -1, KHAC_MINH_COL.scorchDark);
+  rig.setLocalPx(4, -2, KHAC_MINH_COL.ashDust);
+  rig.setLocalPx(9, -1, KHAC_MINH_COL.scorchDark);
+
+  // Upright yet slightly slumped torso leaning gently back against the laterite pillar
+  rig.fillCapsule(-1.8, -7.5, -0.6, -17.5, 5.2, KHAC_MINH_COL.robeBase, KHAC_MINH_COL.robeMid, KHAC_MINH_COL.robeDark);
+  // Traditional Daoist cross-collar lapel (vạt chéo đạo bào) with faded silver-jade trim
+  rig.fillCapsule(-4.2, -16.5, 2.2, -10.5, 1.0, KHAC_MINH_COL.robeTrim, KHAC_MINH_COL.robeHi, KHAC_MINH_COL.robeDark);
+  rig.fillCapsule(3.2, -16.2, -1.2, -11.8, 0.9, KHAC_MINH_COL.robeTrim, KHAC_MINH_COL.robeHi, KHAC_MINH_COL.robeDark);
+  // Ash dust settled along shoulders
+  rig.setLocalPx(-4, -17, KHAC_MINH_COL.ashDust);
+  rig.setLocalPx(-3, -18, KHAC_MINH_COL.ashDust);
+  rig.setLocalPx(3, -17, KHAC_MINH_COL.ashDust);
+
+  // Back & front wide indigo sleeves folded inward to cradle his chest
+  rig.fillCapsule(-4.8, -15.5, -1.5, -10.0, 2.4, KHAC_MINH_COL.robeDark, KHAC_MINH_COL.robeBase, KHAC_MINH_COL.robeDark);
+  rig.fillCapsule(4.2, -15.2, 2.6, -9.8, 2.5, KHAC_MINH_COL.robeMid, KHAC_MINH_COL.robeHi, KHAC_MINH_COL.robeDark);
+
+  if (!hasRelics) {
+    // Crimson-glazed Bình Đan Sa Trấn Hỏa tightly cradled against his chest
+    rig.fillCircle(1.8, -10.2, 3.0, KHAC_MINH_COL.cinnabarDark, KHAC_MINH_COL.cinnabar);
+    rig.setLocalPx(2, -11, KHAC_MINH_COL.cinnabarHi);
+    rig.fillCapsule(1.8, -12.6, 1.8, -14.2, 1.15, KHAC_MINH_COL.vialGlaze, KHAC_MINH_COL.vialCore, KHAC_MINH_COL.robeDark);
+    // Folded parchment edge of Thư Tuyệt Mệnh tucked beneath his fingers
+    rig.fillQuad(
+      { x: 3.6, y: -9.5 },
+      { x: 6.4, y: -9.0 },
+      { x: 6.0, y: -6.8 },
+      { x: 3.4, y: -7.2 },
+      KHAC_MINH_COL.parchment,
+      KHAC_MINH_COL.parchment,
+    );
+    // Weathered hands clasping around the cinnabar vial
+    rig.fillCircle(-0.8, -9.8, 1.35, KHAC_MINH_COL.skinShade, KHAC_MINH_COL.skinPale);
+    rig.fillCircle(4.2, -10.2, 1.35, KHAC_MINH_COL.skinShade, KHAC_MINH_COL.skinPale);
+  } else {
+    // After relics are retrieved: hands clasped peacefully in meditation mudra on his lap
+    rig.fillCircle(0.2, -8.8, 1.5, KHAC_MINH_COL.skinShade, KHAC_MINH_COL.skinPale);
+    rig.fillCircle(2.2, -8.8, 1.4, KHAC_MINH_COL.skinShade, KHAC_MINH_COL.skinPale);
+  }
+
+  // Bowed weathered face tilted solemnly downward, loose dark hair locks & crooked wooden Taoist topknot cap
+  const headX = 0.6;
+  const headY = -22.2;
+  rig.fillCircle(headX, headY, 3.3, KHAC_MINH_COL.skinShade, KHAC_MINH_COL.skinPale);
+  // Closed downcast eyes & solemn brow shadow
+  rig.setLocalPx(headX + 1, headY + 1, KHAC_MINH_COL.hairDark);
+  rig.setLocalPx(headX + 2, headY + 1, KHAC_MINH_COL.hairDark);
+  // Dark hair & loose strands framing temple and shoulder
+  rig.fillCapsule(headX - 2.4, headY - 2.2, headX - 3.6, headY + 4.8, 1.35, KHAC_MINH_COL.hairDark, KHAC_MINH_COL.robeDark, KHAC_MINH_COL.hairDark);
+  rig.fillCapsule(headX - 1.5, headY - 2.6, headX + 1.8, headY - 2.8, 1.3, KHAC_MINH_COL.hairDark, KHAC_MINH_COL.robeDark, KHAC_MINH_COL.hairDark);
+  rig.setLocalPx(headX + 2, headY - 1, KHAC_MINH_COL.hairDark);
+  rig.setLocalPx(headX + 3, headY + 2, KHAC_MINH_COL.hairDark);
+  // Crooked wooden Taoist topknot cap (mũ đạo sĩ gỗ lệch) + wooden hairpin
+  rig.fillQuad(
+    { x: headX - 3.2, y: headY - 3.0 },
+    { x: headX + 1.4, y: headY - 4.0 },
+    { x: headX + 0.6, y: headY - 7.2 },
+    { x: headX - 2.8, y: headY - 6.2 },
+    KHAC_MINH_COL.woodCapDark,
+    KHAC_MINH_COL.woodCap,
+  );
+  rig.fillCapsule(headX - 4.4, headY - 5.0, headX + 2.6, headY - 6.1, 0.55, KHAC_MINH_COL.woodCapHi, KHAC_MINH_COL.parchment, KHAC_MINH_COL.woodCapDark);
+
+  rig.finalizeAndDraw(ctx, cx, fy, 1, 'normal');
+
+  // 5. Soft flickering pale-cyan spirit wisp hovering nearby before inspection
+  if (!hasRelics) {
+    const wispX = cx + 9 + Math.sin(time * 2.1) * 3.2;
+    const wispY = fy - 24 + Math.cos(time * 2.8) * 3.0;
+    const pulse = 0.65 + Math.sin(time * 4.6) * 0.25;
+    ctx.save();
+    const grad = ctx.createRadialGradient(wispX, wispY, 1, wispX, wispY, 15);
+    grad.addColorStop(0, `rgba(224, 249, 255, ${(0.88 * pulse).toFixed(2)})`);
+    grad.addColorStop(0.4, `rgba(56, 189, 248, ${(0.45 * pulse).toFixed(2)})`);
+    grad.addColorStop(1, 'rgba(14, 116, 144, 0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(wispX, wispY, 15, 0, Math.PI * 2);
+    ctx.fill();
+    // Crisp flickering spirit flame core + rising wisp tail
+    ctx.fillStyle = '#cffafe';
+    ctx.fillRect(Math.round(wispX) - 1, Math.round(wispY) - 2, 3, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(Math.round(wispX), Math.round(wispY) - 1, 1, 2);
+    ctx.fillStyle = '#67e8f9';
+    ctx.fillRect(Math.round(wispX + Math.sin(time * 7) * 1.2), Math.round(wispY) - 5, 1, 2);
+    // Tiny drifting pale-cyan spirit motes
+    for (let i = 0; i < 3; i++) {
+      const mPhase = (time * 0.8 + i * 0.33) % 1;
+      const mx = cx + 2 + Math.sin(time * 2.5 + i * 2.1) * 10;
+      const my = fy - 8 - mPhase * 28;
+      ctx.globalAlpha = (1 - mPhase) * 0.72;
+      ctx.fillStyle = i % 2 === 0 ? '#a5f3fc' : '#e0f2fe';
+      ctx.fillRect(Math.round(mx), Math.round(my), 1, 1);
+    }
+    ctx.restore();
+  }
+}
+
+/**
+ * Ornate glowing golden-jade ancient Daoist talisman sigil etched on the ground
+ * outside qualifying boss arenas (Dấu Triệu Hồi Trợ Chiến).
+ */
+export function drawSummonSign(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  floorY: number,
+  time: number,
+  label: string,
+  highlighted: boolean,
+) {
+  const cx = Math.round(x);
+  const fy = Math.round(floorY);
+  const pulse = 0.72 + Math.sin(time * 3.8) * 0.24;
+  const boost = highlighted ? 1.22 : 1.0;
+
+  ctx.save();
+  // Soft upward golden-jade radiance mist above the floor sigil
+  const auraGrad = ctx.createRadialGradient(cx, fy - 4, 2, cx, fy - 4, highlighted ? 34 : 26);
+  auraGrad.addColorStop(0, `rgba(253, 224, 71, ${(0.34 * pulse * boost).toFixed(2)})`);
+  auraGrad.addColorStop(0.5, `rgba(52, 211, 153, ${(0.24 * pulse * boost).toFixed(2)})`);
+  auraGrad.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  ctx.fillStyle = auraGrad;
+  ctx.beginPath();
+  ctx.ellipse(cx, fy - 3, highlighted ? 34 : 26, highlighted ? 16 : 12, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Perspective-foreshortened outer golden rune ring etched into floor stones
+  ctx.strokeStyle = `rgba(245, 199, 98, ${(0.88 * pulse).toFixed(2)})`;
+  ctx.lineWidth = highlighted ? 1.6 : 1.2;
+  ctx.beginPath();
+  ctx.ellipse(cx, fy - 1, 21, 5.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner emerald-jade sacred seal ellipse
+  ctx.strokeStyle = `rgba(52, 211, 153, ${(0.84 * pulse).toFixed(2)})`;
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.ellipse(cx, fy - 1, 13.5, 3.2, 0, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Etched archaic talisman calligraphy strokes across the floor sigil
+  ctx.fillStyle = '#fef08a';
+  ctx.fillRect(cx - 10, fy - 2, 20, 1);
+  ctx.fillRect(cx - 5, fy - 3, 10, 1);
+  ctx.fillRect(cx - 6, fy, 12, 1);
+  ctx.fillStyle = '#6ee7b7';
+  ctx.fillRect(cx - 1, fy - 4, 2, 5);
+  ctx.fillRect(cx - 16, fy - 2, 2, 2);
+  ctx.fillRect(cx + 14, fy - 2, 2, 2);
+
+  // Rising golden-jade spirit calligraphy motes
+  for (let i = 0; i < 6; i++) {
+    const phase = (time * 0.72 + i * 0.17) % 1;
+    const ox = Math.sin(time * 2.4 + i * 1.9) * 14;
+    const my = fy - 2 - phase * (highlighted ? 34 : 24);
+    ctx.globalAlpha = Math.sin(phase * Math.PI) * (highlighted ? 0.92 : 0.68);
+    ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#5eead4';
+    ctx.fillRect(Math.round(cx + ox), Math.round(my), i % 3 === 0 ? 2 : 1, 2);
+  }
+
+  // Subtle hovering talisman diamond & crisp micro-label when player stands near
+  if (highlighted) {
+    const floatY = fy - 32 + Math.sin(time * 4.5) * 2.2;
+    ctx.globalAlpha = 0.94;
+    ctx.fillStyle = '#14110f';
+    ctx.fillRect(cx - 3, Math.round(floatY) - 3, 6, 6);
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(cx - 2, Math.round(floatY) - 2, 4, 4);
+    ctx.fillStyle = '#a7f3d0';
+    ctx.fillRect(cx - 1, Math.round(floatY) - 1, 2, 2);
+
+    ctx.font = 'bold 6px "Noto Serif", serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(12, 10, 9, 0.85)';
+    const textW = Math.max(48, label.length * 3.4 + 10);
+    ctx.fillRect(Math.round(cx - textW / 2), Math.round(floatY) - 14, Math.round(textW), 9);
+    ctx.strokeStyle = '#d4a44a';
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(Math.round(cx - textW / 2) + 0.5, Math.round(floatY) - 13.5, Math.round(textW) - 1, 8);
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(label, cx, Math.round(floatY) - 7.5);
+  }
+  ctx.restore();
+}
+
+/**
+ * Renders an autonomous summoned NPC companion wrapped in a translucent golden-jade spirit aura,
+ * complete with rig animations (follow, melee combo, spell cast, dodge) and compact nameplate + HP bar.
+ */
+export function drawSummonCompanion(
+  ctx: CanvasRenderingContext2D,
+  c: SummonCompanionEntity,
+  time: number,
+) {
+  const cx = Math.round(c.x + c.w / 2);
+  const bottomY = Math.round(c.y + c.h);
+  const isSummoning = c.state === 'summoning';
+  const isDissipating = c.state === 'dissipating';
+  const isAttack = c.state === 'attack';
+  const isCast = c.state === 'cast';
+  const isDeflect = c.state === 'deflect';
+  const isDodge = c.state === 'dodge';
+
+  const summonAlpha = isSummoning
+    ? Math.min(1, 1 - c.stateTimer / 0.72)
+    : isDissipating
+      ? Math.max(0, c.stateTimer / 0.65)
+      : isDodge
+        ? 0.62
+        : 0.94;
+
+  ctx.save();
+  // 1. Summon arrival pillar of golden-jade spirit light
+  if (isSummoning) {
+    const p = Math.max(0, Math.min(1, c.stateTimer / 0.72));
+    const beamW = Math.round(14 + p * 22);
+    ctx.globalAlpha = p * 0.65;
+    const beamGrad = ctx.createLinearGradient(cx - beamW / 2, bottomY, cx + beamW / 2, bottomY);
+    beamGrad.addColorStop(0, 'rgba(52, 211, 153, 0)');
+    beamGrad.addColorStop(0.5, 'rgba(253, 224, 71, 0.9)');
+    beamGrad.addColorStop(1, 'rgba(52, 211, 153, 0)');
+    ctx.fillStyle = beamGrad;
+    ctx.fillRect(cx - Math.round(beamW / 2), bottomY - 120, beamW, 122);
+  }
+
+  // 2. Translucent golden-jade spirit aura enveloping the summoned companion
+  const auraPulse = 0.78 + Math.sin(time * 5.2) * 0.18;
+  const spiritAura = ctx.createRadialGradient(cx, bottomY - 15, 2, cx, bottomY - 15, 24);
+  spiritAura.addColorStop(0, `rgba(253, 224, 71, ${(0.34 * summonAlpha * auraPulse).toFixed(2)})`);
+  spiritAura.addColorStop(0.52, `rgba(52, 211, 153, ${(0.22 * summonAlpha * auraPulse).toFixed(2)})`);
+  spiritAura.addColorStop(1, 'rgba(16, 185, 129, 0)');
+  ctx.fillStyle = spiritAura;
+  ctx.beginPath();
+  ctx.ellipse(cx, bottomY - 15, 19, 23, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rising golden-jade spirit sparks around companion
+  for (let i = 0; i < 4; i++) {
+    const sp = (time * 0.95 + i * 0.25) % 1;
+    const sx = cx + Math.sin(time * 3.4 + i * 1.7) * 11;
+    const sy = bottomY - 2 - sp * 32;
+    ctx.globalAlpha = Math.sin(sp * Math.PI) * summonAlpha * 0.85;
+    ctx.fillStyle = i % 2 === 0 ? '#fde047' : '#6ee7b7';
+    ctx.fillRect(Math.round(sx), Math.round(sy), 1, 2);
+  }
+
+  // 3. Detailed pixel rig for each summon archetype
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const moving = Math.abs(c.vx) > 12;
+  const walk = moving ? Math.sin(c.animTime * 11) : 0;
+  const breath = Math.sin(time * 3.1) * 0.6;
+  const robeWave = Math.sin(time * 4.4) * 1.6 - (c.vx * c.facing) * 0.015;
+  const hipY = -11 + (isDodge ? 2.5 : 0);
+  const chestY = -19 + breath + (isDodge ? 2 : 0);
+  const headY = -26 + breath + (isDodge ? 1.8 : 0);
+
+  if (c.rigStyle === 'ha_bac_officer') {
+    // Quan Võ Minh Đức (Xứ Hà Bắc — Spirit Ally):
+    // Dark-indigo & gold-trimmed 16th-century Đại Việt martial officer tunic (chiến bào),
+    // scholar-warrior topknot cap, and gleaming straight sword (trường kiếm).
+    const stride = walk * 3.0;
+    // Boots & officer leggings
+    rig.fillCapsule(-1.5 - stride * 0.5, hipY, -2.5 - stride, -1, 1.45, MINH_DUC_COL.bootDark, MINH_DUC_COL.bootHi, MINH_DUC_COL.outline);
+    rig.fillCapsule(1.5 + stride * 0.5, hipY, 2.5 + stride, -1, 1.45, MINH_DUC_COL.bootMid, MINH_DUC_COL.bootEdge, MINH_DUC_COL.outline);
+    // Split indigo chiến bào skirts with gold hem
+    rig.fillQuad(
+      { x: -4.2, y: hipY },
+      { x: 4.2, y: hipY },
+      { x: 5.8 + stride * 0.45 + robeWave * 0.35, y: -2.5 },
+      { x: -6.2 - stride * 0.45 + robeWave * 0.7, y: -2.5 },
+      MINH_DUC_COL.indigoDark,
+      MINH_DUC_COL.indigoHi,
+    );
+    rig.fillCapsule(
+      -5.4 + robeWave * 0.6,
+      -3.0,
+      5.2 + robeWave * 0.3,
+      -3.0,
+      0.7,
+      KHAC_MINH_COL.goldDark,
+      KHAC_MINH_COL.goldSpirit,
+      MINH_DUC_COL.indigoDark,
+    );
+    // Indigo officer torso & gilded cloud shoulder trim
+    rig.fillCapsule(0, hipY, 0, chestY, 3.7, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
+    // Vermilion-gold officer waist sash & jade-gold belt plaque
+    rig.fillCapsule(-3.5, hipY + 0.2, 3.5, hipY + 0.2, 1.15, MINH_DUC_COL.sashBase, MINH_DUC_COL.sashHi, MINH_DUC_COL.sashShadow);
+    rig.fillCircle(0.5, hipY + 0.2, 1.4, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi);
+    // Gold diagonal officer lapel trim
+    rig.fillCapsule(-2.4, chestY - 0.5, 2.2, hipY - 1.5, 0.75, KHAC_MINH_COL.goldDark, KHAC_MINH_COL.goldSpirit, MINH_DUC_COL.indigoDark);
+    // Empty scabbard hanging at hip
+    rig.fillCapsule(-2.2, hipY + 0.5, -8.5 + robeWave * 0.3, hipY + 5.5, 0.9, MINH_DUC_COL.scabbardBase, MINH_DUC_COL.goldDark, MINH_DUC_COL.scabbardShadow);
+
+    // Noble head, scholar-warrior topknot cap (mũ võ quan) & gold crest pin
+    rig.fillCircle(0, headY, 2.75, MO_CO_COL.skin, MINH_DUC_COL.skinHi);
+    rig.fillQuad(
+      { x: -3.2, y: headY - 1.8 },
+      { x: 3.1, y: headY - 1.8 },
+      { x: 2.2, y: headY - 5.2 },
+      { x: -2.5, y: headY - 5.2 },
+      MINH_DUC_COL.capDark,
+      MINH_DUC_COL.capHi,
+    );
+    rig.fillCapsule(-3.2, headY - 2.0, 3.1, headY - 2.0, 0.65, KHAC_MINH_COL.goldDark, KHAC_MINH_COL.goldHi, MINH_DUC_COL.capDark);
+    rig.fillCircle(0.3, headY - 4.4, 1.15, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi);
+
+    // Back arm (sword-finger poise / balance hand)
+    const backHandX = isDeflect ? 2.5 : isCast ? 4.5 : -4.8;
+    const backHandY = isDeflect ? chestY + 1 : isCast ? chestY - 4 : chestY + 3.5;
+    rig.fillCapsule(-2.4, chestY + 1, backHandX, backHandY, 1.45, MINH_DUC_COL.sleeveBack, MINH_DUC_COL.indigoHi, MINH_DUC_COL.indigoShadow);
+
+    // Front arm + Fine Đại Việt Straight Sword (Trường Kiếm Xứ Hà Bắc)
+    const swingAng = isDeflect
+      ? -1.18
+      : isAttack
+        ? c.comboStep % 2 === 0
+          ? 0.12
+          : -0.68
+        : isCast
+          ? -0.25
+          : -0.45;
+    const hx = (isDeflect ? 4.2 : 3.2) + Math.cos(swingAng) * 4.8;
+    const hy = chestY + 1.8 + Math.sin(swingAng) * 4.8;
+    const tipX = hx + Math.cos(swingAng) * 18.5;
+    const tipY = hy + Math.sin(swingAng) * 18.5;
+    rig.fillCapsule(2.2, chestY + 1, hx, hy, 1.5, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
+    // Sword blade (silvery-blue steel edged with golden spirit sheen)
+    rig.fillCapsule(hx, hy, tipX, tipY, 1.05, MINH_DUC_COL.steelBase, MINH_DUC_COL.steelHi, MINH_DUC_COL.steelShadow);
+    // Ornate golden crossguard & crimson pommel tassel
+    rig.fillCircle(hx, hy, 1.65, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi);
+    rig.fillCapsule(
+      hx - Math.cos(swingAng) * 2.5,
+      hy - Math.sin(swingAng) * 2.5,
+      hx - Math.cos(swingAng) * 5.2 + robeWave * 0.2,
+      hy - Math.sin(swingAng) * 5.2 + 2.2,
+      0.7,
+      MINH_DUC_COL.tasselBase,
+      MINH_DUC_COL.tasselHi,
+      MINH_DUC_COL.tasselShadow,
+    );
+  } else if (c.rigStyle === 'taoist_maiden') {
+    // Nữ Đạo Sĩ Bảo Quyên (Spirit Ally): Indigo-jade Taoist robes, gold-jade spirit trim, peach-wood sword
+    rig.fillQuad(
+      { x: -3.8, y: hipY },
+      { x: 3.8, y: hipY },
+      { x: 5.2 + walk * 1.8 + robeWave * 0.3, y: 0 },
+      { x: -5.8 - walk * 1.8 + robeWave, y: 0 },
+      KHAC_MINH_COL.jadeDark,
+      MO_CO_COL.indigoBase,
+    );
+    rig.fillCapsule(
+      1.0,
+      hipY,
+      2.6 + robeWave * 0.6,
+      -2,
+      0.9,
+      KHAC_MINH_COL.goldSpirit,
+      KHAC_MINH_COL.jadeBright,
+      KHAC_MINH_COL.jadeDark,
+    );
+    rig.fillCapsule(0, hipY, 0, chestY, 3.3, MO_CO_COL.indigoBase, KHAC_MINH_COL.jadeSpirit, KHAC_MINH_COL.jadeDark);
+    rig.fillCapsule(-3.0, hipY, 3.0, hipY, 0.95, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi, KHAC_MINH_COL.jadeDark);
+    rig.fillCircle(0, headY, 2.7, MO_CO_COL.skin, KHAC_MINH_COL.spiritWhite);
+    rig.fillCircle(-1.2, headY - 2.6, 2.0, MO_CO_COL.hairDark, KHAC_MINH_COL.jadeDark);
+    rig.fillCapsule(-4.2, headY - 3.2, 2.5, headY - 3.0, 0.6, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi, KHAC_MINH_COL.jadeDark);
+    rig.fillCapsule(-2.2, headY + 1, -4.4 + robeWave * 0.4, chestY + 5, 1.2, MO_CO_COL.hairDark, KHAC_MINH_COL.jadeDark, MO_CO_COL.hairDark);
+
+    const castRaise = isCast ? -6 : 0;
+    rig.fillCapsule(-2.2, chestY + 1, -5.2, chestY + 4 + castRaise, 1.4, KHAC_MINH_COL.jadeDark, MO_CO_COL.indigoBase, KHAC_MINH_COL.jadeDark);
+    if (isCast) {
+      rig.fillQuad(
+        { x: 5.5, y: chestY - 7 },
+        { x: 8.5, y: chestY - 7 },
+        { x: 9.0, y: chestY - 1 },
+        { x: 6.0, y: chestY - 1 },
+        KHAC_MINH_COL.goldSpirit,
+        KHAC_MINH_COL.goldHi,
+      );
+    }
+
+    const swingAng = isAttack
+      ? c.comboStep % 2 === 0
+        ? 0.18
+        : -0.58
+      : isCast
+        ? -1.35
+        : -0.42;
+    const hx = 3.2 + Math.cos(swingAng) * 5.2;
+    const hy = chestY + 2 + Math.sin(swingAng) * 5.2;
+    const tipX = hx + Math.cos(swingAng) * 16;
+    const tipY = hy + Math.sin(swingAng) * 16;
+    rig.fillCapsule(2.0, chestY + 1, hx, hy, 1.5, MO_CO_COL.indigoBase, KHAC_MINH_COL.jadeSpirit, KHAC_MINH_COL.jadeDark);
+    rig.fillCapsule(hx, hy, tipX, tipY, 1.15, KHAC_MINH_COL.peachWoodHi, KHAC_MINH_COL.goldHi, KHAC_MINH_COL.jadeDark);
+    rig.fillCircle(hx, hy, 1.6, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi);
+  } else {
+    // Nhạc Sư Mạc Thanh Âm (Spirit Ally): Flowing jade-gold court musician robe & jade chime baton
+    rig.fillQuad(
+      { x: -4.2, y: hipY },
+      { x: 4.2, y: hipY },
+      { x: 5.6 + walk * 1.8 + robeWave * 0.3, y: 0 },
+      { x: -6.2 - walk * 1.8 + robeWave, y: 0 },
+      KHAC_MINH_COL.jadeDark,
+      KHAC_MINH_COL.jadeSpirit,
+    );
+    rig.fillCapsule(0, hipY, 0, chestY, 3.6, KHAC_MINH_COL.jadeSpirit, KHAC_MINH_COL.jadeBright, KHAC_MINH_COL.jadeDark);
+    rig.fillCapsule(-1.5, chestY + 1, 1.8, -4, 1.1, KHAC_MINH_COL.goldDark, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.jadeDark);
+    rig.fillCircle(0, headY, 2.8, MO_CO_COL.skin, KHAC_MINH_COL.spiritWhite);
+    rig.fillCapsule(1.0, headY + 2.2, 2.2, headY + 6.0, 1.1, KHAC_MINH_COL.spiritWhite, KHAC_MINH_COL.jadeBright, KHAC_MINH_COL.jadeDark);
+    rig.fillCircle(-0.6, headY - 3.0, 1.9, KHAC_MINH_COL.jadeDark, KHAC_MINH_COL.goldSpirit);
+    rig.fillCapsule(-3.5, headY - 3.4, 2.8, headY - 3.4, 0.55, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi, KHAC_MINH_COL.jadeDark);
+    const swingAng = isAttack
+      ? c.comboStep % 2 === 0
+        ? 0.25
+        : -0.65
+      : isCast
+        ? -1.2
+        : -0.35;
+    const hx = 3.5 + Math.cos(swingAng) * 5.6;
+    const hy = chestY + 2 + Math.sin(swingAng) * 5.6;
+    const tipX = hx + Math.cos(swingAng) * 15;
+    const tipY = hy + Math.sin(swingAng) * 15;
+    rig.fillCapsule(2.0, chestY + 1, hx, hy, 1.7, KHAC_MINH_COL.jadeDark, KHAC_MINH_COL.jadeSpirit, KHAC_MINH_COL.jadeDark);
+    rig.fillCapsule(hx, hy, tipX, tipY, 1.2, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.jadeBright, KHAC_MINH_COL.jadeDark);
+    rig.fillCircle(tipX, tipY, 2.4, KHAC_MINH_COL.jadeSpirit, KHAC_MINH_COL.goldHi);
+  }
+
+  ctx.globalAlpha = summonAlpha;
+  const variant = c.hitFlashTimer > 0 ? 'flash' : 'normal';
+  rig.finalizeAndDraw(ctx, cx, bottomY, c.facing, variant);
+
+  // 4. Golden-jade weapon slash arc / deflect parry flare / spell cast halo
+  if (isDeflect) {
+    ctx.globalAlpha = 0.92 * summonAlpha;
+    const parryX = cx + c.facing * 11;
+    const parryY = bottomY - 17;
+    ctx.strokeStyle = '#fef08a';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.arc(parryX, parryY, 10 + Math.sin(time * 28) * 1.8, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(parryX - 1, parryY - 7, 2, 14);
+    ctx.fillRect(parryX - 7, parryY - 1, 14, 2);
+  } else if (isAttack && c.stateTimer > 0.08) {
+    ctx.globalAlpha = 0.82 * summonAlpha;
+    ctx.strokeStyle =
+      c.rigStyle === 'ha_bac_officer'
+        ? '#fef08a'
+        : c.rigStyle === 'taoist_maiden'
+          ? '#fde047'
+          : '#5eead4';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    const arcCx = cx + c.facing * 12;
+    const arcCy = bottomY - 16;
+    if (c.facing === 1) {
+      ctx.arc(arcCx, arcCy, 18, -1.15, 0.88);
+    } else {
+      ctx.arc(arcCx, arcCy, 18, Math.PI - 0.88, Math.PI + 1.15);
+    }
+    ctx.stroke();
+  } else if (isCast) {
+    ctx.globalAlpha = 0.76 * summonAlpha;
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(cx + c.facing * 10, bottomY - 18, 9 + Math.sin(time * 18) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 5. Compact Ally Nameplate + HP Bar above head (when active & not dissipating)
+  if (!isDissipating) {
+    const barW = 36;
+    const barH = 3;
+    const barX = Math.round(cx - barW / 2);
+    const barY = bottomY - 38;
+    const hpRatio = Math.max(0, Math.min(1, c.hp / Math.max(1, c.maxHp)));
+
+    ctx.globalAlpha = 0.94;
+    ctx.font = 'bold 5.5px "Noto Serif", serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(10, 12, 11, 0.85)';
+    ctx.fillText(c.name, cx + 0.6, barY - 2.4);
+    ctx.fillStyle = '#fef08a';
+    ctx.fillText(c.name, cx, barY - 3);
+
+    ctx.fillStyle = '#0c110f';
+    ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+    ctx.fillStyle = '#1f2e28';
+    ctx.fillRect(barX, barY, barW, barH);
+    const fillW = Math.round(barW * hpRatio);
+    if (fillW > 0) {
+      const hpGrad = ctx.createLinearGradient(barX, barY, barX + barW, barY);
+      hpGrad.addColorStop(0, '#10b981');
+      hpGrad.addColorStop(0.65, '#34d399');
+      hpGrad.addColorStop(1, '#fde047');
+      ctx.fillStyle = hpGrad;
+      ctx.fillRect(barX, barY, fillW, barH);
+    }
+  }
+
+  ctx.restore();
+}
+
+const MINH_DUC_COL = {
+  outline: hexToAbgr('#0b0e17'),
+  bootDark: hexToAbgr('#171d2e'),
+  bootMid: hexToAbgr('#1d2740'),
+  bootHi: hexToAbgr('#2a3754'),
+  bootEdge: hexToAbgr('#33466b'),
+  indigoShadow: hexToAbgr('#0e1526'),
+  indigoDark: hexToAbgr('#1a2540'),
+  indigoBase: hexToAbgr('#1d2b4d'),
+  indigoHi: hexToAbgr('#2c3f6b'),
+  indigoBright: hexToAbgr('#3a5591'),
+  sleeveBack: hexToAbgr('#162038'),
+  capDark: hexToAbgr('#161e33'),
+  capHi: hexToAbgr('#2b3b61'),
+  sashShadow: hexToAbgr('#3b0c10'),
+  sashBase: hexToAbgr('#8f1f26'),
+  sashHi: hexToAbgr('#d64541'),
+  goldDark: hexToAbgr('#b38332'),
+  goldMid: hexToAbgr('#d4a24a'),
+  goldHi: hexToAbgr('#f5c762'),
+  goldBright: hexToAbgr('#fef08a'),
+  scabbardShadow: hexToAbgr('#120a07'),
+  scabbardBase: hexToAbgr('#2b1a12'),
+  scabbardHi: hexToAbgr('#523424'),
+  hiltBase: hexToAbgr('#3b2416'),
+  steelShadow: hexToAbgr('#2c4263'),
+  steelBase: hexToAbgr('#a8c7e8'),
+  steelHi: hexToAbgr('#f8fbff'),
+  tasselShadow: hexToAbgr('#450a0a'),
+  tasselBase: hexToAbgr('#b91c1c'),
+  tasselHi: hexToAbgr('#f87171'),
+  skinHi: hexToAbgr('#fff3dc'),
+};
+
+/**
+ * Renders Quan Võ Minh Đức (Xứ Hà Bắc) standing in the Đền Tản Viên Hub courtyard:
+ * Noble 16th-century Đại Việt martial officer in dark-indigo & gold-trimmed chiến bào,
+ * scholar-warrior topknot cap, fine straight sword at his hip, and warm open posture.
+ */
+export function renderMinhDucNpcRig(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  baseY: number,
+  time: number,
+  facing: 1 | -1 = 1,
+  swornAlly = false,
+) {
+  const rig = getEnemyRigCanvas();
+  rig.clear();
+
+  const breath = Math.sin(time * 2.3) * 0.55;
+  const robeSway = Math.sin(time * 1.9) * 1.1;
+  const gesture = Math.sin(time * 2.0) * 0.8;
+
+  const hipY = -11.5;
+  const chestY = -20.0 + breath;
+  const headY = -27.2 + breath;
+
+  // Ground shadow
+  ctx.save();
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+  ctx.beginPath();
+  ctx.ellipse(Math.round(x), Math.round(baseY), 10, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Officer boots & dark leggings
+  rig.fillCapsule(-2.0, hipY + 1, -2.5, -1, 1.4, MINH_DUC_COL.bootDark, MINH_DUC_COL.bootHi, MINH_DUC_COL.outline);
+  rig.fillCapsule(2.0, hipY + 1, 2.6, -1, 1.4, MINH_DUC_COL.bootMid, MINH_DUC_COL.bootEdge, MINH_DUC_COL.outline);
+
+  // Dark-indigo officer chiến bào lower skirt with gold trim border
+  rig.fillQuad(
+    { x: -4.4, y: hipY },
+    { x: 4.4, y: hipY },
+    { x: 5.8 + robeSway * 0.4, y: -2.2 },
+    { x: -6.0 + robeSway * 0.7, y: -2.2 },
+    MINH_DUC_COL.indigoDark,
+    MINH_DUC_COL.indigoHi,
+  );
+  rig.fillCapsule(-5.6 + robeSway * 0.65, -2.6, 5.4 + robeSway * 0.35, -2.6, 0.75, MINH_DUC_COL.goldDark, MINH_DUC_COL.goldHi, MINH_DUC_COL.indigoShadow);
+
+  // Torso (dark-indigo tunic with gold-embroidered collar & officer breastplate motif)
+  rig.fillCapsule(0, hipY, 0, chestY, 3.8, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
+  // Gold collar & lapel piping
+  rig.fillCapsule(-2.6, chestY - 0.6, 2.4, hipY - 1.4, 0.75, MINH_DUC_COL.goldDark, MINH_DUC_COL.goldHi, MINH_DUC_COL.indigoDark);
+  rig.fillCircle(0.2, chestY + 2.5, 1.55, MINH_DUC_COL.goldMid, MINH_DUC_COL.goldBright);
+  // Crimson-gold martial officer waist sash + jade-gold buckle
+  rig.fillCapsule(-3.7, hipY + 0.1, 3.7, hipY + 0.1, 1.2, MINH_DUC_COL.sashBase, MINH_DUC_COL.sashHi, MINH_DUC_COL.sashShadow);
+  rig.fillCircle(0.4, hipY + 0.1, 1.45, MINH_DUC_COL.goldHi, MINH_DUC_COL.goldBright);
+  // Flowing crimson sash tail
+  rig.fillCapsule(1.6, hipY + 0.8, 2.8 + robeSway * 0.6, -3.5, 0.8, MINH_DUC_COL.sashBase, MINH_DUC_COL.sashHi, MINH_DUC_COL.sashShadow);
+
+  // Fine Straight Sword (Trường Kiếm) at his hip — lacquer scabbard, gold fittings, crimson tassel
+  rig.fillCapsule(-1.2, hipY + 0.8, -11.5, hipY + 6.4, 1.05, MINH_DUC_COL.scabbardBase, MINH_DUC_COL.scabbardHi, MINH_DUC_COL.scabbardShadow);
+  rig.fillCapsule(-10.8, hipY + 6.0, -11.8, hipY + 6.6, 1.1, MINH_DUC_COL.goldMid, MINH_DUC_COL.goldBright, MINH_DUC_COL.scabbardBase);
+  // Guard & hilt rising forward at hip
+  rig.fillCircle(-1.0, hipY + 0.7, 1.65, MINH_DUC_COL.goldMid, MINH_DUC_COL.goldBright);
+  rig.fillCapsule(-0.6, hipY + 0.4, 2.6, hipY - 1.4, 0.95, MINH_DUC_COL.hiltBase, MINH_DUC_COL.goldMid, MINH_DUC_COL.scabbardShadow);
+  rig.fillCapsule(2.6, hipY - 1.4, 3.8 + robeSway * 0.35, hipY + 2.0, 0.7, MINH_DUC_COL.tasselBase, MINH_DUC_COL.tasselHi, MINH_DUC_COL.tasselShadow);
+
+  // Back arm resting warmly on the sword hilt
+  rig.fillCapsule(-2.4, chestY + 1.0, 1.2, hipY - 0.8, 1.5, MINH_DUC_COL.sleeveBack, MINH_DUC_COL.indigoHi, MINH_DUC_COL.indigoShadow);
+
+  // Front arm in open, welcoming salute posture
+  rig.fillCapsule(2.5, chestY + 1.0, 6.4, chestY + 4.4 + gesture * 0.5, 1.45, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
+  rig.fillCircle(6.7, chestY + 4.4 + gesture * 0.5, 1.15, MO_CO_COL.skin, MINH_DUC_COL.skinHi);
+
+  // Head & warm expression + Đại Việt scholar-warrior topknot cap (mũ võ quan)
+  rig.fillCircle(0, headY, 2.8, MO_CO_COL.skin, MINH_DUC_COL.skinHi);
+  // Hair & dark-indigo officer cap with gilded band & top crest
+  rig.fillQuad(
+    { x: -3.3, y: headY - 1.8 },
+    { x: 3.1, y: headY - 1.8 },
+    { x: 2.3, y: headY - 5.4 },
+    { x: -2.6, y: headY - 5.4 },
+    MINH_DUC_COL.capDark,
+    MINH_DUC_COL.capHi,
+  );
+  rig.fillCapsule(-3.3, headY - 2.0, 3.1, headY - 2.0, 0.7, MINH_DUC_COL.goldDark, MINH_DUC_COL.goldHi, MINH_DUC_COL.capDark);
+  rig.fillCircle(0.2, headY - 4.5, 1.2, MINH_DUC_COL.goldHi, MINH_DUC_COL.goldBright);
+  // Small dark trailing cap ribbons
+  rig.fillCapsule(-2.8, headY - 1.6, -5.2 + robeSway * 0.45, headY + 3.2, 0.65, MINH_DUC_COL.capDark, MINH_DUC_COL.capHi, MINH_DUC_COL.outline);
+
+  rig.finalizeAndDraw(ctx, Math.round(x), Math.round(baseY), facing, 'normal');
+
+  // Subtle golden comrade emblem spark when player has sworn companionship with Minh Đức
+  if (swornAlly) {
+    ctx.save();
+    const glow = 0.55 + Math.sin(time * 3.6) * 0.28;
+    ctx.globalAlpha = glow;
+    ctx.fillStyle = '#fde047';
+    ctx.fillRect(Math.round(x) - 1, Math.round(baseY - 37 + Math.sin(time * 2.8) * 1.5), 2, 2);
+    ctx.fillStyle = '#6ee7b7';
+    ctx.fillRect(Math.round(x), Math.round(baseY - 39 + Math.sin(time * 2.8) * 1.5), 1, 1);
+    ctx.restore();
+  }
+}
+
+
 
 
 

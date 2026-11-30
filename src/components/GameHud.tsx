@@ -18,6 +18,8 @@ import {
   getScaledHudBarWidth,
   getSpellSlotLimit,
   hasEquippedRing,
+  meetsSpellRequirements,
+  meetsWeaponRequirements,
   syncEquippedSpells,
 } from '../game/rules';
 import { HudSnapshot } from '../game/types';
@@ -34,6 +36,7 @@ interface GameHudProps {
   onTogglePause: () => void;
   onAdvanceDialogue: () => void;
   onDismissDialogue: () => void;
+  onSelectDialogueChoice?: (choiceId: string) => void;
   onDrinkGourd?: () => void;
   onUseActiveQuickItem: () => void;
   onCycleQuickItem: () => void;
@@ -53,6 +56,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onTogglePause,
   onAdvanceDialogue,
   onDismissDialogue,
+  onSelectDialogueChoice,
   onDrinkGourd,
   onUseActiveQuickItem,
   onCycleQuickItem,
@@ -88,22 +92,31 @@ export const GameHud: React.FC<GameHudProps> = ({
   const equippedWeaponId = hud.inventory.equippedWeapon ?? 'huyet_linh_dao';
   const equippedWeaponDef = WEAPON_DEFINITIONS[equippedWeaponId];
   const equippedWeaponLevel = getItemUpgradeLevel(hud.inventory, equippedWeaponId);
+  const weaponReqMet = meetsWeaponRequirements(equippedWeaponId, hud.inventory.attributes).ok;
   const ownedRangedWeapons =
     hud.inventory.ownedRangedWeapons ?? (hud.inventory.hasSungHoaMai ? ['sung_hoa_mai'] : []);
   const equippedRangedId = hud.inventory.equippedRanged ?? (ownedRangedWeapons[0] ?? null);
   const equippedRangedDef = equippedRangedId ? RANGED_WEAPON_DEFINITIONS[equippedRangedId] : null;
   const ownedSpells =
     hud.inventory.ownedSpells ?? (hud.inventory.hasBuaHoaNguc ? ['bua_hoa_nguc'] : []);
-  const spellSlotLimit = getSpellSlotLimit(hud.inventory.attributes.intelligence);
+  const spellSlotUpgrades = hud.inventory.spellSlotUpgrades ?? 0;
+  const spellSlotLimit = getSpellSlotLimit(
+    hud.inventory.attributes.intelligence,
+    spellSlotUpgrades,
+  );
   const syncedSpells = syncEquippedSpells({
     ownedSpells,
     equippedSpells: hud.inventory.equippedSpells,
     equippedSpell: hud.inventory.equippedSpell,
     intelligence: hud.inventory.attributes.intelligence,
+    spellSlotUpgrades,
   });
   const equippedSpellId = syncedSpells.equippedSpell;
   const equippedSpellsList = syncedSpells.equippedSpells;
   const equippedSpellDef = equippedSpellId ? SPELL_DEFINITIONS[equippedSpellId] : null;
+  const spellReqMet = equippedSpellId
+    ? meetsSpellRequirements(equippedSpellId, hud.inventory.attributes).ok
+    : true;
   const activeSpellSlotIdx = equippedSpellId ? equippedSpellsList.indexOf(equippedSpellId) : -1;
 
   const isTouchUi = showTouchControls || isMobileDevice;
@@ -318,21 +331,25 @@ export const GameHud: React.FC<GameHudProps> = ({
                       ? 'w-10 h-11 min-w-[40px] min-h-[44px] py-0.5 px-0.5'
                       : 'w-14 h-16 min-w-[52px] min-h-[60px] py-1 px-1'
                   } flex flex-col items-center justify-between border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
-                    hud.spellCooldown > 0 || hud.mana < equippedSpellDef.manaCost
-                      ? 'bg-[#17100e]/88 border-[#5c392d] text-[#9e8a80] cursor-pointer'
-                      : isTouchUi
-                        ? 'bg-[#25120e]/95 hover:bg-[#381b14] border-[#f0803c] ring-1 ring-[#ffaa5c]/35 text-[#fff2d6] cursor-pointer'
-                        : 'bg-[#25120e]/95 hover:bg-[#381b14] border-[#d96b32] text-[#fff2d6] cursor-pointer'
+                    !spellReqMet
+                      ? 'bg-[#260e10]/92 border-[#dc2626] text-[#fca5a5] cursor-pointer'
+                      : hud.spellCooldown > 0 || hud.mana < equippedSpellDef.manaCost
+                        ? 'bg-[#17100e]/88 border-[#5c392d] text-[#9e8a80] cursor-pointer'
+                        : isTouchUi
+                          ? 'bg-[#25120e]/95 hover:bg-[#381b14] border-[#f0803c] ring-1 ring-[#ffaa5c]/35 text-[#fff2d6] cursor-pointer'
+                          : 'bg-[#25120e]/95 hover:bg-[#381b14] border-[#d96b32] text-[#fff2d6] cursor-pointer'
                   }`}
                 >
                   <div className="w-full flex items-center justify-between leading-none px-0.5">
-                    <span className={`font-mono-num font-bold text-[#ffaa5c] ${compactHud ? 'text-[7.5px]' : 'text-[9px]'}`}>
+                    <span className={`font-mono-num font-bold ${!spellReqMet ? 'text-[#ff6b6b]' : 'text-[#ffaa5c]'} ${compactHud ? 'text-[7.5px]' : 'text-[9px]'}`}>
                       [3]
                     </span>
-                    <span className={`font-mono-num font-bold text-[#9ac8f0] ${compactHud ? 'text-[7.5px]' : 'text-[9px]'}`}>
-                      {hud.spellCooldown > 0
-                        ? `${hud.spellCooldown.toFixed(1)}s`
-                        : `${equippedSpellDef.manaCost}`}
+                    <span className={`font-mono-num font-bold ${!spellReqMet ? 'text-[#ff6b6b]' : 'text-[#9ac8f0]'} ${compactHud ? 'text-[7.5px]' : 'text-[9px]'}`}>
+                      {!spellReqMet
+                        ? `LC${equippedSpellDef.reqInt}`
+                        : hud.spellCooldown > 0
+                          ? `${hud.spellCooldown.toFixed(1)}s`
+                          : `${equippedSpellDef.manaCost}`}
                     </span>
                   </div>
                   <ItemPreviewCanvas itemId={equippedSpellId} size={compactHud ? 21 : 30} />
@@ -577,17 +594,27 @@ export const GameHud: React.FC<GameHudProps> = ({
                       }}
                       title={`${equippedSpellDef.name} — [3] Thi Triển Phép · [4] Đổi Phép`}
                       className={`flex items-center gap-1.5 px-2 py-1 border text-[11px] cursor-pointer whitespace-nowrap transition-colors ${
-                        hud.spellCooldown > 0 || hud.mana < equippedSpellDef.manaCost
-                          ? 'bg-[#17100e]/85 border-[#4f3229] text-[#a38b80]'
-                          : 'bg-[#2b140e]/94 hover:bg-[#3f1c12] border-[#d9612b] text-[#ffbc80]'
+                        !spellReqMet
+                          ? 'bg-[#260e10]/94 hover:bg-[#381518] border-[#dc2626] text-[#fca5a5]'
+                          : hud.spellCooldown > 0 || hud.mana < equippedSpellDef.manaCost
+                            ? 'bg-[#17100e]/85 border-[#4f3229] text-[#a38b80]'
+                            : 'bg-[#2b140e]/94 hover:bg-[#3f1c12] border-[#d9612b] text-[#ffbc80]'
                       }`}
                     >
-                      <span className="font-mono-num font-bold text-[#ff9947]">[3]</span>
-                      <span>{equippedSpellDef.name}</span>
-                      <span className="font-mono-num text-[10px] text-[#e6bc70]">
-                        ({equippedSpellsList.length}/{spellSlotLimit} Ô)
+                      <span className={`font-mono-num font-bold ${!spellReqMet ? 'text-[#ff6b6b]' : 'text-[#ff9947]'}`}>
+                        [3]
                       </span>
-                      {hud.spellCooldown > 0 && (
+                      <span>{equippedSpellDef.name}</span>
+                      {!spellReqMet ? (
+                        <span className="font-mono-num text-[10px] font-bold text-[#ff6b6b]">
+                          (Thiếu LC {equippedSpellDef.reqInt})
+                        </span>
+                      ) : (
+                        <span className="font-mono-num text-[10px] text-[#e6bc70]">
+                          ({equippedSpellsList.length}/{spellSlotLimit} Ô)
+                        </span>
+                      )}
+                      {spellReqMet && hud.spellCooldown > 0 && (
                         <span className="font-mono-num text-[10px] text-[#9ac8f0]">
                           {hud.spellCooldown.toFixed(1)}s
                         </span>
@@ -1044,40 +1071,69 @@ export const GameHud: React.FC<GameHudProps> = ({
             <p className="text-xs sm:text-sm text-[#f0e6d8] leading-relaxed">
               {hud.dialogue.lines[hud.dialogue.index]}
             </p>
-            <div className="flex items-center justify-end gap-3 mt-2">
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  onDismissDialogue();
-                }}
-                className={`text-xs text-[#a89882] hover:text-[#e8dfd1] cursor-pointer px-3 ${
-                  isTouchUi ? 'min-h-[40px]' : 'py-1'
-                }`}
-              >
-                Bỏ qua
-              </button>
-              <button
-                type="button"
-                tabIndex={-1}
-                onClick={(e) => {
-                  e.currentTarget.blur();
-                  onAdvanceDialogue();
-                }}
-                className={`text-xs font-semibold text-[#f5c762] hover:text-[#ffe29e] border border-[#755331] bg-[#261a14] px-3.5 cursor-pointer ${
-                  isTouchUi ? 'min-h-[40px]' : 'py-1'
-                }`}
-              >
-                {hud.dialogue.index + 1 < hud.dialogue.lines.length
-                  ? isTouchUi
-                    ? 'Tiếp tục'
-                    : 'Tiếp tục [E]'
-                  : isTouchUi
-                    ? 'Đóng'
-                    : 'Đóng [E]'}
-              </button>
-            </div>
+            {hud.dialogue.index + 1 === hud.dialogue.lines.length &&
+            hud.dialogue.choices &&
+            hud.dialogue.choices.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-end gap-2 mt-2.5">
+                {hud.dialogue.choices.map((ch) => (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    tabIndex={-1}
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      onSelectDialogueChoice?.(ch.id);
+                    }}
+                    className={`text-xs font-display font-bold tracking-wider border px-3.5 cursor-pointer transition-colors ${
+                      isTouchUi ? 'min-h-[40px]' : 'py-1.5'
+                    } ${
+                      ch.tone === 'gold'
+                        ? 'bg-[#6e1a21] hover:bg-[#8c232b] border-[#e6be5c] text-[#fff4db] shadow-[0_0_12px_rgba(230,190,92,0.28)]'
+                        : ch.tone === 'jade'
+                          ? 'bg-[#144740] hover:bg-[#1c6158] border-[#6ee7b7] text-[#ecfdf5]'
+                          : 'bg-[#1d1715] hover:bg-[#2b221e] border-[#6b5847] text-[#d6c7b4]'
+                    }`}
+                  >
+                    {ch.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex items-center justify-end gap-3 mt-2">
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onDismissDialogue();
+                  }}
+                  className={`text-xs text-[#a89882] hover:text-[#e8dfd1] cursor-pointer px-3 ${
+                    isTouchUi ? 'min-h-[40px]' : 'py-1'
+                  }`}
+                >
+                  Bỏ qua
+                </button>
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    onAdvanceDialogue();
+                  }}
+                  className={`text-xs font-semibold text-[#f5c762] hover:text-[#ffe29e] border border-[#755331] bg-[#261a14] px-3.5 cursor-pointer ${
+                    isTouchUi ? 'min-h-[40px]' : 'py-1'
+                  }`}
+                >
+                  {hud.dialogue.index + 1 < hud.dialogue.lines.length
+                    ? isTouchUi
+                      ? 'Tiếp tục'
+                      : 'Tiếp tục [E]'
+                    : isTouchUi
+                      ? 'Đóng'
+                      : 'Đóng [E]'}
+                </button>
+              </div>
+            )}
           </div>
         )}
 
@@ -1363,7 +1419,15 @@ export const GameHud: React.FC<GameHudProps> = ({
 
             {/* Right compact weapon/soul status summary */}
             <div className="hidden md:flex items-center gap-2.5 text-xs text-[#cfc0ab] hud-text-shadow whitespace-nowrap shrink-0">
-              <span>
+              {!weaponReqMet && (
+                <span
+                  data-testid="weapon-underleveled-warning"
+                  className="px-1.5 py-0.5 bg-[#361014]/95 border border-[#cf3a44] text-[10px] font-bold text-[#ff7a82]"
+                >
+                  Chưa Đủ Tư Chất — Uy Lực Suy Giảm Nghiêm Trọng
+                </span>
+              )}
+              <span className={!weaponReqMet ? 'text-[#ff7a82] font-semibold' : ''}>
                 {equippedWeaponDef.name}
                 {equippedWeaponLevel > 0 ? ` +${equippedWeaponLevel}` : ''}
               </span>
@@ -1397,7 +1461,15 @@ export const GameHud: React.FC<GameHudProps> = ({
                 <span className="truncate">{hud.prompt.text}</span>
               </div>
             )}
-            <div className="flex items-center gap-2 text-[11px] text-[#e0d2be] hud-text-shadow">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-[#e0d2be] hud-text-shadow">
+              {!weaponReqMet && (
+                <span
+                  data-testid="weapon-underleveled-warning"
+                  className="px-1.5 py-0.5 bg-[#361014]/95 border border-[#cf3a44] text-[9.5px] font-bold text-[#ff7a82]"
+                >
+                  {equippedWeaponDef.name}: Chưa Đủ Tư Chất
+                </span>
+              )}
               <span className="font-mono-num text-[#f5c762]">
                 Hồn Phách: {hud.inventory.honPhach}
               </span>

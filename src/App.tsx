@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { BaoQuyenModal } from './components/BaoQuyenModal';
 import { BlacksmithModal } from './components/BlacksmithModal';
 import { FerrymanModal } from './components/FerrymanModal';
 import { GameHud } from './components/GameHud';
@@ -81,6 +82,8 @@ declare global {
     castSpell: () => void;
     respawn: () => void;
     toggleGuide: () => void;
+    confirmSummonCompanion: () => boolean;
+    cancelSummonCompanion: () => void;
   }
 }
 
@@ -178,6 +181,8 @@ export default function App() {
     window.castSpell = () => engine.castSpell();
     window.respawn = () => engine.respawn();
     window.toggleGuide = () => engine.toggleGuide();
+    window.confirmSummonCompanion = () => engine.confirmSummonCompanion();
+    window.cancelSummonCompanion = () => engine.cancelSummonCompanion();
 
     engine.startLoop();
 
@@ -373,13 +378,14 @@ export default function App() {
         </div>
       )}
 
-      {/* Active Gameplay HUD (hidden during Title, Cutscene, Dying, Shrine, Blacksmith, Ferryman, and Musician) */}
+      {/* Active Gameplay HUD (hidden during Title, Cutscene, Dying, Shrine, Blacksmith, Ferryman, Musician, and Bảo Quyên) */}
       {hud &&
         hud.phase !== 'title' &&
         hud.phase !== 'shrine' &&
         hud.phase !== 'blacksmith' &&
         hud.phase !== 'ferryman' &&
         hud.phase !== 'musician' &&
+        hud.phase !== 'bao_quyen' &&
         hud.phase !== 'cutscene' &&
         hud.phase !== 'dying' && (
         <GameHud
@@ -395,6 +401,7 @@ export default function App() {
           onTogglePause={() => engineRef.current?.togglePause()}
           onAdvanceDialogue={() => engineRef.current?.advanceDialogue()}
           onDismissDialogue={() => engineRef.current?.dismissDialogue()}
+          onSelectDialogueChoice={(choiceId) => engineRef.current?.selectDialogueChoice(choiceId)}
           onDrinkGourd={() => engineRef.current?.drinkGourd()}
           onUseActiveQuickItem={() => window.useActiveQuickItem()}
           onCycleQuickItem={() => window.cycleQuickItem()}
@@ -431,6 +438,8 @@ export default function App() {
           onEquipSpell={(spellId) => window.equipSpell(spellId)}
           onUnequipSpell={(spellId) => window.unequipSpell(spellId)}
           onConsumeBossAsh={(ashId) => window.consumeBossAsh(ashId)}
+          hasNgocBoiTranSon={Boolean(hud.z4HasNgocBoiTranSon)}
+          hasKhacMinhRelics={Boolean(hud.z4HasKhacMinhRelics && hud.z4BaoQuyenState !== 'completed')}
           onClose={() => window.toggleInventory()}
         />
       )}
@@ -445,6 +454,7 @@ export default function App() {
           onTravel={(locId) => window.travelToShrine(locId)}
           onEquipSpell={(spellId) => window.equipSpell(spellId)}
           onUnequipSpell={(spellId) => window.unequipSpell(spellId)}
+          onUpgradeSpellSlot={() => engineRef.current?.upgradeSpellSlotWithRelic() ?? false}
           onLockedMagic={() => engineRef.current?.playLockedNotice()}
           onForgeWeapon={(weaponId) => window.forgeWeapon(weaponId)}
           onForgeArmor={(armorId) => window.forgeArmor(armorId)}
@@ -464,7 +474,7 @@ export default function App() {
           inventory={hud.inventory}
           blacksmithTalked={Boolean(hud.blacksmithTalked)}
           worldState={hud.worldState}
-          onTalkBlacksmith={() => window.talkToBlacksmith()}
+          onStartDialogue={() => engineRef.current?.startBlacksmithDialogue()}
           onForgeWeapon={(weaponId) => window.forgeWeaponAtBlacksmith(weaponId)}
           onForgeArmor={(armorId) => window.forgeArmorAtBlacksmith(armorId)}
           onBuyWeapon={(weaponId) => window.buyWeapon(weaponId)}
@@ -493,24 +503,111 @@ export default function App() {
         />
       )}
 
-      {/* Nhạc Sư Mạc Thanh Âm — Cổ Nhạc Quán, Bí Thuật & Đàm Đạo */}
+      {/* Nhạc Sư Mạc Thanh Âm — Cổ Nhạc Quán & Bí Thuật */}
       {hud?.phase === 'musician' && (
         <NpcMusicianModal
           inventory={hud.inventory}
           jukeboxTrack={hud.jukeboxTrack ?? null}
           worldState={hud.worldState}
+          onStartDialogue={() => engineRef.current?.startMusicianDialogue()}
           onBuyGood={(goodId) => engineRef.current?.buyMusicianGoods(goodId) ?? false}
           onSelectTrack={(trackId) => engineRef.current?.selectJukeboxTrack(trackId)}
           onClose={() => engineRef.current?.closeMusician()}
         />
       )}
 
-      {/* Subtle Toast during Shrine rest, Blacksmith forge, Ferryman trade, Musician, or Inventory equip feedback */}
+      {/* Nữ Đạo Sĩ Bảo Quyên — Lò Đan Sa, Ban Phúc, Đạo Phù & Tẩy Tủy Hoán Cốt */}
+      {hud?.phase === 'bao_quyen' && (
+        <BaoQuyenModal
+          inventory={hud.inventory}
+          worldState={hud.worldState}
+          onStartDialogue={() => engineRef.current?.startBaoQuyenDialogue()}
+          onCraftConsumable={(id) => window.craftConsumable(id)}
+          onReceiveBlessing={() => engineRef.current?.receiveBaoQuyenBlessing()}
+          onEquipSpell={(spellId) => window.equipSpell(spellId)}
+          onRespecAttributes={(nextStats) => engineRef.current?.respecAttributes(nextStats) ?? false}
+          onBuyRespecPearl={() => engineRef.current?.buyBaoQuyenRespecPearl() ?? false}
+          onBuySpellSlotUpgrade={() => engineRef.current?.buyBaoQuyenSpellSlotUpgrade() ?? false}
+          onUpgradeSpellSlot={() => engineRef.current?.upgradeSpellSlotWithRelic() ?? false}
+          onClose={() => engineRef.current?.closeBaoQuyen()}
+        />
+      )}
+
+      {/* Khai Ấn Triệu Hồi Trợ Chiến — Solid Obsidian Boss-Summon Confirmation Modal */}
+      {hud?.phase === 'summon_confirm' && hud.pendingSummon && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Khai Ấn Triệu Hồi Trợ Chiến"
+          className="fixed inset-0 z-40 bg-[#070608]/82 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="max-w-lg w-full bg-[#0e0b10]/95 backdrop-blur-md border-2 border-[#c69a47] ring-1 ring-inset ring-[#6e5226]/80 shadow-[0_18px_52px_rgba(0,0,0,0.96)] px-5 py-4 sm:px-6 sm:py-5 flex flex-col gap-3.5">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#4a3926] pb-3">
+              <div className="flex items-start gap-3 min-w-0 flex-1">
+                <div
+                  className="w-9 h-9 shrink-0 flex items-center justify-center bg-[#122621] border border-[#d4a84e] shadow-[0_0_12px_rgba(52,211,153,0.28)]"
+                  aria-hidden="true"
+                >
+                  <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none">
+                    <path
+                      d="M5 19L17 7M14 6l4-1-1 4M19 19L7 7M10 6L6 5l1 4"
+                      stroke="#fde68a"
+                      strokeWidth="1.75"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <circle cx="12" cy="12" r="2.2" fill="#34d399" stroke="#fef08a" strokeWidth="1" />
+                  </svg>
+                </div>
+                <div className="min-w-0">
+                  <div className="text-[10px] tracking-[0.22em] uppercase text-[#6ee7b7] font-display font-semibold">
+                    Dấu Triệu Hồi Trợ Chiến
+                  </div>
+                  <h2 className="font-display font-bold text-base sm:text-lg tracking-[0.06em] text-[#fde68a] leading-snug mt-0.5 break-words">
+                    {hud.pendingSummon.name}
+                  </h2>
+                </div>
+              </div>
+              <span className="text-[11px] italic text-[#cbb592] bg-[#191314] border border-[#4a3926] px-2.5 py-1 shrink-0 max-w-full">
+                {hud.pendingSummon.title}
+              </span>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#e8dcc8] leading-relaxed font-serif italic bg-[#151117]/90 border-l-2 border-[#c69a47] px-3.5 py-2.5">
+              “{hud.pendingSummon.lore}”
+            </p>
+
+            <div className="text-[11px] text-[#cbb696] leading-snug">
+              Lưu ý: Triệu hồi đồng hành sẽ khiến sinh lực và sức chống chịu của Trùm gia tăng tương ứng.
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => window.cancelSummonCompanion()}
+                className="px-4 py-2 text-xs sm:text-sm font-display tracking-[0.08em] bg-[#1a1418] hover:bg-[#292026] text-[#d6c7b2] border border-[#5e4a38] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Rời Đi {!showTouchControls && <span className="text-[#998670] ml-1">[ESC]</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => window.confirmSummonCompanion()}
+                className="px-4 py-2 text-xs sm:text-sm font-display font-bold tracking-[0.08em] bg-gradient-to-r from-[#0f4c3a] via-[#156a52] to-[#7c5818] hover:brightness-110 text-[#fef3c7] border border-[#e6be5c] shadow-[0_0_16px_rgba(52,211,153,0.3)] transition-all cursor-pointer whitespace-nowrap"
+              >
+                Khai Ấn Triệu Hồi {!showTouchControls && <span className="text-[#fde68a] ml-1">[E]</span>}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Subtle Toast during Shrine rest, Blacksmith forge, Ferryman trade, Musician, Bảo Quyên, or Inventory equip feedback */}
       {(hud?.phase === 'shrine' ||
         hud?.phase === 'inventory' ||
         hud?.phase === 'blacksmith' ||
         hud?.phase === 'ferryman' ||
-        hud?.phase === 'musician') &&
+        hud?.phase === 'musician' ||
+        hud?.phase === 'bao_quyen') &&
         hud.toast && (
         <div
           key={hud.toast.id}

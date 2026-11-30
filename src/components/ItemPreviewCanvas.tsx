@@ -1185,6 +1185,14 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
           case 'hoa_tinh_ngoc_boi':
             drawRingBand(ctx, t, '251, 146, 60', '#431407', '#c2410c', '#fdba74', '#7c2d12', '#f97316', '#fef08a');
             break;
+          case 'ho_menh_tran_son':
+            // Hộ Mệnh Trấn Sơn — sacred mountain-amber & emerald jade protective talisman ring
+            drawRingBand(ctx, t, '245, 158, 11', '#451a03', '#b45309', '#fde047', '#065f46', '#10b981', '#fef9c3');
+            break;
+          case 'nhan_chien_hon_tan_vien':
+            // Nhẫn Chiến Hồn Tản Viên — ancestral imperial jade-gold warrior signet ring
+            drawRingBand(ctx, t, '94, 234, 212', '#1c1917', '#b45309', '#fde047', '#0f766e', '#5eead4', '#ecfeff');
+            break;
           case 'binh_ho_lo':
             drawBinhHoLo(ctx, t);
             break;
@@ -1239,6 +1247,12 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
           case 'huyet_khi_tan':
             drawConsumablePill(ctx, t, '235, 74, 56', '#701218', '#c92e2e', '#ffab8c', 'pouch');
             break;
+          case 'thanh_tam_dan':
+            drawConsumablePill(ctx, t, '103, 232, 249', '#0f4c5c', '#22b8cf', '#d8faff', 'pill');
+            break;
+          case 'ho_mach_dan':
+            drawConsumablePill(ctx, t, '251, 191, 36', '#7c2d12', '#d97706', '#fef3c7', 'ruby');
+            break;
           case 'lenh_bai':
             drawLenhBai(ctx, t);
             break;
@@ -1250,6 +1264,17 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
             break;
           case 'an_tin_nam_thien':
             drawAnTinNamThien(ctx, t);
+            break;
+          case 'ngoc_boi_tran_son':
+            // Ngọc Bội Trấn Sơn — carved mountain-jade Sơn Thánh pendant on crimson silk cord
+            drawBackdrop(ctx, t, '234, 179, 8', '#fde047', 7);
+            px(ctx, 16, 4, 3, 5, '#dc2626');
+            px(ctx, 11, 9, 13, 15, '#064e3b');
+            px(ctx, 12, 10, 11, 13, '#10b981');
+            px(ctx, 14, 12, 7, 9, '#fef08a');
+            px(ctx, 16, 14, 3, 5, '#b45309');
+            px(ctx, 16, 24, 3, 4, '#ef4444');
+            px(ctx, 15, 28, 5, 2, '#f59e0b');
             break;
           case 'than_thiet':
             drawThanThiet(ctx, t);
@@ -1364,6 +1389,64 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
             }
             break;
           }
+          case 'liet_hoa_bao_phu': {
+            // Liệt Hỏa Bạo Phù — blazing explosive crimson-amber Daoist burst talisman
+            drawBackdrop(ctx, t, '239, 68, 68', '#fed7aa', 8);
+            const bob = Math.round(Math.sin(t * 4));
+            px(ctx, 10, 6 + bob, 15, 21, '#450a0a');
+            px(ctx, 11, 7 + bob, 13, 19, '#dc2626');
+            px(ctx, 13, 9 + bob, 9, 15, '#f97316');
+            px(ctx, 15, 11 + bob, 5, 9, '#fef08a');
+            px(ctx, 16, 13 + bob, 3, 5, '#991b1b');
+            for (let k = 0; k < 4; k++) {
+              const ang = t * 3.4 + (k * Math.PI) / 2;
+              px(ctx, Math.round(17 + Math.cos(ang) * 10), Math.round(16 + Math.sin(ang) * 10), 2, 2, '#fde047');
+            }
+            break;
+          }
+          case 'thanh_tam_tinh_hoa_chu': {
+            // Thanh Tâm Tĩnh Hỏa Chú — jade-cerulean frost-lotus fire-ward Daoist talisman
+            drawBackdrop(ctx, t, '56, 189, 248', '#a5f3fc', 8);
+            const bob = Math.round(Math.sin(t * 3.4));
+            px(ctx, 11, 6 + bob, 13, 21, '#083344');
+            px(ctx, 12, 7 + bob, 11, 19, '#0e7490');
+            px(ctx, 13, 8 + bob, 9, 17, '#38bdf8');
+            px(ctx, 15, 10 + bob, 5, 13, '#e0f2fe');
+            px(ctx, 16, 13 + bob, 3, 7, '#0f766e');
+            px(ctx, 12, 7 + bob, 11, 1, '#5eead4');
+            px(ctx, 12, 25 + bob, 11, 1, '#5eead4');
+            for (let k = 0; k < 4; k++) {
+              const ang = t * 2.5 + (k * Math.PI) / 2;
+              px(ctx, Math.round(17 + Math.cos(ang) * 10), Math.round(16 + Math.sin(ang) * 10), 2, 2, '#bae6fd');
+            }
+            break;
+          }
+          case 'binh_dan_sa_tran_hoa': {
+            // Bình Đan Sa Trấn Hỏa — blue-and-white Daoist porcelain gourd-vial sealed with crimson cinnabar
+            drawBackdrop(ctx, t, '125, 211, 252', '#bae6fd', 7);
+            const bob = Math.round(Math.sin(t * 3));
+            px(ctx, 14, 7 + bob, 7, 3, '#991b1b');
+            px(ctx, 15, 10 + bob, 5, 3, '#e0f2fe');
+            px(ctx, 11, 13 + bob, 13, 13, '#0c4a6e');
+            px(ctx, 12, 14 + bob, 11, 11, '#38bdf8');
+            px(ctx, 13, 15 + bob, 9, 9, '#e0f2fe');
+            px(ctx, 15, 17 + bob, 5, 5, '#dc2626');
+            px(ctx, 16, 18 + bob, 3, 3, '#fca5a5');
+            break;
+          }
+          case 'thu_tuyet_menh_khac_minh': {
+            // Thư Tuyệt Mệnh của Khắc Minh — blood-stained golden silk scroll letter
+            drawBackdrop(ctx, t, '253, 224, 71', '#fef08a', 6);
+            const bob = Math.round(Math.sin(t * 2.8));
+            px(ctx, 8, 9 + bob, 19, 16, '#713f12');
+            px(ctx, 9, 10 + bob, 17, 14, '#fef3c7');
+            px(ctx, 11, 12 + bob, 12, 1, '#451a03');
+            px(ctx, 11, 15 + bob, 10, 1, '#451a03');
+            px(ctx, 11, 18 + bob, 11, 1, '#451a03');
+            px(ctx, 21, 19 + bob, 3, 3, '#991b1b');
+            px(ctx, 10, 21 + bob, 7, 1, '#78350f');
+            break;
+          }
           case 'tan_tro_manh_ba':
             drawBossSoulAsh(ctx, t, '74, 222, 128', '#22c55e', '#4ade80', '#dcfce7');
             break;
@@ -1400,6 +1483,46 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
           case 'hat_giong_co_thu':
             drawHatGiongCoThu(ctx, t);
             break;
+          case 'linh_chau_hoan_cot': {
+            // Linh Châu Hoán Cốt — luminous iridescent jade-gold pearl hovering above a golden lotus pedestal
+            drawBackdrop(ctx, t, '94, 234, 212', '#5eead4', 10);
+            const bob = Math.round(Math.sin(t * 3.0) * 1.1);
+            // Dark-gold carved lotus saucer beneath pearl
+            px(ctx, 10, 24, 15, 3, '#5c3c14');
+            px(ctx, 12, 23, 11, 2, '#c9973e');
+            px(ctx, 14, 22, 7, 1, '#fde68a');
+            // Luminous jade-gold sphere
+            px(ctx, 12, 8 + bob, 11, 13, '#0f4c5c');
+            px(ctx, 11, 10 + bob, 13, 9, '#0f766e');
+            px(ctx, 12, 9 + bob, 11, 11, '#14b8a6');
+            px(ctx, 13, 10 + bob, 9, 9, '#5eead4');
+            px(ctx, 14, 11 + bob, 6, 6, '#ccfbf1');
+            px(ctx, 14, 11 + bob, 3, 3, '#ffffff');
+            // Orbiting golden rebirth sparks
+            const ox1 = 17 + Math.round(Math.cos(t * 3.2) * 9);
+            const oy1 = 14 + Math.round(Math.sin(t * 3.2) * 6);
+            px(ctx, ox1, oy1, 2, 2, '#fde047');
+            px(ctx, 17 - (ox1 - 17), 14 - (oy1 - 14), 1, 2, '#fef08a');
+            break;
+          }
+          case 'manh_khac_phu': {
+            // Mảnh Khắc Phù — engraved ancient golden-jade talisman tablet fragment with glowing runes
+            drawBackdrop(ctx, t, '245, 199, 98', '#fde047', 9);
+            const bob = Math.round(Math.sin(t * 2.8) * 0.9);
+            px(ctx, 10, 6 + bob, 15, 22, '#2b1b0c');
+            px(ctx, 11, 7 + bob, 13, 20, '#8f6224');
+            px(ctx, 12, 8 + bob, 11, 18, '#c9973e');
+            px(ctx, 13, 9 + bob, 9, 16, '#133c3a');
+            // Jagged chipped corner for relic feel
+            px(ctx, 21, 6 + bob, 4, 5, '#0c0910');
+            px(ctx, 20, 8 + bob, 2, 2, '#fde68a');
+            // Glowing carved Daoist sigil strokes
+            px(ctx, 17, 10 + bob, 1, 13, '#fef08a');
+            px(ctx, 14, 13 + bob, 7, 1, '#5eead4');
+            px(ctx, 15, 17 + bob, 5, 1, '#fde047');
+            px(ctx, 14, 21 + bob, 7, 1, '#5eead4');
+            break;
+          }
           case 'phep_thuat_locked':
             drawLockedSeal(ctx, t, 'magic');
             break;

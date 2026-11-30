@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  getDynamicMusicianDialogues,
   getDynamicMusicianGreeting,
   JUKEBOX_TRACKS,
   MUSICIAN_SHOP_ITEMS,
@@ -11,12 +10,13 @@ import {
 import { InventoryState, RingId, SpellId, WorldState } from '../game/types';
 import { ItemPreviewCanvas } from './ItemPreviewCanvas';
 
-type MusicianTab = 'jukebox' | 'shop' | 'dialogue';
+type MusicianTab = 'jukebox' | 'shop';
 
 interface NpcMusicianModalProps {
   inventory: InventoryState;
   jukeboxTrack: string | null;
   worldState?: WorldState;
+  onStartDialogue: () => void;
   onBuyGood: (itemId: MusicianShopItem['id']) => boolean;
   onSelectTrack: (trackId: string | null) => void;
   onClose: () => void;
@@ -26,12 +26,12 @@ export const NpcMusicianModal: React.FC<NpcMusicianModalProps> = ({
   inventory,
   jukeboxTrack,
   worldState,
+  onStartDialogue,
   onBuyGood,
   onSelectTrack,
   onClose,
 }) => {
   const [activeTab, setActiveTab] = useState<MusicianTab>('jukebox');
-  const [selectedDialogueIndex, setSelectedDialogueIndex] = useState<number>(0);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -48,9 +48,6 @@ export const NpcMusicianModal: React.FC<NpcMusicianModalProps> = ({
   const currentTrackEntry = jukeboxTrack
     ? JUKEBOX_TRACKS.find((t) => t.trackId === jukeboxTrack) ?? null
     : null;
-  const dialogueEntries = getDynamicMusicianDialogues(worldState);
-  const safeDialogueIndex = selectedDialogueIndex % Math.max(1, dialogueEntries.length);
-  const activeDialogue = dialogueEntries[safeDialogueIndex] ?? dialogueEntries[0];
   const dynamicGreeting = getDynamicMusicianGreeting(worldState);
 
   return (
@@ -119,14 +116,11 @@ export const NpcMusicianModal: React.FC<NpcMusicianModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab('dialogue')}
-                className={`px-3.5 py-1.5 border text-xs font-display font-bold tracking-wider cursor-pointer transition-colors ${
-                  activeTab === 'dialogue'
-                    ? 'bg-[#1a524c] border-[#78f2df] text-[#f0fffd]'
-                    : 'bg-[#111f20] border-[#2e4f4b] text-[#9ec2bc] hover:text-[#e0f5f2]'
-                }`}
+                onClick={onStartDialogue}
+                data-testid="musician-talk-btn"
+                className="px-3.5 py-1.5 border text-xs font-display font-bold tracking-wider cursor-pointer transition-colors bg-[#111f20] border-[#4f968c] text-[#b8f2ea] hover:bg-[#1a524c] hover:border-[#78f2df] hover:text-[#f0fffd]"
               >
-                Đàm Đạo Giai Thoại
+                Trò Chuyện
               </button>
             </div>
             <div className="flex items-center gap-2 text-xs">
@@ -291,46 +285,6 @@ export const NpcMusicianModal: React.FC<NpcMusicianModalProps> = ({
             </div>
           )}
 
-          {/* TAB 3: ĐÀM ĐẠO GIAI THOẠI */}
-          {activeTab === 'dialogue' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="flex flex-col gap-2">
-                {dialogueEntries.map((entry, idx) => {
-                  const isActive = idx === safeDialogueIndex;
-                  return (
-                    <button
-                      key={entry.title}
-                      type="button"
-                      onClick={() => setSelectedDialogueIndex(idx)}
-                      className={`text-left px-3 py-2.5 border text-xs font-display font-bold tracking-wide cursor-pointer transition-colors ${
-                        isActive
-                          ? 'bg-[#19403d] border-[#78f2df] text-[#f2fffd]'
-                          : 'bg-[#101c1d] border-[#2e524e] text-[#a3c7c1] hover:border-[#4c8780]'
-                      }`}
-                    >
-                      {entry.title}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="md:col-span-2 p-4 bg-[#0e1b1c] border border-[#3e7069] flex flex-col justify-between gap-4">
-                <div>
-                  <div className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#76e6d4]">
-                    LỜI KỂ CỦA MẠC THANH ÂM
-                  </div>
-                  <h3 className="font-display font-bold text-lg text-[#edfaf7] mt-1">
-                    {activeDialogue.title}
-                  </h3>
-                  <p className="text-sm text-[#d4eae6] leading-relaxed mt-3 italic">
-                    &ldquo;{activeDialogue.text}&rdquo;
-                  </p>
-                </div>
-                <div className="text-[11px] text-[#7fa8a1] border-t border-[#294a45] pt-2.5">
-                  Lão nhạc sư khẽ gõ nhẹ lên thanh đá ngọc, một nốt trầm ngân vang khắp gian đền.
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Bottom Bamboo Scroll Roller */}

@@ -8,6 +8,7 @@ import {
   GOURD_UPGRADE_ITEM_DEFINITIONS,
   HERB_DEFINITIONS,
   HERB_ORDER,
+  MAX_SPELL_SLOTS,
   MAX_UPGRADE_LEVEL,
   SHRINE_LOCATIONS,
   SPELL_DEFINITIONS,
@@ -27,6 +28,7 @@ import {
   getSpellSlotLimit,
   isConsumableRecipeUnlocked,
   isHerbInfusionUnlocked,
+  meetsSpellRequirements,
   syncEquippedSpells,
 } from '../game/rules';
 import {
@@ -62,6 +64,7 @@ interface ShrineModalProps {
   onTravel: (locationId: ShrineLocationId) => boolean;
   onEquipSpell?: (spellId: SpellId) => boolean;
   onUnequipSpell?: (spellId: SpellId) => boolean;
+  onUpgradeSpellSlot?: () => boolean;
   onLockedMagic: () => void;
   onForgeWeapon: (weaponId?: WeaponId) => boolean;
   onForgeArmor: (armorId?: ArmorId) => boolean;
@@ -82,6 +85,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   onTravel,
   onEquipSpell,
   onUnequipSpell,
+  onUpgradeSpellSlot,
   onLockedMagic,
   onForgeWeapon,
   onForgeArmor,
@@ -185,7 +189,12 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
       ? ARMOR_UPGRADE_TIERS[activeForgeArmorLevel + 1]
       : null;
 
-  const currentStatSheet = getCharacterStatSheet(inventory.attributes, equippedWeaponLevel);
+  const spellSlotUpgrades = inventory.spellSlotUpgrades ?? 0;
+  const currentStatSheet = getCharacterStatSheet(
+    inventory.attributes,
+    equippedWeaponLevel,
+    spellSlotUpgrades,
+  );
   const previewAttributes = hoveredStat
     ? {
         ...inventory.attributes,
@@ -194,7 +203,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
       }
     : null;
   const previewStatSheet = previewAttributes
-    ? getCharacterStatSheet(previewAttributes, equippedWeaponLevel)
+    ? getCharacterStatSheet(previewAttributes, equippedWeaponLevel, spellSlotUpgrades)
     : null;
 
   const levelUpCost = getLevelUpCost(inventory.attributes.level);
@@ -202,12 +211,13 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   const ownedSpellsList = SPELL_ORDER.filter((id) =>
     (inventory.ownedSpells ?? (inventory.hasBuaHoaNguc ? ['bua_hoa_nguc'] : [])).includes(id),
   );
-  const spellSlotLimit = getSpellSlotLimit(inventory.attributes.intelligence);
+  const spellSlotLimit = getSpellSlotLimit(inventory.attributes.intelligence, spellSlotUpgrades);
   const syncedSpells = syncEquippedSpells({
     ownedSpells: ownedSpellsList,
     equippedSpells: inventory.equippedSpells,
     equippedSpell: inventory.equippedSpell,
     intelligence: inventory.attributes.intelligence,
+    spellSlotUpgrades,
   });
   const equippedSpellsList = syncedSpells.equippedSpells;
   const equippedSpellId: SpellId | null = syncedSpells.equippedSpell;
@@ -701,6 +711,17 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                                 previewStatSheet.maxMana !== currentStatSheet.maxMana,
                             },
                             {
+                              label: 'Hồi Linh Lực',
+                              curr: `${currentStatSheet.linhLucRegenPerSec.toFixed(1)}/s`,
+                              next: previewStatSheet
+                                ? `${previewStatSheet.linhLucRegenPerSec.toFixed(1)}/s`
+                                : null,
+                              changed:
+                                previewStatSheet !== null &&
+                                previewStatSheet.linhLucRegenPerSec !==
+                                  currentStatSheet.linhLucRegenPerSec,
+                            },
+                            {
                               label: 'Công Lực Vật Lý',
                               curr: `${currentStatSheet.physicalAttack}`,
                               next: previewStatSheet ? `${previewStatSheet.physicalAttack}` : null,
@@ -733,9 +754,11 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                                 previewStatSheet.spellAttack !== currentStatSheet.spellAttack,
                             },
                             {
-                              label: 'Ô Phép Thuật (INT)',
-                              curr: `${currentStatSheet.spellSlots} Ô`,
-                              next: previewStatSheet ? `${previewStatSheet.spellSlots} Ô` : null,
+                              label: 'Ô Phép Thuật (Linh Căn)',
+                              curr: `${currentStatSheet.spellSlots}/${MAX_SPELL_SLOTS} Ô`,
+                              next: previewStatSheet
+                                ? `${previewStatSheet.spellSlots}/${MAX_SPELL_SLOTS} Ô`
+                                : null,
                               changed:
                                 previewStatSheet !== null &&
                                 previewStatSheet.spellSlots !== currentStatSheet.spellSlots,
@@ -893,9 +916,24 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                     </div>
                     <p className="text-xs text-[#bfa98c]">
                       <span className="font-mono-num text-[#ffe08a]">[3]</span> Thi Triển Phép ·{' '}
-                      <span className="font-mono-num text-[#ffe08a]">[4]</span> Đổi Phép · Mốc Trí Tuệ INT: 14→2 · 18→3 · 22→4 Ô.
+                      <span className="font-mono-num text-[#ffe08a]">[4]</span> Đổi Phép · Mốc Linh Căn: 14→2 · 18→3 · 22→4 · 26→5 · 30→6 · 35→7 · 40→8 Ô.
                     </p>
                   </div>
+
+                  {(inventory.manhKhacPhu ?? 0) > 0 && spellSlotLimit < MAX_SPELL_SLOTS && onUpgradeSpellSlot && (
+                    <div className="p-2.5 bg-[#241b0f] border border-[#e6be5c] flex items-center justify-between gap-2">
+                      <span className="text-xs text-[#fde68a]">
+                        Đang giữ <strong className="font-mono-num">{inventory.manhKhacPhu}x Mảnh Khắc Phù</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={onUpgradeSpellSlot}
+                        className="px-3 py-1 bg-[#14532d] hover:bg-[#166534] border border-[#86efac] text-xs font-display font-bold text-[#ecfdf5] cursor-pointer whitespace-nowrap"
+                      >
+                        Khai Ấn Mở +1 Ô Phép
+                      </button>
+                    </div>
+                  )}
 
                   <div className="flex flex-col gap-2.5">
                     {ownedSpellsList.map((sid) => {
@@ -903,24 +941,40 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                       const isActive = equippedSpellId === sid;
                       const inSlot = equippedSpellsList.includes(sid);
                       const slotNum = equippedSpellsList.indexOf(sid) + 1;
+                      const spellReq = meetsSpellRequirements(sid, inventory.attributes);
                       return (
                         <div
                           key={sid}
                           className={`p-3.5 border flex flex-col gap-2 ${
-                            isActive
-                              ? 'bg-[#21130e] border-2 border-[#d96932]'
-                              : inSlot
-                                ? 'bg-[#1c120e] border-[#a3592f]'
-                                : 'bg-[#17110e] border-[#59402e]'
+                            !spellReq.ok
+                              ? 'bg-[#211011] border-[#b91c1c]'
+                              : isActive
+                                ? 'bg-[#21130e] border-2 border-[#d96932]'
+                                : inSlot
+                                  ? 'bg-[#1c120e] border-[#a3592f]'
+                                  : 'bg-[#17110e] border-[#59402e]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
-                              <div
-                                className="font-display font-bold text-sm"
-                                style={{ color: sdef.accent }}
-                              >
-                                {sdef.name}
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div
+                                  className="font-display font-bold text-sm"
+                                  style={{ color: sdef.accent }}
+                                >
+                                  {sdef.name}
+                                </div>
+                                {sdef.reqInt > 0 && (
+                                  <span
+                                    className={`font-mono-num text-[10px] font-bold ${
+                                      spellReq.ok ? 'text-[#9ce0ad]' : 'text-[#ff6b6b]'
+                                    }`}
+                                  >
+                                    {spellReq.ok
+                                      ? `YC LC ${sdef.reqInt}`
+                                      : `Chưa Đủ LC (${inventory.attributes.intelligence}/${sdef.reqInt})`}
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[11px] text-[#d6b898] mt-0.5">
                                 {sdef.school} · {sdef.description}

@@ -17,7 +17,9 @@ export type BgmTrackId =
   | 'boss_mac_thanh_am_p2'
   | 'act2_rung_thieng'
   | 'boss_chu_xich_viem'
-  | 'boss_moc_vuong';
+  | 'boss_moc_vuong'
+  | 'act2_mo_co'
+  | 'boss_ly_thiet_y';
 
 export type BgmMode = BgmTrackId | 'ambient' | 'boss' | 'boss_phase2' | 'boss_moc_vuong_p2';
 
@@ -189,6 +191,26 @@ const TRACK_CONFIGS: Record<Exclude<BgmTrackId, 'none'>, TrackConfig> = {
     windFreq: 200,
     targetGain: 0.96,
     fadeSec: 0.9,
+  },
+  // 15. Hầm Mộ Bí Mật 4B — Mộ Cổ Tướng Quân – Hầm Tro Ngàn Năm: solemn subterranean Trống Đồng & Sáo Trúc
+  act2_mo_co: {
+    bpm: 74,
+    stepsPerBar: 16,
+    droneFreqs: [65.41, 98.0, 130.81, 196.0], // C2, G2, C3, G3 deep subterranean bronze tomb resonance
+    windGain: 0.028,
+    windFreq: 165,
+    targetGain: 0.86,
+    fadeSec: 1.5,
+  },
+  // 16. Tiểu Trùm Mộ Cổ — Hắc Giáp Cấm Vệ Lý Thiết Y: heavy molten-iron imperial drums & bronze gong duel
+  boss_ly_thiet_y: {
+    bpm: 136,
+    stepsPerBar: 16,
+    droneFreqs: [65.41, 98.0, 130.81, 155.56], // C minor iron vanguard majesty
+    windGain: 0.038,
+    windFreq: 215,
+    targetGain: 0.95,
+    fadeSec: 0.85,
   },
 };
 
@@ -1002,6 +1024,57 @@ export class SoundEngine {
       }
       if ((step === 8 || step === 24) && bar % 2 === 1) {
         this.triggerSaoTruc(bus, step === 8 ? 587.33 : 523.25, now, 0.088, 1.15);
+      }
+      return;
+    }
+
+    if (track === 'act2_mo_co') {
+      // 15. Mộ Cổ Tướng Quân — Hầm Tro Ngàn Năm: solemn subterranean Trống Đồng & echoing Sáo Trúc
+      // C minor pentatonic: C4=261.63, Eb4=311.13, F4=349.23, G4=392.00, Bb4=466.16, C5=523.25
+      const tombFlute = [
+        392.0, 0, 0, 0, 0, 0, 349.23, 0, 311.13, 0, 0, 0, 261.63, 0, 0, 0,
+        392.0, 0, 0, 0, 466.16, 0, 523.25, 0, 466.16, 0, 392.0, 0, 349.23, 0, 0, 0,
+      ];
+      // Solemn ritual Trống Đồng (ancient bronze drum) low resonant beats
+      if (step === 0 || step === 8 || step === 16 || step === 24) {
+        this.triggerTrongTran(bus, now, step % 16 === 0 ? 0.72 : 0.46, step % 16 === 0 ? 52 : 64);
+      }
+      if (step === 0 || step === 16) {
+        this.triggerChiengDong(bus, step === 0 ? 130.81 : 155.56, now, 0.11, 3.6);
+      }
+      // Subterranean Sáo Trúc flute echoing through stone corridors
+      const fluteNote = tombFlute[step];
+      if (fluteNote > 0 && (bar % 2 === 0 || step < 16)) {
+        this.triggerSaoTruc(bus, fluteNote, now, 0.086, 1.55);
+      }
+      // Sparse deep Đàn Tranh bronze-string accent
+      if ((step === 6 || step === 22) && bar % 2 === 1) {
+        this.triggerDanTranh(bus, step === 6 ? 261.63 : 311.13, now, 0.052, 1.4);
+      }
+      return;
+    }
+
+    if (track === 'boss_ly_thiet_y') {
+      // 16. Hắc Giáp Cấm Vệ Lý Thiết Y: heavy iron-shield vanguard drums, bronze gong & fierce flute/lute
+      const guardRiff = [
+        261.63, 0, 311.13, 0, 392.0, 349.23, 311.13, 0,
+        261.63, 0, 466.16, 0, 392.0, 349.23, 311.13, 261.63,
+        311.13, 0, 392.0, 0, 523.25, 466.16, 392.0, 0,
+        349.23, 0, 311.13, 0, 261.63, 0, 196.0, 0,
+      ];
+      if (step % 4 === 0 || step === 14 || step === 30) {
+        this.triggerTrongTran(bus, now, step % 8 === 0 ? 0.96 : 0.68, step % 8 === 0 ? 48 : 66);
+      }
+      if (step === 0 || step === 16) {
+        this.triggerChiengDong(bus, step === 0 ? 130.81 : 146.83, now, 0.165, 2.8);
+        this.triggerBrassSwell(bus, step === 0 ? 130.81 : 155.56, now, 0.135, 1.4);
+      }
+      const rNote = guardRiff[step];
+      if (rNote > 0) {
+        this.triggerDanNguyet(bus, rNote, now, 0.095, 0.44);
+      }
+      if ((step === 0 || step === 12 || step === 20) && bar % 2 === 1) {
+        this.triggerSaoTruc(bus, step === 0 ? 523.25 : step === 12 ? 466.16 : 392.0, now, 0.088, 1.0);
       }
     }
   }
@@ -2696,5 +2769,41 @@ export class SoundEngine {
     this.triggerDanDa(g, 587.33, now, 0.24, 1.4);
     this.triggerDanDa(g, 880.0, now + 0.04, 0.2, 1.5);
     this.triggerChiengDong(g, 293.66, now, 0.16, 1.8);
+  }
+
+  public playBronzeBellChime() {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const master = this.getMasterOut(ctx);
+
+    // Deep cracked bronze temple bell: fundamental + slightly detuned inharmonic partials
+    const partials: Array<{ freq: number; gain: number; decay: number }> = [
+      { freq: 146.83, gain: 0.28, decay: 3.4 },
+      { freq: 293.66, gain: 0.17, decay: 2.6 },
+      { freq: 418.2, gain: 0.12, decay: 1.9 },
+      { freq: 651.5, gain: 0.08, decay: 1.3 },
+      { freq: 988.4, gain: 0.05, decay: 0.75 },
+    ];
+    for (const p of partials) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(p.freq, now);
+      osc.frequency.exponentialRampToValueAtTime(p.freq * 0.992, now + p.decay);
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(p.gain, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + p.decay);
+      osc.connect(gain);
+      gain.connect(master);
+      osc.start(now);
+      osc.stop(now + p.decay + 0.05);
+    }
+
+    // Metallic strike transient
+    const g = ctx.createGain();
+    g.gain.value = 1.0;
+    g.connect(master);
+    this.triggerChiengDong(g, 196.0, now, 0.22, 3.0);
   }
 }

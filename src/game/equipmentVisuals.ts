@@ -301,6 +301,41 @@ export const EQUIPMENT_VISUALS: {
       rigPivotX: 11,
       rigPivotY: 3,
     },
+    truong_thuong_thiet_hoa: {
+      id: 'truong_thuong_thiet_hoa',
+      palette: {
+        outline: '#140806',
+        steelSpine: '#5c1f14',
+        steelEdge: '#fb923c',
+        steelEdgeUpgraded: '#fde047',
+        steelGlint: '#fff7ed',
+        bloodVeinDark: '#7c2d12',
+        bloodVeinBright: '#ef4444',
+        bloodVeinUpgraded: '#fbbf24',
+        tsubaDark: '#26140c',
+        tsubaBase: '#7c3a1d',
+        tsubaHi: '#f59e0b',
+        hiltCrimson: '#991b1b',
+        hiltDark: '#1c0c09',
+        pommelBase: '#b45309',
+        pommelHi: '#fde047',
+        tasselDark: '#7f1d1d',
+        tasselBase: '#dc2626',
+        tasselHi: '#fb923c',
+        glowRgb: '249, 115, 22',
+        glowRgbUpgraded: '253, 224, 71',
+      },
+      // Blazing red-hot imperial Xích Long dragon spear (Trường Thương Thiết Hỏa – Xích Long)
+      rigRows: [
+        '                               kWWw     ',
+        '      g                      kWWVVWWwk  ',
+        '  pHrhGyGGGGGGGGGGGGGGGGGGGyKVVVVVVVWWwk',
+        '  tT  g                      kWWVVWWwk  ',
+        ' tTT                           kWWw     ',
+      ],
+      rigPivotX: 12,
+      rigPivotY: 2,
+    },
     // === 10 BINH KHÍ CỔ TRUYỀN ĐẠI VIỆT ===
     truong_con_go_lim: {
       id: 'truong_con_go_lim',
@@ -1539,6 +1574,53 @@ export const EQUIPMENT_VISUALS: {
         accentHex: '#f472b6',
       },
     },
+    giap_cam_ve_thiet_hoa: {
+      id: 'giap_cam_ve_thiet_hoa',
+      silhouette: 'heavy_plate',
+      headgearStyle: 'horned_helm',
+      bulkWidthBonus: 1.45,
+      hasBroadPauldrons: true,
+      hasIronGreaves: true,
+      hasTatteredHem: true,
+      hasChestCrest: true,
+      palette: {
+        // Red-hot charred imperial tomb guard heavy plate armor (Lý Thiết Y)
+        bodyDark: '#120a0a',
+        bodyBase: '#27191a',
+        bodyMid: '#3f2626',
+        bodyHi: '#6b3b34',
+        bodySpec: '#fca5a5',
+        legDark: '#110909',
+        legBase: '#231616',
+        legHi: '#422826',
+        guardDark: '#170a08',
+        guardBase: '#331c1a',
+        guardHi: '#66342a',
+        guardSpec: '#fdba74',
+        pauldronDark: '#1a0b09',
+        pauldronBase: '#451d17',
+        pauldronHi: '#8c3420',
+        pauldronSpec: '#fde047',
+        bootBase: '#1a0f0e',
+        bootHi: '#45241e',
+        trimDark: '#7c2d12',
+        trimBase: '#ea580c',
+        trimHi: '#fde047',
+        // Smoldering crimson imperial guard mantle
+        scarfDark: '#2a0909',
+        scarfBase: '#7f1d1d',
+        scarfHi: '#dc2626',
+        ribbonHi: '#fb923c',
+        // Blazing black-iron imperial horned war helm
+        helmDark: '#140a0a',
+        helmBase: '#2e1b1b',
+        helmHi: '#6b2c23',
+        helmSpec: '#fbbf24',
+        glowRgb: '234, 88, 12',
+        glowRgbUpgraded: '253, 224, 71',
+        accentHex: '#fb923c',
+      },
+    },
   },
   ranged: {
     sung_hoa_mai: {
@@ -2315,8 +2397,8 @@ export function renderWeaponSprite(
     return;
   }
 
-  if (weaponId === 'truong_thuong_bach_dang') {
-    // Extra-long Bach Dang steel war spear with vivid crimson horsehair tassel
+  if (weaponId === 'truong_thuong_bach_dang' || weaponId === 'truong_thuong_thiet_hoa') {
+    // Extra-long imperial war spear (Bạch Đằng / Xích Long Thiết Hỏa) with vivid crimson horsehair tassel
     for (let i = 0; i < 21; i++) {
       const sx = 3 + i;
       const sy = 31 - i + bob;
