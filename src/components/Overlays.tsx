@@ -64,12 +64,24 @@ export const GuideModal: React.FC<GuideModalProps> = ({ onClose }) => {
 };
 
 interface PauseModalProps {
+  isMemoryRematch?: boolean;
+  memoryBossName?: string | null;
   onResume: () => void;
+  onRetryMemoryRematch?: () => void;
+  onExitMemoryRematch?: () => void;
   onRestart: () => void;
   onTitle: () => void;
 }
 
-export const PauseModal: React.FC<PauseModalProps> = ({ onResume, onRestart, onTitle }) => (
+export const PauseModal: React.FC<PauseModalProps> = ({
+  isMemoryRematch = false,
+  memoryBossName,
+  onResume,
+  onRetryMemoryRematch,
+  onExitMemoryRematch,
+  onRestart,
+  onTitle,
+}) => (
   <div
     className="fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-4 bg-[#080607]/80"
     role="dialog"
@@ -80,7 +92,11 @@ export const PauseModal: React.FC<PauseModalProps> = ({ onResume, onRestart, onT
       <h2 className="font-display font-bold text-2xl tracking-[0.14em] text-[#f2e2c9] mb-1">
         TẠM DỪNG
       </h2>
-      <p className="text-xs text-[#b5a289] mb-5 sm:mb-6">Điện Phán Xét &amp; Đáy Sông Vong Xuyên</p>
+      <p className="text-xs text-[#b5a289] mb-5 sm:mb-6">
+        {isMemoryRematch
+          ? `Ký Ức Chiến · ${memoryBossName ?? 'Tái Đấu Trùm'}`
+          : 'Huyết Lệ Nam Thiên'}
+      </p>
       <div className="flex flex-col gap-2.5">
         <button
           type="button"
@@ -89,24 +105,113 @@ export const PauseModal: React.FC<PauseModalProps> = ({ onResume, onRestart, onT
         >
           Tiếp Tục Chiến Đấu
         </button>
-        <button
-          type="button"
-          onClick={onRestart}
-          className="w-full min-h-[44px] py-2.5 bg-[#211a14] hover:bg-[#30251c] border border-[#6e5236] text-sm font-semibold text-[#e8d9c3] cursor-pointer"
-        >
-          Chơi Lại Từ Đầu
-        </button>
-        <button
-          type="button"
-          onClick={onTitle}
-          className="w-full min-h-[44px] py-2.5 bg-[#17120e] hover:bg-[#241c16] border border-[#4a392c] text-xs font-semibold text-[#bda88d] cursor-pointer"
-        >
-          Về Màn Hình Chính
-        </button>
+        {isMemoryRematch ? (
+          <>
+            {onRetryMemoryRematch && (
+              <button
+                type="button"
+                onClick={onRetryMemoryRematch}
+                className="w-full min-h-[44px] py-2.5 bg-[#261a12] hover:bg-[#382519] border border-[#a87e44] text-sm font-semibold text-[#f5dfb3] cursor-pointer"
+              >
+                Tái Chiến Ngay
+              </button>
+            )}
+            {onExitMemoryRematch && (
+              <button
+                type="button"
+                onClick={onExitMemoryRematch}
+                className="w-full min-h-[44px] py-2.5 bg-[#1a1310] hover:bg-[#291e18] border border-[#6e5236] text-xs font-display font-bold tracking-wider text-[#e8d9c3] cursor-pointer"
+              >
+                Thoát Ký Ức (Trở Về Lư Hương)
+              </button>
+            )}
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={onRestart}
+              className="w-full min-h-[44px] py-2.5 bg-[#211a14] hover:bg-[#30251c] border border-[#6e5236] text-sm font-semibold text-[#e8d9c3] cursor-pointer"
+            >
+              Chơi Lại Từ Đầu
+            </button>
+            <button
+              type="button"
+              onClick={onTitle}
+              className="w-full min-h-[44px] py-2.5 bg-[#17120e] hover:bg-[#241c16] border border-[#4a392c] text-xs font-semibold text-[#bda88d] cursor-pointer"
+            >
+              Về Màn Hình Chính
+            </button>
+          </>
+        )}
       </div>
     </div>
   </div>
 );
+
+interface MemoryOutcomeModalProps {
+  kind: 'memory_victory' | 'memory_defeat';
+  bossName: string;
+  onRetry: () => void;
+  onReturnToShrine: () => void;
+}
+
+export const MemoryOutcomeModal: React.FC<MemoryOutcomeModalProps> = ({
+  kind,
+  bossName,
+  onRetry,
+  onReturnToShrine,
+}) => {
+  const isVictory = kind === 'memory_victory';
+  return (
+    <div
+      className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[#070406]/86"
+      role="dialog"
+      aria-modal="true"
+      data-testid={isVictory ? 'memory-victory-modal' : 'memory-defeat-modal'}
+      aria-label={isVictory ? 'Chiến Thắng Ký Ức' : 'Ký Ức Tan Vỡ'}
+    >
+      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto mobile-modal-scroll bamboo-scroll-bg pixel-frame p-6 sm:p-7 text-center border-2 border-[#a87e44]">
+        <div className="text-[11px] font-display font-bold tracking-[0.26em] uppercase text-[#c7a879] mb-2">
+          KÝ ỨC CHIẾN · TÁI ĐẤU TRÙM
+        </div>
+        <h2
+          className={`font-display font-extrabold text-2xl sm:text-3xl tracking-[0.14em] mb-2 ${
+            isVictory ? 'text-[#f5c762]' : 'text-[#e03540]'
+          }`}
+          style={{ textShadow: '0 3px 0 #120608' }}
+        >
+          {isVictory ? 'CHIẾN THẮNG KÝ ỨC' : 'KÝ ỨC TAN VỠ'}
+        </h2>
+        <div className="font-display font-bold text-sm tracking-[0.08em] text-[#f5e7d0] mb-3">
+          {bossName}
+        </div>
+        <p className="text-xs text-[#c7b397] mb-6 leading-relaxed">
+          {isVictory
+            ? 'Tâm ma trong hồi ức đã bị khuất phục hoàn toàn. Mọi Hồn Phách, vật phẩm và tiến độ hành trình chính vẫn nguyên vẹn bên Lư Hương.'
+            : 'Ảo ảnh ký ức tạm thời khép lại. Bạn không mất Hồn Phách và mọi trang bị, đan dược vẫn được giữ nguyên vẹn.'}
+        </p>
+
+        <div className="flex flex-col gap-2.5">
+          <button
+            type="button"
+            onClick={onRetry}
+            className="w-full min-h-[44px] py-2.5 bg-[#7a161e] hover:bg-[#961c26] border border-[#e0b865] text-sm font-display font-bold tracking-wider text-[#fff2dc] cursor-pointer"
+          >
+            Tái Chiến
+          </button>
+          <button
+            type="button"
+            onClick={onReturnToShrine}
+            className="w-full min-h-[44px] py-2.5 bg-[#1c1510] hover:bg-[#2b2018] border border-[#7c5b34] text-sm font-display font-semibold tracking-wider text-[#f0dec2] cursor-pointer"
+          >
+            Trở Về Lư Hương
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
 
 interface OutcomeModalProps {
   kind: 'gameover' | 'victory';

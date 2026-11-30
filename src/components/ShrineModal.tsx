@@ -36,6 +36,7 @@ import {
   ConsumableId,
   HerbId,
   InventoryState,
+  MemoryBossId,
   ShrineLocationId,
   SpellId,
   StatKey,
@@ -43,6 +44,68 @@ import {
   WeaponId,
 } from '../game/types';
 import { ItemPreviewCanvas } from './ItemPreviewCanvas';
+
+const MEMORY_BOSS_LIST: Array<{
+  id: MemoryBossId;
+  name: string;
+  arenaLabel: string;
+  actLabel: string;
+}> = [
+  {
+    id: 'manh_ba',
+    name: 'Mạnh Bà (Biến Dị)',
+    arenaLabel: 'Cầu Nại Hà · Vạc Canh Vong Tình',
+    actLabel: 'Hồi I',
+  },
+  {
+    id: 'huyet_ma',
+    name: 'Huyết Mã',
+    arenaLabel: 'Huyết Hỏa Địa Ngục · Đáy Sông Lửa',
+    actLabel: 'Hồi I',
+  },
+  {
+    id: 'nguu_dau_ma_dien',
+    name: 'Ngưu Đầu – Mã Diện (Hắc Hóa)',
+    arenaLabel: 'Chân Nam Thiên Môn · Song Trùm Cuối',
+    actLabel: 'Hồi I',
+  },
+  {
+    id: 'tran_hac_thuy',
+    name: 'Đô Đốc Trần Hắc Thủy',
+    arenaLabel: 'Kênh Trầm Thủy · Đập Tràn Cổ',
+    actLabel: 'Hồi II',
+  },
+  {
+    id: 'thuy_tinh',
+    name: 'Thủy Tinh – Long Vương Sa Đọa',
+    arenaLabel: 'Đầm Lầy Bạch Đằng · Thủy Cung Sa Đọa',
+    actLabel: 'Hồi II',
+  },
+  {
+    id: 'mac_thanh_am',
+    name: 'Thạch Cầm Sư – Mạc Thanh Âm',
+    arenaLabel: 'Thạch Cầm Cổ Động · Điện Đàn Đá',
+    actLabel: 'Hồi II',
+  },
+  {
+    id: 'chu_xich_viem',
+    name: 'Hỏa Quỷ Tướng Quân – Chu Xích Viêm',
+    arenaLabel: 'Rừng Thiêng Cháy Rụi · Miếu Thần Bị Thiêu',
+    actLabel: 'Hồi II',
+  },
+  {
+    id: 'ly_thiet_y',
+    name: 'Hắc Giáp Cấm Vệ – Lý Thiết Y',
+    arenaLabel: 'Mộ Cổ Tướng Quân · Hầm Tro Ngàn Năm',
+    actLabel: 'Hồi II',
+  },
+  {
+    id: 'moc_vuong',
+    name: 'Cổ Thụ Thành Tinh – Mộc Vương Thần Mộc',
+    arenaLabel: 'Rừng Thiêng Cháy Rụi · Cổ Mộc Tế Đàn',
+    actLabel: 'Hồi II',
+  },
+];
 
 type ShrineSection =
   | null
@@ -54,7 +117,7 @@ type ShrineSection =
   | 'pha_che'
   | 'ngam_ruou'
   | 'cuong_hoa_ho_lo'
-  | 'du_lieu';
+  | 'ky_uc_chien';
 
 interface ShrineModalProps {
   inventory: InventoryState;
@@ -72,7 +135,8 @@ interface ShrineModalProps {
   onBrew: (selected: HerbId[]) => boolean;
   onUpgradeGourdCharges: () => boolean;
   onUpgradeGourdPotency: () => boolean;
-  onResetAct1: () => boolean;
+  defeatedBosses: Record<MemoryBossId, boolean>;
+  onStartMemoryRematch: (bossId: MemoryBossId) => boolean;
   onHardReset: () => boolean;
   onLeave: () => void;
 }
@@ -93,7 +157,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   onBrew,
   onUpgradeGourdCharges,
   onUpgradeGourdPotency,
-  onResetAct1,
+  defeatedBosses,
+  onStartMemoryRematch,
   onHardReset,
   onLeave,
 }) => {
@@ -101,7 +166,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   const [selectedHerbs, setSelectedHerbs] = useState<HerbId[]>(() => [...inventory.steepedHerbs]);
   const [isClosing, setIsClosing] = useState(false);
   const [lockRattleKey, setLockRattleKey] = useState(0);
-  const [confirmReset, setConfirmReset] = useState<null | 'act1' | 'hard'>(null);
+  const [confirmHardReset, setConfirmHardReset] = useState(false);
   const [hoveredStat, setHoveredStat] = useState<StatKey | null>(null);
   const [selectedForgeArmor, setSelectedForgeArmor] = useState<ArmorId>(inventory.equippedArmor);
   const [selectedTravelAct, setSelectedTravelAct] = useState<1 | 2>(
@@ -171,7 +236,6 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   const equippedWeaponId: WeaponId = inventory.equippedWeapon ?? 'huyet_linh_dao';
   const equippedWeaponDef = WEAPON_DEFINITIONS[equippedWeaponId];
   const equippedWeaponLevel = getItemUpgradeLevel(inventory, equippedWeaponId);
-  const equippedArmorLevel = getItemUpgradeLevel(inventory, inventory.equippedArmor);
   const ownedArmorsList = ARMOR_ORDER.filter((id) => inventory.ownedArmors.includes(id));
   const activeForgeArmorId: ArmorId = ownedArmorsList.includes(selectedForgeArmor)
     ? selectedForgeArmor
@@ -221,7 +285,6 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   });
   const equippedSpellsList = syncedSpells.equippedSpells;
   const equippedSpellId: SpellId | null = syncedSpells.equippedSpell;
-  const equippedSpellDef = equippedSpellId ? SPELL_DEFINITIONS[equippedSpellId] : null;
 
   const weaponOwnedMat = nextWeaponCost ? getOwnedMat(nextWeaponCost.materialId) : 0;
   const canForgeWeapon =
@@ -373,8 +436,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
                     Thay Đổi Phép Thuật
                   </span>
-                  <span className="font-mono-num text-[11px] text-[#ffaa5c] truncate max-w-[140px]">
-                    {equippedSpellsList.length}/{spellSlotLimit} Ô · {equippedSpellDef ? equippedSpellDef.name : 'Chọn Phép'}
+                  <span className="font-mono-num text-[11px] text-[#ffaa5c] whitespace-nowrap">
+                    {equippedSpellsList.length}/{spellSlotLimit} Ô
                   </span>
                 </button>
               ) : (
@@ -426,9 +489,6 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
                   Đúc Binh Khí
                 </span>
-                <span className="font-mono-num text-[11px] text-[#ff9494] whitespace-nowrap">
-                  {equippedWeaponDef.name} +{equippedWeaponLevel}
-                </span>
               </button>
 
               {/* 4. Đúc Giáp Trụ */}
@@ -446,14 +506,6 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
                   Đúc Giáp Trụ
-                </span>
-                <span className="font-mono-num text-[11px] text-[#d6be96] whitespace-nowrap">
-                  {inventory.equippedArmor === 'giap_sat_tran_nam'
-                    ? 'Trấn Nam'
-                    : inventory.equippedArmor === 'giap_vay_giao_long'
-                      ? 'Giao Long'
-                      : 'Lam Sơn'}{' '}
-                  +{equippedArmorLevel}
                 </span>
               </button>
 
@@ -523,25 +575,26 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 </span>
               </button>
 
-              {/* 6b. Đặt Lại Hồi 1 / Dữ Liệu Lưu */}
+              {/* 6b. Ký Ức Chiến (Tái Đấu Trùm) */}
               <button
                 type="button"
                 onClick={() => {
-                  setConfirmReset(null);
-                  setActiveSection((prev) => (prev === 'du_lieu' ? null : 'du_lieu'));
+                  setConfirmHardReset(false);
+                  setActiveSection((prev) => (prev === 'ky_uc_chien' ? null : 'ky_uc_chien'));
                 }}
-                aria-expanded={activeSection === 'du_lieu'}
+                aria-expanded={activeSection === 'ky_uc_chien'}
+                data-testid="shrine-memory-boss-tab"
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
-                  activeSection === 'du_lieu'
-                    ? 'bg-[#2d1c15] border-[#d9a74a] text-[#fff0cf]'
-                    : 'bg-[#17110e]/90 border-[#473526] text-[#d9c3a5] hover:border-[#9e733b] hover:bg-[#241914]'
+                  activeSection === 'ky_uc_chien'
+                    ? 'bg-[#36181a] border-[#e6b355] text-[#fff2d6]'
+                    : 'bg-[#1a1112]/92 border-[#6e3a38] text-[#f2d6be] hover:border-[#d9a74a] hover:bg-[#291718]'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
-                  Đặt Lại Hồi 1
+                  Ký Ức Chiến
                 </span>
-                <span className="text-[11px] text-[#c7a879] whitespace-nowrap">
-                  Dữ Liệu Lưu
+                <span className="text-[11px] text-[#f0b478] whitespace-nowrap">
+                  Tái Đấu Trùm
                 </span>
               </button>
             </nav>
@@ -1024,90 +1077,104 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 </div>
               )}
 
-              {/* SUB-VIEW 2b: QUẢN LÝ DỮ LIỆU & ĐẶT LẠI HỒI 1 */}
-              {activeSection === 'du_lieu' && (
-                <div className="flex flex-col gap-3.5 pt-[4px] pr-[8px]">
+              {/* SUB-VIEW 2b: KÝ ỨC CHIẾN — TÁI ĐẤU TRÙM */}
+              {activeSection === 'ky_uc_chien' && (
+                <div className="flex flex-col gap-3 pt-[4px] pr-[8px]" data-testid="shrine-memory-boss-panel">
                   <div className="border-b border-[#59432d] pb-2.5">
                     <h3 className="font-display font-bold text-base tracking-[0.1em] text-[#f5c762]">
-                      ĐẶT LẠI HỒI 1 &amp; DỮ LIỆU LƯU
+                      KÝ ỨC CHIẾN — TÁI ĐẤU TRÙM
                     </h3>
                     <p className="text-xs text-[#bfa98c] mt-1 leading-relaxed">
-                      Tiến độ hành trình được tự động lưu mỗi khi nghỉ tại Lư Hương, tu luyện, rèn binh khí, mở rương hay đánh bại Trùm.
+                      Hồi tưởng lại những trận huyết chiến đã qua ngay trong tâm thức. Không mất Hồn Phách, không ảnh hưởng tiến độ hành trình chính.
                     </p>
                   </div>
 
-                  {/* Option A: Reset Act 1 (Keep Stats & Gear) */}
-                  <div className="p-3.5 bg-[#1b1410] border border-[#7c5b34] flex flex-col gap-2.5">
-                    <div className="font-display font-bold text-sm text-[#f5e7d0]">
-                      Đặt Lại Hồi 1 (Reset Act 1)
-                    </div>
-                    <p className="text-xs text-[#cbb89e] leading-relaxed">
-                      Đặt lại toàn bộ Trùm (Mạnh Bà, Huyết Mã, Ngưu Đầu – Mã Diện), Cổng Khóa, Cần Gạt, Rương Đồ, Vật Phẩm Nhiệm Vụ và đưa nhân vật về <strong className="text-[#ffe2a3]">Đài Phán Xét Đổ Nát</strong>. <strong className="text-[#9ce0ad]">GIỮ NGUYÊN</strong> Cấp {inventory.attributes.level}, 5 Chỉ Số, Hồn Phách, Mảnh Thần Thiết, Cấp Đao/Giáp, Áo Giáp, Dược Liệu, Súng Hỏa Mai và Bùa Hỏa Ngục.
-                    </p>
-                    {confirmReset === 'act1' ? (
-                      <div className="flex items-center gap-2 pt-1">
+                  <div className="flex flex-col gap-2">
+                    {MEMORY_BOSS_LIST.map((boss) => {
+                      const unlocked = Boolean(defeatedBosses[boss.id]);
+                      return (
                         <button
+                          key={boss.id}
                           type="button"
+                          disabled={!unlocked}
                           onClick={() => {
-                            setConfirmReset(null);
-                            onResetAct1();
+                            if (unlocked) {
+                              onStartMemoryRematch(boss.id);
+                            }
                           }}
-                          className="flex-1 py-2 px-3 bg-[#7a161e] hover:bg-[#961c26] border border-[#d9a74a] text-xs font-display font-bold tracking-wider text-[#fff2dc] cursor-pointer"
+                          className={`w-full text-left p-2.5 border transition-colors flex items-center justify-between gap-2.5 ${
+                            unlocked
+                              ? 'bg-[#1d1312] hover:bg-[#2e1a18] border-[#8c5a36] hover:border-[#f5c762] cursor-pointer'
+                              : 'bg-[#120e0d]/75 border-[#332722] opacity-55 cursor-not-allowed'
+                          }`}
                         >
-                          Xác Nhận Đặt Lại Hồi 1
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 bg-[#291b14] border border-[#5c422a] text-[#e0b86c] shrink-0">
+                                {boss.actLabel}
+                              </span>
+                              <span
+                                className={`font-display font-bold text-xs sm:text-sm truncate ${
+                                  unlocked ? 'text-[#f7e7cc]' : 'text-[#8c7e74]'
+                                }`}
+                              >
+                                {boss.name}
+                              </span>
+                            </div>
+                            <div
+                              className={`text-[11px] mt-1 truncate ${
+                                unlocked ? 'text-[#baa387]' : 'text-[#6e625b]'
+                              }`}
+                            >
+                              {boss.arenaLabel}
+                            </div>
+                          </div>
+                          {unlocked ? (
+                            <span className="px-2.5 py-1 bg-[#7a161e] border border-[#d9a74a] text-[11px] font-display font-bold tracking-wider text-[#fff2dc] whitespace-nowrap shrink-0">
+                              Khiêu Chiến
+                            </span>
+                          ) : (
+                            <span className="text-[11px] italic text-[#7a6d66] whitespace-nowrap shrink-0">
+                              Chưa chạm trán
+                            </span>
+                          )}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmReset(null)}
-                          className="py-2 px-3 bg-[#1a1310] hover:bg-[#29201a] border border-[#574231] text-xs font-semibold text-[#d6c6b2] cursor-pointer"
-                        >
-                          Hủy
-                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Subtle Secondary Footer: Hard Reset */}
+                  <div className="mt-2 pt-3 border-t border-[#423124]">
+                    {confirmHardReset ? (
+                      <div className="p-2.5 bg-[#1b0f10] border border-[#8c3238] flex flex-col gap-2">
+                        <p className="text-[11px] text-[#e8baba] leading-snug">
+                          Xóa vĩnh viễn toàn bộ dữ liệu lưu và quay về màn hình chính?
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setConfirmHardReset(false);
+                              onHardReset();
+                            }}
+                            className="flex-1 py-1.5 px-2.5 bg-[#751319] hover:bg-[#961920] border border-[#e35959] text-[11px] font-display font-bold tracking-wider text-[#ffecec] cursor-pointer"
+                          >
+                            Xác Nhận Xóa Vĩnh Viễn
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmHardReset(false)}
+                            className="py-1.5 px-3 bg-[#1a1310] hover:bg-[#29201a] border border-[#574231] text-[11px] font-semibold text-[#d6c6b2] cursor-pointer"
+                          >
+                            Hủy
+                          </button>
+                        </div>
                       </div>
                     ) : (
                       <button
                         type="button"
-                        onClick={() => setConfirmReset('act1')}
-                        className="w-full py-2 px-3 bg-[#2a1d14] hover:bg-[#3d291c] border border-[#a87a3d] text-xs font-display font-bold tracking-wider text-[#ffe7b8] cursor-pointer"
-                      >
-                        Đặt Lại Hồi 1 (Reset Act 1)
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Option B: Hard Reset */}
-                  <div className="p-3.5 bg-[#191011] border border-[#6e2d31] flex flex-col gap-2.5">
-                    <div className="font-display font-bold text-sm text-[#ff9494]">
-                      Xóa Toàn Bộ Dữ Liệu (Hard Reset)
-                    </div>
-                    <p className="text-xs text-[#cbb0b0] leading-relaxed">
-                      Xóa sạch bản lưu tự động trong trình duyệt và đưa trò chơi về màn hình chính như một hành trình mới tinh.
-                    </p>
-                    {confirmReset === 'hard' ? (
-                      <div className="flex items-center gap-2 pt-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmReset(null);
-                            onHardReset();
-                          }}
-                          className="flex-1 py-2 px-3 bg-[#751319] hover:bg-[#961920] border border-[#e35959] text-xs font-display font-bold tracking-wider text-[#ffecec] cursor-pointer"
-                        >
-                          Xác Nhận Xóa Vĩnh Viễn
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmReset(null)}
-                          className="py-2 px-3 bg-[#1a1310] hover:bg-[#29201a] border border-[#574231] text-xs font-semibold text-[#d6c6b2] cursor-pointer"
-                        >
-                          Hủy
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmReset('hard')}
-                        className="w-full py-2 px-3 bg-[#261315] hover:bg-[#3b191d] border border-[#96393e] text-xs font-display font-bold tracking-wider text-[#ffc2c2] cursor-pointer"
+                        onClick={() => setConfirmHardReset(true)}
+                        className="w-full py-1.5 px-3 bg-[#160f10] hover:bg-[#261416] border border-[#4f282b] text-[11px] font-semibold text-[#b88686] hover:text-[#ffc2c2] cursor-pointer transition-colors"
                       >
                         Xóa Toàn Bộ Dữ Liệu (Hard Reset)
                       </button>

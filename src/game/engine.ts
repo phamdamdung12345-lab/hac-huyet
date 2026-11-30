@@ -385,6 +385,7 @@ import {
   InventoryState,
   KnightQuestState,
   MapId,
+  MemoryBossId,
   PickupBanner,
   PlayerAttributes,
   PlayerState,
@@ -542,6 +543,32 @@ export class GameEngine {
   private deathSlowMoTimer = 0;
   private deathSequenceTimer = 0;
   private droppedSouls: DroppedSouls | null = null;
+
+  // Ký Ức Chiến (Isolated Boss Rematch Mode — zero campaign side effects)
+  private isMemoryRematch = false;
+  private memoryBossId: MemoryBossId | null = null;
+  private memorySnapshot: {
+    currentMap: MapId;
+    activeShrineId: ShrineLocationId;
+    player: PlayerState;
+    inventory: InventoryState;
+    selectedConsumable: ConsumableId | null;
+    droppedSouls: DroppedSouls | null;
+    enemies: EnemyEntity[];
+    items: WorldItem[];
+    cameraX: number;
+    cameraY: number;
+    fogGatesActive: boolean;
+    zone3FogGatesActive: boolean;
+    thuyTinhFogGatesActive: boolean;
+    thachCamFogGatesActive: boolean;
+    chuXichViemFogGatesActive: boolean;
+    mocVuongFogGatesActive: boolean;
+    lyThietYFogGatesActive: boolean;
+    activeCompanion: SummonCompanionEntity | null;
+    stats: { kills: number; perfectDeflects: number; perfectDodges: number };
+    runElapsedSec: number;
+  } | null = null;
 
   // Zone 3 Advanced Spirit Lanterns, Lightning Hazards, Inferno Trails & Duo Boss Coordinator
   private ghostLanternCooldowns = new Map<string, number>();
@@ -1046,6 +1073,9 @@ export class GameEngine {
     this.lastTs = performance.now();
     let modalFrameCount = 0;
     const tick = (now: number) => {
+      if (this.rafId === null) return;
+      // Schedule next frame first so an unexpected frame error can never permanently freeze the game loop
+      this.rafId = requestAnimationFrame(tick);
       const rawDt = (now - this.lastTs) / 1000;
       this.lastTs = now;
       const dt = Math.min(clampDt(rawDt), 0.033);
@@ -1058,18 +1088,21 @@ export class GameEngine {
         this.phase === 'summon_confirm' ||
         this.phase === 'paused';
 
-      if (isModalOverlay) {
-        // Render once on modal entry then idle so DOM modals stay silky smooth
-        if (modalFrameCount < 1) {
+      try {
+        if (isModalOverlay) {
+          // Render once on modal entry then idle so DOM modals stay silky smooth
+          if (modalFrameCount < 1) {
+            this.render();
+            modalFrameCount += 1;
+          }
+        } else {
+          modalFrameCount = 0;
+          this.update(dt);
           this.render();
-          modalFrameCount += 1;
         }
-      } else {
-        modalFrameCount = 0;
-        this.update(dt);
-        this.render();
+      } catch (err) {
+        console.error('[HuyetLeEngine] Frame error recovered:', err);
       }
-      this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
   }
@@ -1180,8 +1213,10 @@ export class GameEngine {
       firstQuySaiShardDropped: this.firstQuySaiShardDropped,
       worldState: liveWorldState,
     });
-    writeSaveData(data);
-    this.saveSummary = getSaveSummary(data);
+    if (!this.isMemoryRematch) {
+      writeSaveData(data);
+      this.saveSummary = getSaveSummary(data);
+    }
     return data;
   }
 
@@ -2375,7 +2410,7 @@ export class GameEngine {
     }
 
     // 10. Nhạc Trùm Khu Vực 4 — Cổ Thụ Thành Tinh Mộc Vương & Hỏa Quỷ Tướng Quân Chu Xích Viêm
-    if (this.mocVuongFogGatesActive && !this.mocVuongDefeated) {
+    if (this.mocVuongFogGatesActive && (!this.mocVuongDefeated || this.isMemoryRematch)) {
       const mv = this.enemies.find(
         (e) => e.type === 'moc_vuong' && e.state !== 'dead' && e.state !== 'dying',
       );
@@ -2384,7 +2419,7 @@ export class GameEngine {
         return;
       }
     }
-    if (this.lyThietYFogGatesActive && !this.lyThietYDefeated) {
+    if (this.lyThietYFogGatesActive && (!this.lyThietYDefeated || this.isMemoryRematch)) {
       const lty = this.enemies.find(
         (e) => e.type === 'ly_thiet_y' && e.state !== 'dead' && e.state !== 'dying',
       );
@@ -2393,7 +2428,7 @@ export class GameEngine {
         return;
       }
     }
-    if (this.chuXichViemFogGatesActive && !this.chuXichViemDefeated) {
+    if (this.chuXichViemFogGatesActive && (!this.chuXichViemDefeated || this.isMemoryRematch)) {
       const cxv = this.enemies.find(
         (e) => e.type === 'chu_xich_viem' && e.state !== 'dead' && e.state !== 'dying',
       );
@@ -2404,7 +2439,7 @@ export class GameEngine {
     }
 
     // 9. Nhạc Trùm Ẩn Hồi 2 — Thạch Cầm Sư Mạc Thanh Âm (2 phases)
-    if (this.thachCamFogGatesActive && !this.macThanhAmDefeated) {
+    if (this.thachCamFogGatesActive && (!this.macThanhAmDefeated || this.isMemoryRematch)) {
       const mac = this.enemies.find(
         (e) => e.type === 'mac_thanh_am' && e.state !== 'dead' && e.state !== 'dying',
       );
@@ -2415,7 +2450,7 @@ export class GameEngine {
     }
 
     // 8. Nhạc Trùm Hồi 2 — Thủy Tinh – Long Vương Sa Đọa (2 phases)
-    if (this.thuyTinhFogGatesActive && !this.thuyTinhDefeated) {
+    if (this.thuyTinhFogGatesActive && (!this.thuyTinhDefeated || this.isMemoryRematch)) {
       const thuyTinh = this.enemies.find(
         (e) => e.type === 'thuy_tinh' && e.state !== 'dead' && e.state !== 'dying',
       );
@@ -2426,7 +2461,7 @@ export class GameEngine {
     }
 
     // 7. Nhạc Tiểu Trùm — Đô Đốc Sa Ngã Trần Hắc Thủy (Duelist theme)
-    if (this.currentMap === 'act2_tram_thuy' && !this.tranHacThuyDefeated) {
+    if (this.currentMap === 'act2_tram_thuy' && (!this.tranHacThuyDefeated || this.isMemoryRematch)) {
       const admiral = this.enemies.find(
         (e) =>
           e.type === 'tran_hac_thuy' &&
@@ -2441,7 +2476,7 @@ export class GameEngine {
     }
 
     // 6. Nhạc Trùm Hồi 1 (Song Hộ Pháp Ngưu – Mã / Mạnh Bà / Huyết Mã)
-    if (this.zone3FogGatesActive && !this.duoBossDefeated) {
+    if (this.zone3FogGatesActive && (!this.duoBossDefeated || this.isMemoryRematch)) {
       const aliveDuo = this.enemies.filter(
         (e) =>
           (e.type === 'nguu_dau' || e.type === 'ma_dien') &&
@@ -2454,7 +2489,7 @@ export class GameEngine {
         return;
       }
     }
-    if (this.fogGatesActive && !this.manhBaDefeated) {
+    if (this.fogGatesActive && (!this.manhBaDefeated || this.isMemoryRematch)) {
       const boss = this.enemies.find(
         (e) => e.type === 'manh_ba' && e.state !== 'dead' && e.state !== 'dying',
       );
@@ -2463,7 +2498,7 @@ export class GameEngine {
         return;
       }
     }
-    if (this.currentMap === 'main' && !this.huyetMaDefeated) {
+    if (this.currentMap === 'main' && (!this.huyetMaDefeated || this.isMemoryRematch)) {
       const horse = this.enemies.find(
         (e) => e.type === 'huyet_ma' && e.mapId === 'main' && e.state !== 'dead' && e.state !== 'dying',
       );
@@ -2973,6 +3008,7 @@ export class GameEngine {
   }
 
   private getCurrentSummonSigns(): SummonSignView[] {
+    if (this.isMemoryRematch) return [];
     return getAvailableSummonSignsForMap(
       this.currentMap,
       this.getWorldState(),
@@ -2983,6 +3019,378 @@ export class GameEngine {
       this.player.x + this.player.w / 2,
       this.player.y + this.player.h,
     );
+  }
+
+  private getMemoryBossConfig(bossId: MemoryBossId): {
+    name: string;
+    mapId: MapId;
+    playerX: number;
+    floorY: number;
+    enemyTypes: EnemyEntity['type'][];
+    unlocked: boolean;
+    fogFlag?:
+      | 'fogGatesActive'
+      | 'zone3FogGatesActive'
+      | 'thuyTinhFogGatesActive'
+      | 'thachCamFogGatesActive'
+      | 'chuXichViemFogGatesActive'
+      | 'lyThietYFogGatesActive'
+      | 'mocVuongFogGatesActive';
+  } {
+    switch (bossId) {
+      case 'manh_ba':
+        return {
+          name: 'Mạnh Bà (Biến Dị)',
+          mapId: 'main',
+          playerX: FOG_GATE_LEFT_X + 120,
+          floorY: GROUND_Y,
+          enemyTypes: ['manh_ba'],
+          unlocked: this.manhBaDefeated,
+          fogFlag: 'fogGatesActive',
+        };
+      case 'huyet_ma':
+        return {
+          name: 'Huyết Mã',
+          mapId: 'main',
+          playerX: HUYET_MA_ARENA_MIN_X + 120,
+          floorY: INFERNO_FLOOR_Y,
+          enemyTypes: ['huyet_ma'],
+          unlocked: this.huyetMaDefeated,
+        };
+      case 'nguu_dau_ma_dien':
+        return {
+          name: 'Ngưu Đầu – Mã Diện (Hắc Hóa)',
+          mapId: 'main',
+          playerX: ZONE3_FOG_LEFT_X + 110,
+          floorY: NAM_THIEN_ARENA_Y,
+          enemyTypes: ['nguu_dau', 'ma_dien'],
+          unlocked: this.duoBossDefeated,
+          fogFlag: 'zone3FogGatesActive',
+        };
+      case 'tran_hac_thuy':
+        return {
+          name: 'Đô Đốc Trần Hắc Thủy',
+          mapId: 'act2_tram_thuy',
+          playerX: 6742,
+          floorY: ACT2_Z2_DRY_GROUND_Y,
+          enemyTypes: ['tran_hac_thuy'],
+          unlocked: this.tranHacThuyDefeated,
+        };
+      case 'thuy_tinh':
+        return {
+          name: 'Thủy Tinh – Long Vương Sa Đọa',
+          mapId: 'act2_bach_dang',
+          playerX: ACT2_Z3_ARENA_LEFT_X + 100,
+          floorY: ACT2_Z3_ARENA_FLOOR_Y,
+          enemyTypes: ['thuy_tinh'],
+          unlocked: this.thuyTinhDefeated,
+          fogFlag: 'thuyTinhFogGatesActive',
+        };
+      case 'mac_thanh_am':
+        return {
+          name: 'Thạch Cầm Sư – Mạc Thanh Âm',
+          mapId: 'act2_thach_cam_dong',
+          playerX: THACH_CAM_ARENA_LEFT_X + 90,
+          floorY: THACH_CAM_FLOOR_Y,
+          enemyTypes: ['mac_thanh_am'],
+          unlocked: this.macThanhAmDefeated,
+          fogFlag: 'thachCamFogGatesActive',
+        };
+      case 'chu_xich_viem':
+        return {
+          name: 'Hỏa Quỷ Tướng Quân – Chu Xích Viêm',
+          mapId: 'act2_rung_thieng',
+          playerX: ACT2_Z4_MINIBOSS_LEFT_X + 80,
+          floorY: ACT2_Z4_FLOOR_Y,
+          enemyTypes: ['chu_xich_viem'],
+          unlocked: this.chuXichViemDefeated,
+          fogFlag: 'chuXichViemFogGatesActive',
+        };
+      case 'ly_thiet_y':
+        return {
+          name: 'Hắc Giáp Cấm Vệ – Lý Thiết Y',
+          mapId: 'act2_mo_co',
+          playerX: MO_CO_ARENA_LEFT_X + 85,
+          floorY: MO_CO_FLOOR_Y,
+          enemyTypes: ['ly_thiet_y'],
+          unlocked: this.lyThietYDefeated,
+          fogFlag: 'lyThietYFogGatesActive',
+        };
+      case 'moc_vuong':
+        return {
+          name: 'Cổ Thụ Thành Tinh – Mộc Vương Thần Mộc',
+          mapId: 'act2_rung_thieng',
+          playerX: ACT2_Z4_ARENA_LEFT_X + 95,
+          floorY: ACT2_Z4_FLOOR_Y,
+          enemyTypes: ['moc_vuong'],
+          unlocked: this.mocVuongDefeated,
+          fogFlag: 'mocVuongFogGatesActive',
+        };
+    }
+  }
+
+  public startMemoryRematch(bossId: MemoryBossId): boolean {
+    this.sound.unlock();
+    const cfg = this.getMemoryBossConfig(bossId);
+    if (!cfg.unlocked) {
+      this.sound.playLockedRattle();
+      this.showToast('KÝ ỨC CHƯA KHAI MỞ', 'Cần đánh bại Trùm này trong hành trình chính trước.', 'ash');
+      this.pushHud();
+      return false;
+    }
+
+    // Snapshot pristine campaign state once before entering Ký Ức Chiến
+    if (!this.isMemoryRematch || !this.memorySnapshot) {
+      this.memorySnapshot = {
+        currentMap: this.currentMap,
+        activeShrineId: this.activeShrineId,
+        player: JSON.parse(JSON.stringify(this.player)) as PlayerState,
+        inventory: JSON.parse(JSON.stringify(this.inventory)) as InventoryState,
+        selectedConsumable: this.selectedConsumable,
+        droppedSouls: this.droppedSouls ? { ...this.droppedSouls } : null,
+        enemies: JSON.parse(JSON.stringify(this.enemies)) as EnemyEntity[],
+        items: JSON.parse(JSON.stringify(this.items)) as WorldItem[],
+        cameraX: this.cameraX,
+        cameraY: this.cameraY,
+        fogGatesActive: this.fogGatesActive,
+        zone3FogGatesActive: this.zone3FogGatesActive,
+        thuyTinhFogGatesActive: this.thuyTinhFogGatesActive,
+        thachCamFogGatesActive: this.thachCamFogGatesActive,
+        chuXichViemFogGatesActive: this.chuXichViemFogGatesActive,
+        mocVuongFogGatesActive: this.mocVuongFogGatesActive,
+        lyThietYFogGatesActive: this.lyThietYFogGatesActive,
+        activeCompanion: this.activeCompanion,
+        stats: { ...this.stats },
+        runElapsedSec: this.runElapsedSec,
+      };
+    } else {
+      // On retry, restore player's consumables/gear snapshot cleanly so retries always start fresh
+      this.inventory = JSON.parse(JSON.stringify(this.memorySnapshot.inventory)) as InventoryState;
+      this.selectedConsumable = this.memorySnapshot.selectedConsumable;
+    }
+
+    this.isMemoryRematch = true;
+    this.memoryBossId = bossId;
+    this.currentMap = cfg.mapId;
+
+    // Reset all fog gates & activate only the target boss's fog gate
+    this.fogGatesActive = false;
+    this.zone3FogGatesActive = false;
+    this.thuyTinhFogGatesActive = false;
+    this.thachCamFogGatesActive = false;
+    this.chuXichViemFogGatesActive = false;
+    this.mocVuongFogGatesActive = false;
+    this.lyThietYFogGatesActive = false;
+    if (cfg.fogFlag) {
+      this[cfg.fogFlag] = true;
+    }
+
+    // Spawn ONLY the selected boss cleanly in its arena
+    const allFresh = createInitialEnemies(false, false, false, false, false, false, false, false, false);
+    const bosses = allFresh.filter((e) => cfg.enemyTypes.includes(e.type));
+    for (const b of bosses) {
+      b.state = 'chase';
+      b.stateTimer = 0.55;
+      b.facing = -1;
+      if (b.type === 'thuy_tinh') {
+        b.introPose = null;
+        b.x = ACT2_Z3_BOSS_THRONE_X - 96;
+        b.y = ACT2_Z3_ARENA_FLOOR_Y - b.h;
+        b.spawnY = b.y;
+      }
+    }
+    this.enemies = bosses;
+    this.items = [];
+    this.droppedSouls = null;
+    this.activeCompanion = null;
+    this.pendingSummonId = null;
+    this.activeTutorial = null;
+    this.dialogue = null;
+    this.pickupBanner = null;
+    this.projectiles = [];
+    this.fireTrails = [];
+    this.skyPillars = [];
+    this.weaponShockBursts = [];
+    // Clear pre-allocated object pools IN-PLACE (never reassign = [] which breaks fixed pool indexing!)
+    this.clearSoulOrbs();
+    this.clearTransientPools();
+    this.resetZone4EphemeralHazards();
+    // Clear any lingering shrine/transition/hitstop/camera locks immediately
+    this.teleportFadeTimer = 0;
+    this.teleportTarget = null;
+    this.teleportSwitched = false;
+    this.doorFadeTimer = 0;
+    this.pendingDoorway = null;
+    this.doorSwitched = false;
+    this.hitstopTimer = 0;
+    this.shakeTrauma = 0;
+    this.cameraZoom = 1;
+    this.deathSlowMoTimer = 0;
+    this.deathSequenceTimer = 0;
+    this.arenaWaterElectrifiedTimer = 0;
+    this.arenaShockTickCooldown = 0;
+    this.z4RootSnareTimer = 0;
+    this.z4EmberGaleTimer = 0;
+    this.duoAggroTurn = 'nguu_dau';
+    this.duoAggroTimer = 2.6;
+    this.combatTimer = 5;
+
+    // Restore player to full HP/Mana/Stamina/Gourd charges inside the arena
+    const derived = getDerivedPlayerStats(this.inventory.attributes);
+    const maxHp = getMaxHpWithRings(derived.maxHp, this.inventory.equippedRings);
+    const maxGourd = getMaxGourdCharges(this.inventory);
+    const p = this.player;
+    p.x = cfg.playerX;
+    p.y = cfg.floorY - p.h;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = 1;
+    p.onGround = true;
+    p.airJumpsLeft = 1;
+    p.hasDrawnBlade = true;
+    p.maxHp = maxHp;
+    p.hp = maxHp;
+    p.maxStamina = derived.maxStamina;
+    p.stamina = derived.maxStamina;
+    p.maxMana = derived.maxMana;
+    p.mana = derived.maxMana;
+    p.posture = 0;
+    p.tramLuan = 0;
+    p.inMud = false;
+    p.inHacThuy = false;
+    p.inAshBed = false;
+    p.ashHeatAccum = 0;
+    p.emberWardTimer = 0;
+    p.fireWardTimer = 0;
+    p.hacThuyCorrosionTimer = 0;
+    p.hacThuyResistTimer = 0;
+    p.quenLangTimer = 0;
+    p.blackFireBurnTimer = 0;
+    p.lightningChargeTimer = 0;
+    p.maxGourdCharges = maxGourd;
+    p.gourdCharges = maxGourd;
+    p.steepedHerbs = [...this.inventory.steepedHerbs];
+    p.activeBuffs = [];
+    p.action = 'idle';
+    p.actionTimer = 0;
+    p.actionDuration = 0;
+    p.invulnTimer = 0.55;
+    p.gunCooldown = 0;
+    p.spellCooldown = 0;
+    p.grappleCooldown = 0;
+    p.dashCooldown = 0;
+    this.lastSafeLedgeX = p.x;
+    this.lastSafeLedgeY = p.y;
+    this.lastSafeLedgeMap = cfg.mapId;
+
+    // Snap camera immediately onto the arena
+    const mapW = getMapWidth(cfg.mapId);
+    this.cameraX = Math.max(
+      0,
+      Math.min(Math.max(0, mapW - VIRTUAL_WIDTH), p.x + 32 - VIRTUAL_WIDTH * 0.44),
+    );
+    this.cameraY = computeVerticalCameraTarget(cfg.mapId, p.x, p.y + p.h / 2);
+
+    this.phase = 'playing';
+    this.clearInputs();
+    this.sound.playGateOpen();
+    this.triggerAreaBanner(`memory_${bossId}_${Date.now()}`, 'KÝ ỨC CHIẾN', cfg.name);
+    this.syncBgm();
+    this.syncBodyState();
+    this.focusCanvas();
+    this.render();
+    this.pushHud();
+    return true;
+  }
+
+  public retryMemoryRematch(): boolean {
+    if (!this.memoryBossId) return false;
+    return this.startMemoryRematch(this.memoryBossId);
+  }
+
+  public exitMemoryRematch(reopenShrine = false): void {
+    if (!this.isMemoryRematch || !this.memorySnapshot) {
+      this.isMemoryRematch = false;
+      this.memoryBossId = null;
+      this.memorySnapshot = null;
+      return;
+    }
+    const snap = this.memorySnapshot;
+    this.isMemoryRematch = false;
+    this.memoryBossId = null;
+    this.memorySnapshot = null;
+
+    this.currentMap = snap.currentMap;
+    this.activeShrineId = snap.activeShrineId;
+    this.player = JSON.parse(JSON.stringify(snap.player)) as PlayerState;
+    this.inventory = JSON.parse(JSON.stringify(snap.inventory)) as InventoryState;
+    this.selectedConsumable = snap.selectedConsumable;
+    this.droppedSouls = snap.droppedSouls ? { ...snap.droppedSouls } : null;
+    this.enemies = JSON.parse(JSON.stringify(snap.enemies)) as EnemyEntity[];
+    this.items = JSON.parse(JSON.stringify(snap.items)) as WorldItem[];
+    this.cameraX = snap.cameraX;
+    this.cameraY = snap.cameraY;
+    this.fogGatesActive = snap.fogGatesActive;
+    this.zone3FogGatesActive = snap.zone3FogGatesActive;
+    this.thuyTinhFogGatesActive = snap.thuyTinhFogGatesActive;
+    this.thachCamFogGatesActive = snap.thachCamFogGatesActive;
+    this.chuXichViemFogGatesActive = snap.chuXichViemFogGatesActive;
+    this.mocVuongFogGatesActive = snap.mocVuongFogGatesActive;
+    this.lyThietYFogGatesActive = snap.lyThietYFogGatesActive;
+    this.activeCompanion = snap.activeCompanion;
+    this.stats = { ...snap.stats };
+    this.runElapsedSec = snap.runElapsedSec;
+
+    this.projectiles = [];
+    this.fireTrails = [];
+    this.skyPillars = [];
+    this.weaponShockBursts = [];
+    // Clear pre-allocated object pools IN-PLACE
+    this.clearSoulOrbs();
+    this.clearTransientPools();
+    this.resetZone4EphemeralHazards();
+    // Clear any lingering transition/hitstop/camera locks
+    this.teleportFadeTimer = 0;
+    this.teleportTarget = null;
+    this.teleportSwitched = false;
+    this.doorFadeTimer = 0;
+    this.pendingDoorway = null;
+    this.doorSwitched = false;
+    this.hitstopTimer = 0;
+    this.shakeTrauma = 0;
+    this.cameraZoom = 1;
+    this.deathSlowMoTimer = 0;
+    this.deathSequenceTimer = 0;
+    this.arenaWaterElectrifiedTimer = 0;
+    this.arenaShockTickCooldown = 0;
+    this.z4RootSnareTimer = 0;
+    this.z4EmberGaleTimer = 0;
+    this.pendingSummonId = null;
+    this.activeTutorial = null;
+    this.dialogue = null;
+    this.pickupBanner = null;
+    this.areaBanner = null;
+    this.combatTimer = 0;
+
+    // When returning directly to playing phase, release any shrine-kneel pose cleanly
+    if (!reopenShrine && (this.player.action === 'kneel' || this.player.action === 'dead')) {
+      this.player.action = 'idle';
+      this.player.actionTimer = 0;
+      this.player.actionDuration = 0;
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.player.hasDrawnBlade = true;
+    }
+
+    this.phase = reopenShrine ? 'shrine' : 'playing';
+    this.clearInputs();
+    this.syncBgm();
+    this.syncBodyState();
+    if (!reopenShrine) {
+      this.focusCanvas();
+    }
+    this.render();
+    this.pushHud();
   }
 
   public confirmSummonCompanion(): boolean {
@@ -4975,6 +5383,9 @@ export class GameEngine {
     this.oldManMet = false;
     this.fogGatesActive = false;
     this.zone3FogGatesActive = false;
+    this.isMemoryRematch = false;
+    this.memoryBossId = null;
+    this.memorySnapshot = null;
     this.unlockedShrines = ['dai_phan_xet'];
     this.teleportFadeTimer = 0;
     this.teleportTarget = null;
@@ -5140,9 +5551,12 @@ export class GameEngine {
         ? 'title'
         : this.phase === 'playing'
           ? 'playing'
-          : this.phase === 'gameover' || this.phase === 'victory'
-            ? 'gameover'
-            : 'paused';
+        : this.phase === 'gameover' ||
+            this.phase === 'victory' ||
+            this.phase === 'memory_defeat' ||
+            this.phase === 'memory_victory'
+          ? 'gameover'
+          : 'paused';
     document.body.dataset.state = mapped;
   }
 
@@ -5187,6 +5601,26 @@ export class GameEngine {
     for (let i = 0; i < this.soulOrbs.length; i++) {
       this.soulOrbs[i].active = false;
     }
+    this.soulOrbCursor = 0;
+  }
+
+  private clearTransientPools() {
+    for (let i = 0; i < this.waterRipples.length; i++) {
+      this.waterRipples[i].active = false;
+    }
+    this.waterRippleCursor = 0;
+    for (let i = 0; i < this.particles.length; i++) {
+      this.particles[i].active = false;
+    }
+    this.particleCursor = 0;
+    for (let i = 0; i < this.floatingTexts.length; i++) {
+      this.floatingTexts[i].active = false;
+    }
+    this.floatTextCursor = 0;
+    for (let i = 0; i < this.afterimages.length; i++) {
+      this.afterimages[i].active = false;
+    }
+    this.afterimageCursor = 0;
   }
 
   // --- INPUT HANDLERS ---
@@ -5255,7 +5689,12 @@ export class GameEngine {
     }
 
     if (code === 'Escape' || code === 'KeyP') {
-      if (this.phase !== 'gameover' && this.phase !== 'victory') {
+      if (
+        this.phase !== 'gameover' &&
+        this.phase !== 'victory' &&
+        this.phase !== 'memory_defeat' &&
+        this.phase !== 'memory_victory'
+      ) {
         this.togglePause();
       }
       return;
@@ -7963,6 +8402,20 @@ export class GameEngine {
         p.vy = 0;
         p.onGround = true;
       }
+    } else if (this.isMemoryRematch && this.memoryBossId === 'huyet_ma') {
+      p.x = Math.max(HUYET_MA_ARENA_MIN_X + 8, Math.min(HUYET_MA_ARENA_MAX_X - 8 - p.w, p.x));
+      if (p.y + p.h > INFERNO_FLOOR_Y) {
+        p.y = INFERNO_FLOOR_Y - p.h;
+        p.vy = 0;
+        p.onGround = true;
+      }
+    } else if (this.isMemoryRematch && this.memoryBossId === 'tran_hac_thuy') {
+      p.x = Math.max(6726, Math.min(7034 - p.w, p.x));
+      if (p.y + p.h > ACT2_Z2_DRY_GROUND_Y) {
+        p.y = ACT2_Z2_DRY_GROUND_Y - p.h;
+        p.vy = 0;
+        p.onGround = true;
+      }
     }
 
     // Abyssal fall lethal pit safety (Act 1 Huyết Hỏa Địa Ngục & Act 2 Bottomless Chasms!)
@@ -9442,6 +9895,7 @@ export class GameEngine {
     ) {
       return;
     }
+    if (this.isMemoryRematch) return;
     const pxCenter = p.x + p.w / 2;
     const footY = p.y + p.h;
 
@@ -12021,9 +12475,9 @@ export class GameEngine {
     const targetY = p.y + p.h * 0.62; // Warrior's waist pouch!
     let absorbedAny = false;
 
-    for (let i = 0; i < SOUL_ORB_POOL_SIZE; i++) {
+    for (let i = 0; i < this.soulOrbs.length; i++) {
       const o = this.soulOrbs[i];
-      if (!o.active) continue;
+      if (!o || !o.active) continue;
       if (o.mapId !== this.currentMap) {
         // Auto-collect off-map orphaned souls cleanly so player never loses rewards
         this.inventory.honPhach += o.value;
@@ -12121,6 +12575,76 @@ export class GameEngine {
 
     if (!e.dropAwarded) {
       e.dropAwarded = true;
+      // KÝ ỨC CHIẾN: 100% isolated rematch — zero souls, zero items, zero world flag mutations!
+      if (this.isMemoryRematch) {
+        if (e.type === 'nguu_dau' || e.type === 'ma_dien') {
+          const partner = this.enemies.find(
+            (other) =>
+              other.id !== e.id &&
+              (other.type === 'nguu_dau' || other.type === 'ma_dien') &&
+              other.state !== 'dead' &&
+              other.state !== 'dying',
+          );
+          if (partner) {
+            partner.phase2Triggered = true;
+            partner.hp = Math.min(partner.maxHp, partner.hp + Math.round(partner.maxHp * 0.3));
+            partner.posture = 0;
+            if (partner.state === 'staggered') partner.state = 'chase';
+            this.sound.playBossEnrage();
+            this.shakeTrauma = 0.78;
+            this.spawnFloatingText(
+              partner.x + partner.w / 2,
+              partner.y - 34,
+              'HẮC LINH HỢP THỂ!',
+              '#ff3845',
+            );
+            this.showToast(
+              `${partner.name.toUpperCase()} — HẮC LINH HỢP THỂ (GIAI ĐOẠN II)!`,
+              'Hắc lôi cuồng nộ giáng xuống chân Nam Thiên Môn!',
+              'crimson',
+            );
+            for (let k = 0; k < 32; k++) {
+              const ang = (Math.PI * 2 * k) / 32;
+              this.spawnParticle(
+                partner.x + partner.w / 2,
+                partner.y + partner.h * 0.45,
+                Math.cos(ang) * (60 + Math.random() * 110),
+                Math.sin(ang) * (60 + Math.random() * 110) - 20,
+                0.65,
+                3,
+                k % 2 === 0 ? '#d28cff' : '#ff3845',
+                60,
+                'spark',
+              );
+            }
+            this.syncBgm();
+            return;
+          }
+        }
+        const anyBossRemaining = this.enemies.some(
+          (other) => other.id !== e.id && other.state !== 'dead' && other.state !== 'dying',
+        );
+        if (!anyBossRemaining) {
+          this.arenaWaterElectrifiedTimer = 0;
+          this.projectiles = [];
+          this.fireTrails = [];
+          this.skyPillars = [];
+          if (e.type === 'moc_vuong') {
+            e.eruptSpikes = [];
+            e.canopyVines = [];
+            e.branchTelegraphs = [];
+            e.thornVolleySecondPending = 0;
+            e.inhaleTimer = 0;
+          }
+          this.sound.playShrineKindle();
+          this.sound.playAreaBannerSting();
+          this.clearInputs();
+          this.phase = 'memory_victory';
+          this.syncBodyState();
+          this.pushHud();
+        }
+        return;
+      }
       const soulMult = getSoulGainMultiplier(this.inventory.equippedRings);
       if (e.isBoss && e.type === 'manh_ba') {
         this.manhBaDefeated = true;
@@ -17910,7 +18434,9 @@ export class GameEngine {
   }
 
   private triggerPlayerDeath(dropAtSafeLedge = false) {
-    if (this.phase === 'dying' || this.player.action === 'dead') return;
+    if (this.phase === 'dying' || this.phase === 'memory_defeat' || this.player.action === 'dead') {
+      return;
+    }
     this.dissipateCompanion('silent');
     this.pendingSummonId = null;
     const p = this.player;
@@ -17919,6 +18445,15 @@ export class GameEngine {
     p.action = 'dead';
     p.vx = 0;
     p.vy = 0;
+    if (this.isMemoryRematch) {
+      this.phase = 'memory_defeat';
+      this.sound.playDeathGong();
+      this.shakeTrauma = 0.65;
+      this.clearInputs();
+      this.syncBodyState();
+      this.pushHud();
+      return;
+    }
     // Drop unspent Hồn Phách at death spot (or last safe solid ledge when falling into a bottomless abyss!)
     if (this.inventory.honPhach > 0) {
       this.droppedSouls = dropAtSafeLedge
@@ -18020,8 +18555,10 @@ export class GameEngine {
     duration = 0.68,
     color = '#99f6e4',
   ) {
-    const r = this.waterRipples[this.waterRippleCursor];
+    if (this.waterRipples.length === 0) return;
+    const r = this.waterRipples[this.waterRippleCursor % this.waterRipples.length];
     this.waterRippleCursor = (this.waterRippleCursor + 1) % this.waterRipples.length;
+    if (!r) return;
     r.active = true;
     r.x = x;
     r.y = y;
@@ -18176,7 +18713,7 @@ export class GameEngine {
   // --- CONTEXT PROMPT & HUD SNAPSHOT ---
 
   private computeContextPrompt(): ContextPrompt | null {
-    if (this.phase !== 'playing') return null;
+    if (this.phase !== 'playing' || this.isMemoryRematch) return null;
     if (
       this.player.action === 'incense' ||
       this.player.action === 'grapple' ||
@@ -18952,6 +19489,9 @@ export class GameEngine {
       lightningCharged: this.player.lightningChargeTimer > 0,
       activeTutorial: this.activeTutorial,
       spellSwapSeq: this.spellSwapSeq,
+      isMemoryRematch: this.isMemoryRematch,
+      memoryBossId: this.memoryBossId,
+      memoryBossName: this.memoryBossId ? this.getMemoryBossConfig(this.memoryBossId).name : null,
       stats: {
         kills: this.stats.kills,
         perfectDeflects: this.stats.perfectDeflects,
@@ -19055,12 +19595,15 @@ export class GameEngine {
       shrineMoCoLit: this.shrineMoCoLit,
       shrineMoCoWaveTimer: this.shrineMoCoWaveTimer,
       rungThiengShortcutDropped: this.rungThiengShortcutDropped,
-      chuXichViemDefeated: this.chuXichViemDefeated,
+      chuXichViemDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'chu_xich_viem' ? false : this.chuXichViemDefeated,
       chuXichViemFogGatesActive: this.chuXichViemFogGatesActive,
-      mocVuongDefeated: this.mocVuongDefeated,
+      mocVuongDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'moc_vuong' ? false : this.mocVuongDefeated,
       mocVuongFogGatesActive: this.mocVuongFogGatesActive,
       mocVuongPhase2: Boolean(mocVuongBoss?.phase2Triggered),
-      lyThietYDefeated: this.lyThietYDefeated,
+      lyThietYDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'ly_thiet_y' ? false : this.lyThietYDefeated,
       lyThietYFogGatesActive: this.lyThietYFogGatesActive,
       z4TombWallBroken: this.z4TombWallBroken,
       z4BaoQuyenState: this.z4BaoQuyenState,
@@ -19083,10 +19626,12 @@ export class GameEngine {
       z4RootSnareTimer: this.z4RootSnareTimer,
       shrineEmergeTimers: { ...this.shrineEmergeTimers },
       thachCamDongUnsealed: this.thachCamDongUnsealed,
-      macThanhAmDefeated: this.macThanhAmDefeated,
+      macThanhAmDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'mac_thanh_am' ? false : this.macThanhAmDefeated,
       thachCamFogGatesActive: this.thachCamFogGatesActive,
       bachDangShortcutDropped: this.bachDangShortcutDropped,
-      thuyTinhDefeated: this.thuyTinhDefeated,
+      thuyTinhDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'thuy_tinh' ? false : this.thuyTinhDefeated,
       thuyTinhFogGatesActive: this.thuyTinhFogGatesActive,
       arenaWaterElectrifiedTimer: this.arenaWaterElectrifiedTimer,
       ferrymanMet: this.ferrymanMet,
@@ -19094,9 +19639,12 @@ export class GameEngine {
       skyRiftAlpha: this.skyRiftAlpha,
       fogGatesActive: this.fogGatesActive,
       zone3FogGatesActive: this.zone3FogGatesActive,
-      manhBaDefeated: this.manhBaDefeated,
-      duoBossDefeated: this.duoBossDefeated,
-      huyetMaDefeated: this.huyetMaDefeated,
+      manhBaDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'manh_ba' ? false : this.manhBaDefeated,
+      duoBossDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'nguu_dau_ma_dien' ? false : this.duoBossDefeated,
+      huyetMaDefeated:
+        this.isMemoryRematch && this.memoryBossId === 'huyet_ma' ? false : this.huyetMaDefeated,
       knightQuestState: this.knightQuestState,
       oldManMet: this.oldManMet,
       fireTrails: this.fireTrails,

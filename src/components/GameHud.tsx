@@ -43,6 +43,7 @@ interface GameHudProps {
   onFireFlintlock?: () => void;
   onCastSpell?: () => void;
   onCycleSpell?: () => void;
+  onExitMemoryRematch?: () => void;
 }
 
 export const GameHud: React.FC<GameHudProps> = ({
@@ -63,6 +64,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onFireFlintlock,
   onCastSpell,
   onCycleSpell,
+  onExitMemoryRematch,
 }) => {
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
   const stamPct = Math.max(0, Math.min(100, (hud.stamina / Math.max(1, hud.maxStamina)) * 100));
@@ -821,18 +823,39 @@ export const GameHud: React.FC<GameHudProps> = ({
                 compactHud ? 'text-[11px] leading-tight' : 'text-sm md:text-base'
               }`}
             >
-              {hud.zoneName}
+              {hud.isMemoryRematch ? 'Ký Ức Chiến' : hud.zoneName}
             </span>
             <span
               className={`text-[#b8a790] hud-text-shadow ${
                 compactHud ? 'text-[9px] leading-tight' : 'text-[11px]'
               }`}
             >
-              {hud.zoneSubtitle}
+              {hud.isMemoryRematch ? (hud.memoryBossName ?? 'Tái Đấu Trùm') : hud.zoneSubtitle}
             </span>
           </div>
 
           <div className={`flex items-center ${compactHud ? 'gap-1' : 'gap-1.5'} pointer-events-auto mobile-touch-surface`}>
+            {hud.isMemoryRematch && onExitMemoryRematch && (
+              <button
+                type="button"
+                tabIndex={-1}
+                onClick={(e) => {
+                  e.currentTarget.blur();
+                  onExitMemoryRematch();
+                }}
+                title="Thoát Ký Ức Chiến và trở về Lư Hương"
+                data-testid="exit-memory-rematch-btn"
+                className={`${
+                  compactHud
+                    ? 'h-8 px-2 text-[10px]'
+                    : isTouchUi
+                      ? 'min-h-[44px] px-3 text-[11px]'
+                      : 'h-9 px-2.5 text-[11px]'
+                } flex items-center bg-[#3b1518]/95 hover:bg-[#591d22] border border-[#d9a74a] font-display font-bold tracking-wide text-[#fff0cf] cursor-pointer transition-colors whitespace-nowrap`}
+              >
+                Thoát Ký Ức
+              </button>
+            )}
             {/* Discreet Tay Cầm Ảo Toggle (Desktop only — auto-hidden on Mobile phones) */}
             {onToggleTouchControls && !isMobileDevice && (
               <button

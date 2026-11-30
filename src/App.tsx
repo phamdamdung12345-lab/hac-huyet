@@ -9,6 +9,7 @@ import { NpcMusicianModal } from './components/NpcMusicianModal';
 import {
   DeathBannerOverlay,
   GuideModal,
+  MemoryOutcomeModal,
   OutcomeModal,
   PauseModal,
   PoetryStatueModal,
@@ -28,6 +29,7 @@ import {
   HudSnapshot,
   InfusionEmberId,
   MapId,
+  MemoryBossId,
   RangedWeaponId,
   RingId,
   ShrineLocationId,
@@ -84,6 +86,9 @@ declare global {
     toggleGuide: () => void;
     confirmSummonCompanion: () => boolean;
     cancelSummonCompanion: () => void;
+    startMemoryRematch: (bossId: MemoryBossId) => boolean;
+    retryMemoryRematch: () => boolean;
+    exitMemoryRematch: (reopenShrine?: boolean) => void;
   }
 }
 
@@ -183,6 +188,9 @@ export default function App() {
     window.toggleGuide = () => engine.toggleGuide();
     window.confirmSummonCompanion = () => engine.confirmSummonCompanion();
     window.cancelSummonCompanion = () => engine.cancelSummonCompanion();
+    window.startMemoryRematch = (bossId: MemoryBossId) => engine.startMemoryRematch(bossId);
+    window.retryMemoryRematch = () => engine.retryMemoryRematch();
+    window.exitMemoryRematch = (reopenShrine = true) => engine.exitMemoryRematch(reopenShrine);
 
     engine.startLoop();
 
@@ -408,6 +416,7 @@ export default function App() {
           onFireFlintlock={() => engineRef.current?.fireFlintlock()}
           onCastSpell={() => engineRef.current?.castSpell()}
           onCycleSpell={() => window.cycleSpell()}
+          onExitMemoryRematch={() => engineRef.current?.exitMemoryRematch(false)}
         />
       )}
 
@@ -462,7 +471,18 @@ export default function App() {
           onBrew={(herbs) => window.brewPotion(herbs)}
           onUpgradeGourdCharges={() => window.upgradeGourdCharges()}
           onUpgradeGourdPotency={() => window.upgradeGourdPotency()}
-          onResetAct1={() => window.resetAct1(true)}
+          defeatedBosses={{
+            manh_ba: Boolean(hud.manhBaDefeated),
+            huyet_ma: Boolean(hud.huyetMaDefeated),
+            nguu_dau_ma_dien: Boolean(hud.duoBossDefeated),
+            tran_hac_thuy: Boolean(hud.tranHacThuyDefeated),
+            thuy_tinh: Boolean(hud.thuyTinhDefeated),
+            mac_thanh_am: Boolean(hud.macThanhAmDefeated),
+            chu_xich_viem: Boolean(hud.chuXichViemDefeated),
+            ly_thiet_y: Boolean(hud.lyThietYDefeated),
+            moc_vuong: Boolean(hud.mocVuongDefeated),
+          }}
+          onStartMemoryRematch={(bossId) => window.startMemoryRematch(bossId)}
           onHardReset={() => window.hardResetSave(false)}
           onLeave={() => window.closeShrine()}
         />
@@ -651,7 +671,11 @@ export default function App() {
       {/* Pause Modal */}
       {hud?.phase === 'paused' && (
         <PauseModal
+          isMemoryRematch={Boolean(hud.isMemoryRematch)}
+          memoryBossName={hud.memoryBossName}
           onResume={() => engineRef.current?.togglePause()}
+          onRetryMemoryRematch={() => engineRef.current?.retryMemoryRematch()}
+          onExitMemoryRematch={() => engineRef.current?.exitMemoryRematch(false)}
           onRestart={() => engineRef.current?.fullReset(true)}
           onTitle={() => engineRef.current?.fullReset(false)}
         />
@@ -662,6 +686,16 @@ export default function App() {
         <DeathBannerOverlay
           alpha={hud.deathBannerAlpha}
           droppedSoulsAmount={hud.droppedSoulsAmount}
+        />
+      )}
+
+      {/* Ký Ức Chiến (Memory Boss Rematch) Victory / Defeat Modals */}
+      {hud && (hud.phase === 'memory_victory' || hud.phase === 'memory_defeat') && (
+        <MemoryOutcomeModal
+          kind={hud.phase}
+          bossName={hud.memoryBossName ?? 'Tái Đấu Trùm'}
+          onRetry={() => engineRef.current?.retryMemoryRematch()}
+          onReturnToShrine={() => engineRef.current?.exitMemoryRematch(false)}
         />
       )}
 

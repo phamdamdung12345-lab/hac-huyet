@@ -325,15 +325,15 @@ export const EQUIPMENT_VISUALS: {
         glowRgb: '249, 115, 22',
         glowRgbUpgraded: '253, 224, 71',
       },
-      // Blazing red-hot imperial Xích Long dragon spear (Trường Thương Thiết Hỏa – Xích Long)
+      // Blazing red-hot imperial Xích Long dragon spear (Trường Thương Thiết Hỏa – Xích Long, 54px full two-handed polearm)
       rigRows: [
-        '                               kWWw     ',
-        '      g                      kWWVVWWwk  ',
-        '  pHrhGyGGGGGGGGGGGGGGGGGGGyKVVVVVVVWWwk',
-        '  tT  g                      kWWVVWWwk  ',
-        ' tTT                           kWWw     ',
+        '                                          kWWVVwk     ',
+        '                                     g  kWWVVVVVVWWwk ',
+        '  pHrhGyGGGGGGHrHrGGGGGGGGGGGGGGGGGGyGyKVVVVVVVVVVWWwk',
+        '                                    tTTTkWWVVVVVVWWwk ',
+        '                                   tTT    kWWVVwk     ',
       ],
-      rigPivotX: 12,
+      rigPivotX: 14,
       rigPivotY: 2,
     },
     // === 10 BINH KHÍ CỔ TRUYỀN ĐẠI VIỆT ===
@@ -650,16 +650,16 @@ export const EQUIPMENT_VISUALS: {
         glowRgb: '112, 186, 214',
         glowRgbUpgraded: '164, 224, 248',
       },
-      // Extra-long Bach Dang steel war spear (42px!) with crimson horsehair tassel & leaf-shaped spearhead
+      // Extra-long Bach Dang steel war spear (54px full two-handed polearm) with crimson horsehair tassel & leaf-shaped spearhead
       rigRows: [
-        '                                          ',
-        '                                 kkkk     ',
-        '                                kKwwWWk   ',
-        '  pGGGGGGGGHrHrGGGGGGGGGGGGkGyyKVVVWWWWWk ',
-        '                           tTTT kKwwWWk   ',
-        '                          tTT    kkkk     ',
+        '                                                      ',
+        '                                          kkkkk       ',
+        '                                        kKwwWWWWwk    ',
+        '  pGGGGGGGGGGGHrHrGGGGGGGGGGGGGGGGGGkGyyKVVVVVVWWWWWWk',
+        '                                    tTTTkKwwWWWWwk    ',
+        '                                   tTT    kkkkk       ',
       ],
-      rigPivotX: 12,
+      rigPivotX: 14,
       rigPivotY: 3,
     },
     song_chuy_dong_co: {
@@ -2398,28 +2398,56 @@ export function renderWeaponSprite(
   }
 
   if (weaponId === 'truong_thuong_bach_dang' || weaponId === 'truong_thuong_thiet_hoa') {
-    // Extra-long imperial war spear (Bạch Đằng / Xích Long Thiết Hỏa) with vivid crimson horsehair tassel
+    const isXichLong = weaponId === 'truong_thuong_thiet_hoa';
+    // Extra-long imperial war spear (Bạch Đằng / Xích Long Thiết Hỏa) with crimson horsehair tassel under collar
     for (let i = 0; i < 21; i++) {
       const sx = 3 + i;
       const sy = 31 - i + bob;
       px(ctx, sx - 1, sy - 1, 3, 3, p.outline);
-      px(ctx, sx, sy, 2, 2, i % 5 === 0 ? p.tsubaHi : p.tsubaBase);
+      const isRing = isXichLong ? i % 4 === 0 || i >= 18 : i % 5 === 0;
+      px(ctx, sx, sy, 2, 2, isRing ? p.tsubaHi : p.tsubaBase);
+      if (isXichLong && i % 6 === 2) {
+        px(ctx, sx, sy, 1, 1, p.bloodVeinBright);
+      }
     }
-    // Crimson horsehair tassel flaring under spear collar
+    if (isXichLong) {
+      // Glowing dragon collar rings right beneath the blazing Xích Long spearhead
+      px(ctx, 20, 11 + bob, 4, 4, p.outline);
+      px(ctx, 21, 12 + bob, 2, 2, p.tsubaHi);
+      px(ctx, 22, 11 + bob, 2, 2, p.steelEdge);
+    }
+    // Crimson / crimson-flame horsehair tassel flaring directly under spearhead collar
     const sway = Math.round(Math.sin(t * 5.0));
-    px(ctx, 20, 12 + bob, 4, 3, p.tasselBase);
-    px(ctx, 21 + sway, 15 + bob, 4, 2, p.tasselHi);
-    px(ctx, 22 + sway, 17 + bob, 3, 2, p.tasselDark);
-    // Gleaming leaf-shaped river-iron spearhead
+    px(ctx, 20, 13 + bob, 4, 3, p.tasselBase);
+    px(ctx, 21 + sway, 16 + bob, 4, 2, isXichLong ? p.steelEdge : p.tasselHi);
+    px(ctx, 22 + sway, 18 + bob, 3, 2, isXichLong ? p.bloodVeinBright : p.tasselDark);
+    if (isXichLong) {
+      px(ctx, 19, 14 + bob, 2, 2, p.tasselHi);
+    }
+    // Gleaming spearhead (blazing ember-veined broad Xích Long head vs. leaf-shaped river-iron Bạch Đằng head)
     for (let i = 0; i < 9; i++) {
       const bx = 23 + i;
       const by = 11 - i + bob;
-      const w = i < 4 ? 4 : i < 7 ? 3 : 2;
+      const w = isXichLong ? (i < 5 ? 5 : i < 7 ? 3 : 2) : i < 4 ? 4 : i < 7 ? 3 : 2;
       px(ctx, bx - 1, by - 1, w + 1, w + 1, p.outline);
       px(ctx, bx, by, w - 1, w - 1, i > 5 ? p.steelGlint : p.steelEdge);
-      if (i < 6) px(ctx, bx, by + 1, 1, 1, p.bloodVeinBright);
+      if (isXichLong) {
+        if (i < 7) {
+          px(ctx, bx + 1, by + 1, Math.max(1, w - 3), Math.max(1, w - 3), p.bloodVeinBright);
+        }
+        if (i === 1 || i === 3) {
+          px(ctx, bx - 1, by + 1, 1, 1, p.tsubaHi);
+          px(ctx, bx + 1, by - 1, 1, 1, p.steelEdge);
+        }
+      } else if (i < 6) {
+        px(ctx, bx, by + 1, 1, 1, p.bloodVeinBright);
+      }
     }
+    // Clean butt-cap at bottom-left
     px(ctx, 2, 30 + bob, 3, 3, p.pommelHi);
+    if (isXichLong) {
+      px(ctx, 3, 31 + bob, 1, 1, p.tsubaHi);
+    }
     ctx.restore();
     return;
   }

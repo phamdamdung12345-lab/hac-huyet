@@ -15,7 +15,20 @@ export type GamePhase =
   | 'guide'
   | 'paused'
   | 'gameover'
-  | 'victory';
+  | 'victory'
+  | 'memory_victory'
+  | 'memory_defeat';
+
+export type MemoryBossId =
+  | 'manh_ba'
+  | 'huyet_ma'
+  | 'nguu_dau_ma_dien'
+  | 'tran_hac_thuy'
+  | 'thuy_tinh'
+  | 'mac_thanh_am'
+  | 'chu_xich_viem'
+  | 'ly_thiet_y'
+  | 'moc_vuong';
 
 export type TutorialId = 'movement' | 'combat' | 'grapple' | 'flintlock' | 'spell';
 
@@ -1418,6 +1431,9 @@ export interface HudSnapshot {
   selectedConsumable: ConsumableId | null;
   quickSlotSwapSeq: number;
   spellSwapSeq?: number;
+  isMemoryRematch?: boolean;
+  memoryBossId?: MemoryBossId | null;
+  memoryBossName?: string | null;
   stats: {
     kills: number;
     perfectDeflects: number;
