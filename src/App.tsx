@@ -90,6 +90,7 @@ declare global {
     startMemoryRematch: (bossId: MemoryBossId) => boolean;
     retryMemoryRematch: () => boolean;
     exitMemoryRematch: (reopenShrine?: boolean) => void;
+    dismissPickupBanner: () => void;
   }
 }
 
@@ -126,6 +127,15 @@ export default function App() {
   }, []);
   const handleInteract = useCallback(() => {
     engineRef.current?.triggerVirtualInteract();
+  }, []);
+  const handleFireFlintlock = useCallback(() => {
+    engineRef.current?.fireFlintlock();
+  }, []);
+  const handleDrinkGourd = useCallback(() => {
+    engineRef.current?.drinkGourd();
+  }, []);
+  const handleCastSpell = useCallback(() => {
+    engineRef.current?.castSpell();
   }, []);
 
   useEffect(() => {
@@ -195,6 +205,7 @@ export default function App() {
       window.startMemoryRematch = (bossId: MemoryBossId) => engine!.startMemoryRematch(bossId);
       window.retryMemoryRematch = () => engine!.retryMemoryRematch();
       window.exitMemoryRematch = (reopenShrine = true) => engine!.exitMemoryRematch(reopenShrine);
+      window.dismissPickupBanner = () => engine!.dismissPickupBanner();
 
       engine.startLoop();
 
@@ -433,12 +444,14 @@ export default function App() {
           onCastSpell={() => engineRef.current?.castSpell()}
           onCycleSpell={() => window.cycleSpell()}
           onExitMemoryRematch={() => engineRef.current?.exitMemoryRematch(false)}
+          onDismissPickupBanner={() => engineRef.current?.dismissPickupBanner()}
         />
       )}
 
       {/* High-Contrast Multi-Touch Virtual Controls (Auto-hidden 100% on Desktop unless manually toggled) */}
       {showTouchControls && hud?.phase === 'playing' && (
         <MobileControls
+          visible={showTouchControls}
           hud={hud}
           onMoveAxis={handleMoveAxis}
           onJump={handleJump}
@@ -448,6 +461,9 @@ export default function App() {
           onDash={handleDash}
           onGrapple={handleGrapple}
           onInteract={handleInteract}
+          onFireFlintlock={handleFireFlintlock}
+          onDrinkGourd={handleDrinkGourd}
+          onCastSpell={handleCastSpell}
         />
       )}
 
@@ -600,17 +616,17 @@ export default function App() {
                     Dấu Triệu Hồi Trợ Chiến
                   </div>
                   <h2 className="font-display font-bold text-base sm:text-lg tracking-[0.06em] text-[#fde68a] leading-snug mt-0.5 break-words">
-                    {hud.pendingSummon.name}
+                    {hud.pendingSummon.name.normalize('NFC')}
                   </h2>
                 </div>
               </div>
               <span className="text-[11px] italic text-[#cbb592] bg-[#191314] border border-[#4a3926] px-2.5 py-1 shrink-0 max-w-full">
-                {hud.pendingSummon.title}
+                {hud.pendingSummon.title.normalize('NFC')}
               </span>
             </div>
 
-            <p className="text-xs sm:text-sm text-[#e8dcc8] leading-relaxed font-serif italic bg-[#151117]/90 border-l-2 border-[#c69a47] px-3.5 py-2.5">
-              “{hud.pendingSummon.lore}”
+            <p className="text-xs sm:text-sm text-[#e8dcc8] leading-relaxed italic bg-[#151117]/90 border-l-2 border-[#c69a47] px-3.5 py-2.5">
+              “{hud.pendingSummon.lore.normalize('NFC')}”
             </p>
 
             <div className="text-[11px] text-[#cbb696] leading-snug">

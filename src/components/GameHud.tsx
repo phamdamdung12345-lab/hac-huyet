@@ -44,6 +44,7 @@ interface GameHudProps {
   onCastSpell?: () => void;
   onCycleSpell?: () => void;
   onExitMemoryRematch?: () => void;
+  onDismissPickupBanner?: () => void;
 }
 
 export const GameHud: React.FC<GameHudProps> = ({
@@ -65,6 +66,7 @@ export const GameHud: React.FC<GameHudProps> = ({
   onCastSpell,
   onCycleSpell,
   onExitMemoryRematch,
+  onDismissPickupBanner,
 }) => {
   const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.maxHp)) * 100));
   const stamPct = Math.max(0, Math.min(100, (hud.stamina / Math.max(1, hud.maxStamina)) * 100));
@@ -122,28 +124,22 @@ export const GameHud: React.FC<GameHudProps> = ({
   const activeSpellSlotIdx = equippedSpellId ? equippedSpellsList.indexOf(equippedSpellId) : -1;
 
   const isTouchUi = showTouchControls || isMobileDevice;
-  const compactHud = isMobileDevice;
-  const mobileHpBarWidth = compactHud ? Math.round(hpBarWidth * 0.68) : hpBarWidth;
-  const mobileStamBarWidth = compactHud ? Math.round(stamBarWidth * 0.68) : stamBarWidth;
-  const mobileManaBarWidth = compactHud ? Math.round(manaBarWidth * 0.68) : manaBarWidth;
+  const compactHud = isMobileDevice || showTouchControls;
+  const mobileHpBarWidth = compactHud ? Math.round(hpBarWidth * 0.58) : hpBarWidth;
+  const mobileStamBarWidth = compactHud ? Math.round(stamBarWidth * 0.58) : stamBarWidth;
+  const mobileManaBarWidth = compactHud ? Math.round(manaBarWidth * 0.58) : manaBarWidth;
 
   return (
     <div
       className={`fixed inset-0 z-10 pointer-events-none flex flex-col justify-between ${
-        compactHud ? 'p-1.5' : isTouchUi ? 'p-2.5 sm:p-4' : 'p-4 md:p-5'
+        compactHud ? 'p-1' : 'p-4 md:p-5'
       }`}
       style={
         isTouchUi
           ? {
-              paddingLeft: compactHud
-                ? 'max(8px, env(safe-area-inset-left))'
-                : 'max(10px, env(safe-area-inset-left))',
-              paddingRight: compactHud
-                ? 'max(8px, env(safe-area-inset-right))'
-                : 'max(10px, env(safe-area-inset-right))',
-              paddingTop: compactHud
-                ? 'max(6px, env(safe-area-inset-top))'
-                : 'max(10px, env(safe-area-inset-top))',
+              paddingLeft: 'max(6px, env(safe-area-inset-left))',
+              paddingRight: 'max(6px, env(safe-area-inset-right))',
+              paddingTop: 'max(4px, env(safe-area-inset-top))',
             }
           : undefined
       }
@@ -203,7 +199,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               title="Uống Bình Hồ Lô [R]"
               className={`relative flex flex-col items-center justify-center ${
                 compactHud
-                  ? 'w-10 h-11 min-w-[40px] min-h-[44px]'
+                  ? 'w-9 h-10 min-w-[36px] min-h-[40px]'
                   : 'w-14 h-16 min-w-[52px] min-h-[60px]'
               } bg-[#181210]/92 border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] shrink-0 transition-transform active:scale-95 cursor-pointer ${
                 isTouchUi
@@ -261,7 +257,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                 }
                 className={`relative ${
                   compactHud
-                    ? 'w-10 h-11 min-w-[40px] min-h-[44px] py-0.5 px-0.5'
+                    ? 'w-9 h-10 min-w-[36px] min-h-[40px] py-0.5 px-0.5'
                     : 'w-14 h-16 min-w-[52px] min-h-[60px] py-1 px-1'
                 } flex flex-col items-center justify-between border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
                   activeConsumableId
@@ -300,10 +296,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                 aria-label="Đổi vật phẩm bỏ túi bằng phím 2"
                 className={`${
                   compactHud
-                    ? 'w-10 min-h-[26px] text-[8px] gap-0.5'
-                    : isTouchUi
-                      ? 'w-14 min-h-[44px] text-[10px] gap-1'
-                      : 'w-14 h-5 text-[9px] gap-1'
+                    ? 'w-9 min-h-[22px] text-[7.5px] gap-0.5'
+                    : 'w-14 h-5 text-[9px] gap-1'
                 } flex items-center justify-center border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
                   ownedConsumables.length > 1
                     ? 'bg-[#1b1410]/94 hover:bg-[#2d2118] border-[#a87e44] text-[#f5c762] cursor-pointer'
@@ -330,7 +324,7 @@ export const GameHud: React.FC<GameHudProps> = ({
                   aria-label={`${equippedSpellDef.name}, phím 3 thi triển phép`}
                   className={`relative ${
                     compactHud
-                      ? 'w-10 h-11 min-w-[40px] min-h-[44px] py-0.5 px-0.5'
+                      ? 'w-9 h-10 min-w-[36px] min-h-[40px] py-0.5 px-0.5'
                       : 'w-14 h-16 min-w-[52px] min-h-[60px] py-1 px-1'
                   } flex flex-col items-center justify-between border-2 shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all duration-150 active:scale-95 ${
                     !spellReqMet
@@ -386,10 +380,8 @@ export const GameHud: React.FC<GameHudProps> = ({
                   aria-label="Đổi phép thuật bằng phím 4"
                   className={`${
                     compactHud
-                      ? 'w-10 min-h-[26px] text-[8px] gap-0.5'
-                      : isTouchUi
-                        ? 'w-14 min-h-[44px] text-[10px] gap-1'
-                        : 'w-14 h-5 text-[9px] gap-1'
+                      ? 'w-9 min-h-[22px] text-[7.5px] gap-0.5'
+                      : 'w-14 h-5 text-[9px] gap-1'
                   } flex items-center justify-center border font-mono-num font-bold leading-none transition-colors active:scale-95 shadow-[0_2px_6px_rgba(0,0,0,0.85)] ${
                     equippedSpellsList.length > 1
                       ? 'bg-[#21130e]/95 hover:bg-[#361d14] border-[#d97736] text-[#ffbc80] cursor-pointer'
@@ -410,7 +402,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               className="transition-[width] duration-300 ease-out"
               style={{
                 width: `${mobileHpBarWidth}px`,
-                maxWidth: compactHud ? '34vw' : '52vw',
+                maxWidth: compactHud ? '28vw' : '52vw',
               }}
             >
               <div className={`flex items-baseline justify-between mb-0.5 ${compactHud ? 'text-[9px]' : 'text-[11px]'}`}>
@@ -487,7 +479,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               className="transition-[width] duration-300 ease-out"
               style={{
                 width: `${mobileStamBarWidth}px`,
-                maxWidth: compactHud ? '31vw' : '48vw',
+                maxWidth: compactHud ? '25vw' : '48vw',
               }}
             >
               <div className={`flex items-baseline justify-between mb-0.5 ${compactHud ? 'text-[8.5px]' : 'text-[10px]'}`}>
@@ -515,7 +507,7 @@ export const GameHud: React.FC<GameHudProps> = ({
               className="transition-[width] duration-300 ease-out"
               style={{
                 width: `${mobileManaBarWidth}px`,
-                maxWidth: compactHud ? '28vw' : '44vw',
+                maxWidth: compactHud ? '23vw' : '44vw',
               }}
             >
               <div className={`flex items-baseline justify-between mb-0.5 ${compactHud ? 'text-[8.5px]' : 'text-[10px]'}`}>
@@ -1183,12 +1175,14 @@ export const GameHud: React.FC<GameHudProps> = ({
           </div>
         )}
 
-        {/* Dark Souls-Style Item Pickup Banner Popup */}
+        {/* Compact, Immediately Dismissible Dark Souls-Style Item Pickup Banner */}
         {hud.pickupBanner && (
           <div
             key={hud.pickupBanner.id}
             data-testid="pickup-banner"
-            className={`flex items-center gap-3 px-4 py-2 bg-[#130e0c]/96 border-y-2 border-x shadow-[0_10px_28px_rgba(0,0,0,0.92)] max-w-md w-full ${
+            role="status"
+            onClick={() => onDismissPickupBanner?.()}
+            className={`pointer-events-auto cursor-pointer flex items-center gap-2.5 px-3 py-1.5 bg-[#130e0c]/96 hover:bg-[#1c1411]/98 border-y-2 border-x shadow-[0_8px_22px_rgba(0,0,0,0.92)] max-w-sm w-full transition-colors ${
               hud.pickupBanner.tone === 'gold'
                 ? 'border-[#d4a248]'
                 : hud.pickupBanner.tone === 'jade'
@@ -1201,26 +1195,42 @@ export const GameHud: React.FC<GameHudProps> = ({
             <div className="p-0.5 bg-[#1c1410] border border-[#8f6c3a] shrink-0">
               <ItemPreviewCanvas
                 itemId={hud.pickupBanner.itemId}
-                size={44}
+                size={36}
                 itemLevel={getItemUpgradeLevel(hud.inventory, hud.pickupBanner.itemId)}
               />
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold tracking-[0.16em] uppercase text-[#c7a978]">
+                <span className="text-[9.5px] font-semibold tracking-[0.14em] uppercase text-[#c7a978] truncate">
                   NHẶT ĐƯỢC · {hud.pickupBanner.category}
                 </span>
-                <span className="font-mono-num text-xs font-bold text-[#ffd27d] shrink-0">
+                <span className="font-mono-num text-[11px] font-bold text-[#ffd27d] shrink-0">
                   {hud.pickupBanner.quantityText}
                 </span>
               </div>
-              <div className="font-display font-bold text-sm text-[#f7ead4] truncate">
+              <div className="font-display font-bold text-xs sm:text-sm text-[#f7ead4] truncate leading-tight">
                 {hud.pickupBanner.name}
               </div>
-              <div className="text-[11px] text-[#bfb09b] truncate">
+              <div className="text-[10.5px] text-[#bfb09b] truncate">
                 {hud.pickupBanner.description}
               </div>
             </div>
+            <button
+              type="button"
+              tabIndex={-1}
+              data-testid="dismiss-pickup-banner-btn"
+              aria-label="Bỏ qua thông báo nhặt vật phẩm"
+              title="Bỏ Qua"
+              onClick={(e) => {
+                e.stopPropagation();
+                e.currentTarget.blur();
+                onDismissPickupBanner?.();
+              }}
+              className="shrink-0 px-2 py-1 min-h-[28px] bg-[#241812] hover:bg-[#38251a] border border-[#8f6c3a] text-[10px] font-semibold text-[#f5d892] hover:text-[#fff4db] flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <span>Bỏ Qua</span>
+              <span className="font-mono-num font-bold text-[#ffd27d]" aria-hidden="true">[×]</span>
+            </button>
           </div>
         )}
 

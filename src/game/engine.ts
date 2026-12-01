@@ -5597,7 +5597,15 @@ export class GameEngine {
       description: effect,
       tone,
     };
-    this.pickupBannerTimer = 3.8;
+    this.pickupBannerTimer = 2.5;
+  }
+
+  public dismissPickupBanner() {
+    if (this.pickupBanner !== null || this.pickupBannerTimer > 0) {
+      this.pickupBanner = null;
+      this.pickupBannerTimer = 0;
+      this.pushHud();
+    }
   }
 
   private clearSoulOrbs() {

@@ -599,8 +599,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
               </button>
             </nav>
 
-            {/* 7. Rời Khỏi Lư Hương */}
-            <div className="mt-4 pt-3 border-t border-[#59432d]">
+            {/* 7. Rời Khỏi Lư Hương + Safe Secondary Hard Reset Footer */}
+            <div className="mt-4 pt-3 border-t border-[#59432d] flex flex-col gap-2.5">
               <button
                 type="button"
                 onClick={handleLeave}
@@ -608,6 +608,43 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
               >
                 Rời Khỏi Lư Hương [Esc]
               </button>
+
+              <div className="pt-2 border-t border-[#3b2b20]">
+                {confirmHardReset ? (
+                  <div className="p-2.5 bg-[#1b0f10] border border-[#8c3238] flex flex-col gap-2">
+                    <p className="text-[11px] text-[#e8baba] leading-snug">
+                      Xóa vĩnh viễn toàn bộ dữ liệu lưu và quay về màn hình chính?
+                    </p>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setConfirmHardReset(false);
+                          onHardReset();
+                        }}
+                        className="flex-1 py-1.5 px-2 bg-[#751319] hover:bg-[#961920] border border-[#e35959] text-[11px] font-display font-bold tracking-wide text-[#ffecec] cursor-pointer"
+                      >
+                        Xác Nhận Xóa
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmHardReset(false)}
+                        className="py-1.5 px-3 bg-[#1a1310] hover:bg-[#29201a] border border-[#574231] text-[11px] font-semibold text-[#d6c6b2] cursor-pointer"
+                      >
+                        Hủy
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmHardReset(true)}
+                    className="w-full py-1.5 px-3 bg-[#140d0e]/90 hover:bg-[#261416] border border-[#4a2629] text-[11px] font-semibold text-[#a87c7c] hover:text-[#ffc2c2] cursor-pointer transition-colors"
+                  >
+                    Xóa Toàn Bộ Dữ Liệu (Hard Reset)
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -625,7 +662,9 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
             className={`${
               activeSection === 'tu_luyen'
                 ? 'w-[500px] sm:w-[580px] md:w-[640px]'
-                : 'w-[300px] sm:w-[380px] md:w-[416px]'
+                : activeSection === 'ky_uc_chien'
+                  ? 'w-[340px] sm:w-[440px] md:w-[490px]'
+                  : 'w-[300px] sm:w-[380px] md:w-[416px]'
             } max-w-[calc(100vw-270px)] sm:max-w-none shrink-0 flex flex-col min-h-0 animate-shrine-sub`}
           >
             <div className="bamboo-roller h-3.5 w-[102%] -ml-[1%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0">
@@ -1077,111 +1116,61 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 </div>
               )}
 
-              {/* SUB-VIEW 2b: KÝ ỨC CHIẾN — TÁI ĐẤU TRÙM */}
-              {activeSection === 'ky_uc_chien' && (
-                <div className="flex flex-col gap-3 pt-[4px] pr-[8px]" data-testid="shrine-memory-boss-panel">
-                  <div className="border-b border-[#59432d] pb-2.5">
-                    <h3 className="font-display font-bold text-base tracking-[0.1em] text-[#f5c762]">
-                      KÝ ỨC CHIẾN — TÁI ĐẤU TRÙM
-                    </h3>
-                    <p className="text-xs text-[#bfa98c] mt-1 leading-relaxed">
-                      Hồi tưởng lại những trận huyết chiến đã qua ngay trong tâm thức. Không mất Hồn Phách, không ảnh hưởng tiến độ hành trình chính.
-                    </p>
-                  </div>
+              {/* SUB-VIEW 2b: KÝ ỨC CHIẾN — TÁI ĐẤU TRÙM (Chỉ hiển thị đại địch đã bị đánh bại) */}
+              {activeSection === 'ky_uc_chien' && (() => {
+                const defeatedMemoryBosses = MEMORY_BOSS_LIST.filter((boss) =>
+                  Boolean(defeatedBosses[boss.id]),
+                );
+                return (
+                  <div className="flex flex-col gap-3 pt-[4px] pr-[8px]" data-testid="shrine-memory-boss-panel">
+                    <div className="border-b border-[#59432d] pb-2.5">
+                      <h3 className="font-display font-bold text-base tracking-[0.1em] text-[#f5c762]">
+                        KÝ ỨC CHIẾN — TÁI ĐẤU TRÙM
+                      </h3>
+                      <p className="text-xs text-[#bfa98c] mt-1 leading-relaxed">
+                        Hồi tưởng lại những trận huyết chiến đã qua ngay trong tâm thức. Không mất Hồn Phách, không ảnh hưởng tiến độ hành trình chính.
+                      </p>
+                    </div>
 
-                  <div className="flex flex-col gap-2">
-                    {MEMORY_BOSS_LIST.map((boss) => {
-                      const unlocked = Boolean(defeatedBosses[boss.id]);
-                      return (
-                        <button
-                          key={boss.id}
-                          type="button"
-                          disabled={!unlocked}
-                          onClick={() => {
-                            if (unlocked) {
-                              onStartMemoryRematch(boss.id);
-                            }
-                          }}
-                          className={`w-full text-left p-2.5 border transition-colors flex items-center justify-between gap-2.5 ${
-                            unlocked
-                              ? 'bg-[#1d1312] hover:bg-[#2e1a18] border-[#8c5a36] hover:border-[#f5c762] cursor-pointer'
-                              : 'bg-[#120e0d]/75 border-[#332722] opacity-55 cursor-not-allowed'
-                          }`}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 bg-[#291b14] border border-[#5c422a] text-[#e0b86c] shrink-0">
-                                {boss.actLabel}
-                              </span>
-                              <span
-                                className={`font-display font-bold text-xs sm:text-sm truncate ${
-                                  unlocked ? 'text-[#f7e7cc]' : 'text-[#8c7e74]'
-                                }`}
-                              >
-                                {boss.name}
-                              </span>
-                            </div>
-                            <div
-                              className={`text-[11px] mt-1 truncate ${
-                                unlocked ? 'text-[#baa387]' : 'text-[#6e625b]'
-                              }`}
-                            >
-                              {boss.arenaLabel}
-                            </div>
-                          </div>
-                          {unlocked ? (
-                            <span className="px-2.5 py-1 bg-[#7a161e] border border-[#d9a74a] text-[11px] font-display font-bold tracking-wider text-[#fff2dc] whitespace-nowrap shrink-0">
-                              Khiêu Chiến
-                            </span>
-                          ) : (
-                            <span className="text-[11px] italic text-[#7a6d66] whitespace-nowrap shrink-0">
-                              Chưa chạm trán
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Subtle Secondary Footer: Hard Reset */}
-                  <div className="mt-2 pt-3 border-t border-[#423124]">
-                    {confirmHardReset ? (
-                      <div className="p-2.5 bg-[#1b0f10] border border-[#8c3238] flex flex-col gap-2">
-                        <p className="text-[11px] text-[#e8baba] leading-snug">
-                          Xóa vĩnh viễn toàn bộ dữ liệu lưu và quay về màn hình chính?
-                        </p>
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setConfirmHardReset(false);
-                              onHardReset();
-                            }}
-                            className="flex-1 py-1.5 px-2.5 bg-[#751319] hover:bg-[#961920] border border-[#e35959] text-[11px] font-display font-bold tracking-wider text-[#ffecec] cursor-pointer"
-                          >
-                            Xác Nhận Xóa Vĩnh Viễn
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setConfirmHardReset(false)}
-                            className="py-1.5 px-3 bg-[#1a1310] hover:bg-[#29201a] border border-[#574231] text-[11px] font-semibold text-[#d6c6b2] cursor-pointer"
-                          >
-                            Hủy
-                          </button>
-                        </div>
+                    {defeatedMemoryBosses.length === 0 ? (
+                      <div
+                        data-testid="shrine-memory-boss-empty"
+                        className="p-5 bg-[#16110e] border border-[#473526] text-center text-xs sm:text-sm text-[#bba78d] italic leading-relaxed"
+                      >
+                        “Chưa có tàn hồn đại địch nào lưu dấu trong ký ức.”
                       </div>
                     ) : (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmHardReset(true)}
-                        className="w-full py-1.5 px-3 bg-[#160f10] hover:bg-[#261416] border border-[#4f282b] text-[11px] font-semibold text-[#b88686] hover:text-[#ffc2c2] cursor-pointer transition-colors"
-                      >
-                        Xóa Toàn Bộ Dữ Liệu (Hard Reset)
-                      </button>
+                      <div className="flex flex-col gap-2">
+                        {defeatedMemoryBosses.map((boss) => (
+                          <button
+                            key={boss.id}
+                            type="button"
+                            onClick={() => onStartMemoryRematch(boss.id)}
+                            className="w-full text-left p-3 border transition-colors flex items-center justify-between gap-3 bg-[#1d1312] hover:bg-[#2e1a18] border-[#8c5a36] hover:border-[#f5c762] cursor-pointer"
+                          >
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-start gap-2">
+                                <span className="text-[10px] font-mono-num font-bold px-1.5 py-0.5 bg-[#291b14] border border-[#5c422a] text-[#e0b86c] shrink-0 mt-0.5">
+                                  {boss.actLabel}
+                                </span>
+                                <span className="font-display font-bold text-xs sm:text-sm text-[#f7e7cc] leading-snug break-words">
+                                  {boss.name}
+                                </span>
+                              </div>
+                              <div className="text-[11px] mt-1 text-[#baa387] leading-snug break-words">
+                                {boss.arenaLabel}
+                              </div>
+                            </div>
+                            <span className="px-2.5 py-1.5 bg-[#7a161e] border border-[#d9a74a] text-[11px] font-display font-bold tracking-wider text-[#fff2dc] whitespace-nowrap shrink-0">
+                              Khiêu Chiến
+                            </span>
+                          </button>
+                        ))}
+                      </div>
                     )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {/* SUB-VIEW 3: ĐÚC BINH KHÍ (+1 -> +10 TIERED) */}
               {activeSection === 'duc_binh_khi' && (

@@ -9,13 +9,18 @@ function detectMobileDevice(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') {
     return false;
   }
-  const coarsePointer =
+  const ua = navigator.userAgent || '';
+  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+  const iPadDesktopUa =
+    navigator.platform === 'MacIntel' && (navigator.maxTouchPoints ?? 0) > 1;
+  const hasFinePointer =
     typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: coarse)').matches;
-  const mobileUa = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
-  const touchTabletViewport =
-    (navigator.maxTouchPoints ?? 0) > 0 && window.innerWidth <= 1024;
-  return Boolean(coarsePointer || mobileUa || touchTabletViewport);
+    window.matchMedia('(any-pointer: fine)').matches;
+  const coarsePointerOnly =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: coarse)').matches &&
+    !hasFinePointer;
+  return Boolean(mobileUa || iPadDesktopUa || coarsePointerOnly);
 }
 
 function detectPortrait(): boolean {
