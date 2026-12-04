@@ -105,6 +105,30 @@ const MEMORY_BOSS_LIST: Array<{
     arenaLabel: 'Rừng Thiêng Cháy Rụi · Cổ Mộc Tế Đàn',
     actLabel: 'Hồi II',
   },
+  {
+    id: 'hac_thach_dai_tuong',
+    name: 'Hắc Thạch Đại Tướng',
+    arenaLabel: 'Đỉnh Đền Tản Viên · Hang Linh Mạch & Hậu Điện',
+    actLabel: 'Hồi II',
+  },
+  {
+    id: 'son_tinh',
+    name: 'Sơn Tinh – Tản Viên Sơn Thánh',
+    arenaLabel: 'Đỉnh Đền Tản Viên · Thượng Điện Tế Trời',
+    actLabel: 'Hồi II',
+  },
+  {
+    id: 'doi_truong_hoa_mai',
+    name: 'Đội Trưởng Hỏa Mai Sa Đọa',
+    arenaLabel: 'Ngoại Vi Chiến Hào · Pháo Đài Đá Ong',
+    actLabel: 'Hồi III',
+  },
+  {
+    id: 'thiet_giap_thu_thanh',
+    name: 'Thiết Giáp Thủ Thành',
+    arenaLabel: 'Đường Tiến Cổ Loa · Cổng Thành Đồng',
+    actLabel: 'Hồi III',
+  },
 ];
 
 type ShrineSection =
@@ -169,13 +193,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
   const [confirmHardReset, setConfirmHardReset] = useState(false);
   const [hoveredStat, setHoveredStat] = useState<StatKey | null>(null);
   const [selectedForgeArmor, setSelectedForgeArmor] = useState<ArmorId>(inventory.equippedArmor);
-  const [selectedTravelAct, setSelectedTravelAct] = useState<1 | 2>(
-    activeShrineId === 'den_tan_vien' ||
-      activeShrineId === 'suoi_reu' ||
-      activeShrineId === 'dau_de' ||
-      activeShrineId === 'dinh_ngap_nuoc'
-      ? 2
-      : 1,
+  const [selectedTravelAct, setSelectedTravelAct] = useState<1 | 2 | 3>(
+    SHRINE_LOCATIONS.find((loc) => loc.id === activeShrineId)?.act ?? 1,
   );
 
   const getOwnedMat = (matId: UpgradeMaterialId | null): number => {
@@ -318,7 +337,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
       className="fixed inset-0 z-30 flex items-center justify-start px-2 sm:px-6 md:pl-12 md:pr-6 py-2 sm:py-4 pointer-events-auto overflow-x-auto"
       style={{
         background:
-          'linear-gradient(90deg, rgba(8, 5, 6, 0.86) 0%, rgba(10, 6, 7, 0.56) 48%, rgba(10, 6, 7, 0.08) 78%, rgba(10, 6, 7, 0) 100%)',
+          'linear-gradient(90deg, rgba(6, 4, 6, 0.58) 0%, rgba(8, 5, 7, 0.28) 42%, rgba(8, 5, 7, 0.04) 70%, rgba(8, 5, 7, 0) 100%)',
       }}
       role="dialog"
       aria-modal="true"
@@ -332,12 +351,12 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
         {/* PRIMARY VERTICAL EAST-ASIAN BONFIRE SCROLL MENU (6 ITEMS + EXIT) */}
         <div className="w-[248px] sm:w-[310px] md:w-[336px] shrink-0 flex flex-col min-h-0">
           {/* Top Carved Wood/Gold Scroll Roller */}
-          <div className="bamboo-roller h-3.5 w-[103%] -ml-[1.5%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0">
+          <div className="bamboo-roller h-3.5 w-[103%] -ml-[1.5%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0 opacity-90">
             <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
             <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
           </div>
 
-          <div className="bamboo-scroll-bg pixel-frame px-3.5 sm:px-5 py-3 sm:py-4 flex-1 min-h-0 flex flex-col justify-between bg-[#120d0b]/94 border border-[#7c5b34] overflow-y-auto bronze-scroll mobile-modal-scroll">
+          <div className="px-3.5 sm:px-5 py-3 sm:py-4 flex-1 min-h-0 flex flex-col justify-between bg-[#100b09]/58 backdrop-blur-md border border-[#a87c42]/65 shadow-[0_8px_32px_rgba(0,0,0,0.45)] overflow-y-auto bronze-scroll mobile-modal-scroll">
             {/* Shrine Title & Tabular Resources (Zero pills) */}
             <div className="border-b border-[#59432d] pb-3.5 mb-3 pt-1">
               <div className="flex items-center gap-2">
@@ -349,19 +368,25 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   <path d="M10 7.5c1 1.5 2 2.7 2 4.2a2 2 0 11-4 0c0-1.5 1-2.7 2-4.2z" fill="#ffe6a3" />
                 </svg>
                 <h2 className="font-display font-bold text-[15px] tracking-[0.07em] text-[#f5c762] leading-tight">
-                  {activeShrineId === 'dinh_ngap_nuoc'
-                    ? 'LƯ HƯƠNG ĐÌNH NGẬP NƯỚC'
-                    : activeShrineId === 'dau_de'
-                      ? 'LƯ HƯƠNG ĐẦU ĐÊ'
-                      : activeShrineId === 'den_tan_vien'
-                        ? 'LƯ HƯƠNG ĐỀN TẢN VIÊN'
-                        : activeShrineId === 'suoi_reu'
-                          ? 'LƯ HƯƠNG SUỐI RÊU'
-                          : activeShrineId === 'chan_cong_troi'
-                            ? 'LƯ HƯƠNG CHÂN CỔNG TRỜI'
-                            : activeShrineId === 'cau_nai_ha'
-                              ? 'LƯ HƯƠNG ĐẦU CẦU'
-                              : 'LƯ HƯƠNG CHẤP NIỆM'}
+                  {activeShrineId === 'dau_thon'
+                    ? 'LƯ HƯƠNG ĐẦU THÔN'
+                    : activeShrineId === 'ngoai_vi_chien_hao'
+                      ? 'LƯ HƯƠNG CHIẾN HÀO NGOẠI VI'
+                      : activeShrineId === 'phao_dai_da_ong'
+                        ? 'LƯ HƯƠNG PHÁO ĐÀI ĐÁ ONG'
+                        : activeShrineId === 'dinh_ngap_nuoc'
+                          ? 'LƯ HƯƠNG ĐÌNH NGẬP NƯỚC'
+                          : activeShrineId === 'dau_de'
+                            ? 'LƯ HƯƠNG ĐẦU ĐÊ'
+                            : activeShrineId === 'den_tan_vien'
+                              ? 'LƯ HƯƠNG ĐỀN TẢN VIÊN'
+                              : activeShrineId === 'suoi_reu'
+                                ? 'LƯ HƯƠNG SUỐI RÊU'
+                                : activeShrineId === 'chan_cong_troi'
+                                  ? 'LƯ HƯƠNG CHÂN CỔNG TRỜI'
+                                  : activeShrineId === 'cau_nai_ha'
+                                    ? 'LƯ HƯƠNG ĐẦU CẦU'
+                                    : 'LƯ HƯƠNG CHẤP NIỆM'}
                 </h2>
               </div>
               <div className="mt-1.5 flex items-center gap-2 text-xs text-[#cbb89d]">
@@ -386,8 +411,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 aria-expanded={activeSection === 'tu_luyen'}
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'tu_luyen'
-                    ? 'bg-[#3d2113] border-[#f5c762] text-[#fff4d6]'
-                    : 'bg-[#21150f]/95 border-[#8f6832] text-[#fae0a2] hover:border-[#d9a74a] hover:bg-[#2c1c12]'
+                    ? 'bg-[#3d2113]/80 border-[#f5c762] text-[#fff4d6]'
+                    : 'bg-[#1c120d]/55 border-[#8f6832]/75 text-[#fae0a2] hover:border-[#d9a74a] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -407,14 +432,14 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 aria-expanded={activeSection === 'di_chuyen'}
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'di_chuyen'
-                    ? 'bg-[#361c14] border-[#d9a74a] text-[#fff0cf]'
-                    : 'bg-[#17110e]/90 border-[#473526] text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#241914]'
+                    ? 'bg-[#361c14]/80 border-[#d9a74a] text-[#fff0cf]'
+                    : 'bg-[#1c120d]/55 border-[#6b4d32]/65 text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
                   Di Chuyển
                 </span>
-                <span className="text-[11px] text-[#baa486] whitespace-nowrap">
+                <span className="text-[11px] text-[#cbb495] whitespace-nowrap">
                   Dịch chuyển · {unlockedShrines.length} điểm
                 </span>
               </button>
@@ -429,8 +454,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   aria-expanded={activeSection === 'phep_thuat'}
                   className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                     activeSection === 'phep_thuat'
-                      ? 'bg-[#3b1c12] border-[#ff9447] text-[#fff0cf]'
-                      : 'bg-[#1c120e]/92 border-[#8c4c28] text-[#ffcf94] hover:border-[#ff9447] hover:bg-[#291812]'
+                      ? 'bg-[#3b1c12]/80 border-[#ff9447] text-[#fff0cf]'
+                      : 'bg-[#1c120d]/55 border-[#8c4c28]/75 text-[#ffcf94] hover:border-[#ff9447] hover:bg-[#2e1d13]/75'
                   }`}
                 >
                   <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -449,15 +474,15 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                     onLockedMagic();
                   }}
                   aria-label="Thay Đổi Phép Thuật — Bị Khóa"
-                  className={`w-full text-left px-3.5 py-2.5 border border-[#3a302d] bg-[#130f0f]/88 text-[#968a84] hover:border-[#594745] transition-colors cursor-pointer ${
+                  className={`w-full text-left px-3.5 py-2.5 border border-[#4a3c36]/65 bg-[#16100e]/50 text-[#a89b94] hover:border-[#6e574e] transition-colors cursor-pointer ${
                     lockRattleKey > 0 ? 'animate-lock-rattle' : ''
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-display font-bold text-sm tracking-wide text-[#9e918b] whitespace-nowrap">
+                    <span className="font-display font-bold text-sm tracking-wide text-[#b0a29b] whitespace-nowrap">
                       Thay Đổi Phép Thuật
                     </span>
-                    <span className="inline-flex items-center gap-1 text-[11px] text-[#8a7d78] whitespace-nowrap shrink-0">
+                    <span className="inline-flex items-center gap-1 text-[11px] text-[#9e908a] whitespace-nowrap shrink-0">
                       <svg viewBox="0 0 20 20" className="w-4 h-4 text-[#a88e68]" aria-hidden="true">
                         <line x1="1" y1="4" x2="19" y2="16" stroke="#5e585f" strokeWidth="1.6" strokeDasharray="3 2" />
                         <line x1="19" y1="4" x2="1" y2="16" stroke="#5e585f" strokeWidth="1.6" strokeDasharray="3 2" />
@@ -467,7 +492,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                       Bị Khóa
                     </span>
                   </div>
-                  <p className="text-[11px] text-[#7f746f] mt-1 leading-snug">
+                  <p className="text-[11px] text-[#968983] mt-1 leading-snug">
                     Chưa khai mở phép thuật nào trong hành trình.
                   </p>
                 </button>
@@ -482,8 +507,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 aria-expanded={activeSection === 'duc_binh_khi'}
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'duc_binh_khi'
-                    ? 'bg-[#3b1718] border-[#d9a74a] text-[#fff0cf]'
-                    : 'bg-[#17110e]/90 border-[#473526] text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#241914]'
+                    ? 'bg-[#3b1718]/80 border-[#d9a74a] text-[#fff0cf]'
+                    : 'bg-[#1c120d]/55 border-[#6b4d32]/65 text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -500,8 +525,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 aria-expanded={activeSection === 'duc_giap_tru'}
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'duc_giap_tru'
-                    ? 'bg-[#361c14] border-[#d9a74a] text-[#fff0cf]'
-                    : 'bg-[#17110e]/90 border-[#473526] text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#241914]'
+                    ? 'bg-[#361c14]/80 border-[#d9a74a] text-[#fff0cf]'
+                    : 'bg-[#1c120d]/55 border-[#6b4d32]/65 text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -518,8 +543,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 aria-expanded={activeSection === 'pha_che'}
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'pha_che'
-                    ? 'bg-[#2a2115] border-[#d9a74a] text-[#fff0cf]'
-                    : 'bg-[#17110e]/90 border-[#473526] text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#241914]'
+                    ? 'bg-[#2a2115]/80 border-[#d9a74a] text-[#fff0cf]'
+                    : 'bg-[#1c120d]/55 border-[#6b4d32]/65 text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -539,8 +564,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 aria-expanded={activeSection === 'ngam_ruou'}
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'ngam_ruou'
-                    ? 'bg-[#2d1c15] border-[#d9a74a] text-[#fff0cf]'
-                    : 'bg-[#17110e]/90 border-[#473526] text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#241914]'
+                    ? 'bg-[#2d1c15]/80 border-[#d9a74a] text-[#fff0cf]'
+                    : 'bg-[#1c120d]/55 border-[#6b4d32]/65 text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -561,10 +586,10 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 data-testid="shrine-gourd-upgrade-tab"
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'cuong_hoa_ho_lo'
-                    ? 'bg-[#362212] border-[#f5c762] text-[#fff4d6]'
+                    ? 'bg-[#362212]/80 border-[#f5c762] text-[#fff4d6]'
                     : hasGourdUpgradeRelic
-                      ? 'bg-[#261a10]/95 border-[#c9973e] text-[#ffe8ad] hover:border-[#f5c762] hover:bg-[#332214]'
-                      : 'bg-[#17110e]/90 border-[#473526] text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#241914]'
+                      ? 'bg-[#261a10]/65 border-[#c9973e]/80 text-[#ffe8ad] hover:border-[#f5c762] hover:bg-[#332214]/80'
+                      : 'bg-[#1c120d]/55 border-[#6b4d32]/65 text-[#f0d8a8] hover:border-[#9e733b] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -586,8 +611,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                 data-testid="shrine-memory-boss-tab"
                 className={`w-full text-left px-3.5 py-2.5 border transition-colors flex items-center justify-between gap-2 cursor-pointer ${
                   activeSection === 'ky_uc_chien'
-                    ? 'bg-[#36181a] border-[#e6b355] text-[#fff2d6]'
-                    : 'bg-[#1a1112]/92 border-[#6e3a38] text-[#f2d6be] hover:border-[#d9a74a] hover:bg-[#291718]'
+                    ? 'bg-[#36181a]/80 border-[#e6b355] text-[#fff2d6]'
+                    : 'bg-[#1c120d]/55 border-[#7a423e]/70 text-[#f2d6be] hover:border-[#d9a74a] hover:bg-[#2e1d13]/75'
                 }`}
               >
                 <span className="font-display font-bold text-sm tracking-wide whitespace-nowrap">
@@ -600,18 +625,18 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
             </nav>
 
             {/* 7. Rời Khỏi Lư Hương + Safe Secondary Hard Reset Footer */}
-            <div className="mt-4 pt-3 border-t border-[#59432d] flex flex-col gap-2.5">
+            <div className="mt-4 pt-3 border-t border-[#59432d]/70 flex flex-col gap-2.5">
               <button
                 type="button"
                 onClick={handleLeave}
-                className="w-full py-2.5 px-4 bg-[#241614] hover:bg-[#3a1f1c] border border-[#8c6438] text-sm font-display font-bold tracking-wider text-[#f5e7d0] cursor-pointer transition-colors whitespace-nowrap"
+                className="w-full py-2.5 px-4 bg-[#241614]/65 hover:bg-[#3a1f1c]/85 border border-[#8c6438]/80 text-sm font-display font-bold tracking-wider text-[#f5e7d0] cursor-pointer transition-colors whitespace-nowrap"
               >
                 Rời Khỏi Lư Hương [Esc]
               </button>
 
-              <div className="pt-2 border-t border-[#3b2b20]">
+              <div className="pt-2 border-t border-[#3b2b20]/65">
                 {confirmHardReset ? (
-                  <div className="p-2.5 bg-[#1b0f10] border border-[#8c3238] flex flex-col gap-2">
+                  <div className="p-2.5 bg-[#1b0f10]/75 border border-[#8c3238] flex flex-col gap-2">
                     <p className="text-[11px] text-[#e8baba] leading-snug">
                       Xóa vĩnh viễn toàn bộ dữ liệu lưu và quay về màn hình chính?
                     </p>
@@ -622,14 +647,14 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                           setConfirmHardReset(false);
                           onHardReset();
                         }}
-                        className="flex-1 py-1.5 px-2 bg-[#751319] hover:bg-[#961920] border border-[#e35959] text-[11px] font-display font-bold tracking-wide text-[#ffecec] cursor-pointer"
+                        className="flex-1 py-1.5 px-2 bg-[#751319]/85 hover:bg-[#961920] border border-[#e35959] text-[11px] font-display font-bold tracking-wide text-[#ffecec] cursor-pointer"
                       >
                         Xác Nhận Xóa
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmHardReset(false)}
-                        className="py-1.5 px-3 bg-[#1a1310] hover:bg-[#29201a] border border-[#574231] text-[11px] font-semibold text-[#d6c6b2] cursor-pointer"
+                        className="py-1.5 px-3 bg-[#1a1310]/75 hover:bg-[#29201a]/90 border border-[#574231] text-[11px] font-semibold text-[#d6c6b2] cursor-pointer"
                       >
                         Hủy
                       </button>
@@ -639,7 +664,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmHardReset(true)}
-                    className="w-full py-1.5 px-3 bg-[#140d0e]/90 hover:bg-[#261416] border border-[#4a2629] text-[11px] font-semibold text-[#a87c7c] hover:text-[#ffc2c2] cursor-pointer transition-colors"
+                    className="w-full py-1.5 px-3 bg-[#140d0e]/50 hover:bg-[#261416]/75 border border-[#4a2629]/75 text-[11px] font-semibold text-[#b88989] hover:text-[#ffc2c2] cursor-pointer transition-colors"
                   >
                     Xóa Toàn Bộ Dữ Liệu (Hard Reset)
                   </button>
@@ -649,7 +674,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
           </div>
 
           {/* Bottom Carved Wood/Gold Scroll Roller */}
-          <div className="bamboo-roller h-3.5 w-[103%] -ml-[1.5%] border border-[#24160b] flex items-center justify-between px-2.5">
+          <div className="bamboo-roller h-3.5 w-[103%] -ml-[1.5%] border border-[#24160b] flex items-center justify-between px-2.5 opacity-90">
             <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
             <span className="w-2.5 h-4 bg-[#d4a446] border border-[#24160b]" aria-hidden="true" />
           </div>
@@ -667,12 +692,12 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   : 'w-[300px] sm:w-[380px] md:w-[416px]'
             } max-w-[calc(100vw-270px)] sm:max-w-none shrink-0 flex flex-col min-h-0 animate-shrine-sub`}
           >
-            <div className="bamboo-roller h-3.5 w-[102%] -ml-[1%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0">
+            <div className="bamboo-roller h-3.5 w-[102%] -ml-[1%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0 opacity-90">
               <span className="w-2.5 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
               <span className="w-2.5 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
             </div>
 
-            <div className="bamboo-scroll-bg pixel-frame pt-[14px] pb-4 pl-3.5 sm:pl-5 pr-[12px] flex-1 min-h-0 bg-[#120d0b]/94 border border-[#7c5b34] overflow-y-auto bronze-scroll mobile-modal-scroll">
+            <div className="pt-[14px] pb-4 pl-3.5 sm:pl-5 pr-[12px] flex-1 min-h-0 bg-[#100b09]/62 backdrop-blur-md border border-[#8f6832]/60 shadow-[0_8px_32px_rgba(0,0,0,0.45)] overflow-y-auto bronze-scroll mobile-modal-scroll">
               {/* SUB-VIEW 0: TU LUYỆN (2-COLUMN: 5 ATTRIBUTES | CHỈ SỐ NHÂN VẬT) */}
               {activeSection === 'tu_luyen' && (
                 <div className="flex flex-col gap-3.5 pt-[4px] pr-[8px]">
@@ -686,7 +711,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   </div>
 
                   {/* Level & Soul Cost Banner */}
-                  <div className="bg-[#1a130e] border border-[#6e5232] px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
+                  <div className="bg-[#1c120d]/55 border border-[#8f6832]/65 px-3.5 py-2 flex items-center justify-between gap-2 text-xs">
                     <div className="flex items-baseline gap-2">
                       <span className="text-[#c2ae94]">Hồn Phách yêu cầu:</span>
                       <span className="font-mono-num font-bold text-sm text-[#f5c762]">
@@ -723,8 +748,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                             onMouseLeave={() => setHoveredStat((curr) => (curr === statKey ? null : curr))}
                             className={`px-3 py-2.5 border transition-colors flex items-center justify-between gap-2 ${
                               isHovered
-                                ? 'bg-[#261a12] border-[#e0b254]'
-                                : 'bg-[#18120f] border-[#523e2c]'
+                                ? 'bg-[#2e1d13]/75 border-[#e0b254]'
+                                : 'bg-[#1c120d]/55 border-[#6b4d32]/65'
                             }`}
                           >
                             <div className="flex items-center gap-2 min-w-0">
@@ -769,7 +794,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
 
                     {/* RIGHT COLUMN: CHỈ SỐ NHÂN VẬT */}
                     <div
-                      className="sm:col-span-6 bg-[#15100d] border border-[#59432d] p-3 flex flex-col justify-between"
+                      className="sm:col-span-6 bg-[#140e0b]/55 border border-[#8f6832]/55 p-3 flex flex-col justify-between"
                       data-testid="character-stat-sheet"
                     >
                       <div className="text-[11px] font-display font-bold tracking-[0.14em] uppercase text-[#f5c762] pb-1.5 mb-2 border-b border-[#3d2d20]">
@@ -910,41 +935,56 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   </div>
 
                   {/* Multi-Act Tabs */}
-                  <div className="grid grid-cols-2 gap-1.5" role="tablist" aria-label="Chọn Hồi dịch chuyển">
+                  <div className="grid grid-cols-3 gap-1.5" role="tablist" aria-label="Chọn Hồi dịch chuyển">
                     <button
                       type="button"
                       role="tab"
                       aria-selected={selectedTravelAct === 1}
                       onClick={() => setSelectedTravelAct(1)}
-                      className={`py-1.5 px-2.5 text-xs font-display font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`py-1.5 px-2 text-xs font-display font-bold border transition-colors cursor-pointer whitespace-nowrap ${
                         selectedTravelAct === 1
                           ? 'bg-[#6e1a21] border-[#e0b865] text-[#fff4db]'
                           : 'bg-[#1a1410] border-[#4d3a2a] text-[#bda88d] hover:text-[#f2e2c9]'
                       }`}
                     >
-                      Hồi 1: Âm Ty
+                      Hồi I: Âm Ty
                     </button>
                     <button
                       type="button"
                       role="tab"
                       aria-selected={selectedTravelAct === 2}
                       onClick={() => setSelectedTravelAct(2)}
-                      className={`py-1.5 px-2.5 text-xs font-display font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                      className={`py-1.5 px-2 text-xs font-display font-bold border transition-colors cursor-pointer whitespace-nowrap ${
                         selectedTravelAct === 2
                           ? 'bg-[#6e1a21] border-[#e0b865] text-[#fff4db]'
                           : 'bg-[#1a1410] border-[#4d3a2a] text-[#bda88d] hover:text-[#f2e2c9]'
                       }`}
                     >
-                      Hồi 2: Tản Viên
+                      Hồi II: Tản Viên
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={selectedTravelAct === 3}
+                      onClick={() => setSelectedTravelAct(3)}
+                      className={`py-1.5 px-2 text-xs font-display font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+                        selectedTravelAct === 3
+                          ? 'bg-[#6e1a21] border-[#e0b865] text-[#fff4db]'
+                          : 'bg-[#1a1410] border-[#4d3a2a] text-[#bda88d] hover:text-[#f2e2c9]'
+                      }`}
+                    >
+                      Hồi III: Cổ Loa
                     </button>
                   </div>
 
                   <div className="flex flex-col gap-2.5">
                     {discoveredShrines.filter((loc) => loc.act === selectedTravelAct).length === 0 ? (
-                      <div className="p-4 bg-[#16110e] border border-[#473526] text-center text-xs text-[#a8947d] italic">
-                        {selectedTravelAct === 2
-                          ? 'Chưa thắp sáng Lư Hương nào tại Rừng Tản Viên. Hãy bước qua Nam Thiên Môn để khai mở Hồi II.'
-                          : 'Chưa có Lư Hương nào được thắp sáng trong cõi này.'}
+                      <div className="p-4 bg-[#1c120d]/55 border border-[#6b4d32]/65 text-center text-xs text-[#b5a088] italic">
+                        {selectedTravelAct === 3
+                          ? 'Chưa thắp sáng Lư Hương nào tại Hồi III. Hãy vượt qua đỉnh Tản Viên để tiến về Thôn Nhỏ.'
+                          : selectedTravelAct === 2
+                            ? 'Chưa thắp sáng Lư Hương nào tại Rừng Tản Viên. Hãy bước qua Nam Thiên Môn để khai mở Hồi II.'
+                            : 'Chưa có Lư Hương nào được thắp sáng trong cõi này.'}
                       </div>
                     ) : (
                       discoveredShrines
@@ -956,8 +996,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                               key={loc.id}
                               className={`p-3 border ${
                                 isCurrent
-                                  ? 'bg-[#251a13] border-[#d9a74a]'
-                                  : 'bg-[#1c1410] border-[#785a38]'
+                                  ? 'bg-[#2e1d13]/75 border-[#d9a74a]'
+                                  : 'bg-[#1c120d]/55 border-[#785a38]/70'
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
@@ -1039,12 +1079,12 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                           key={sid}
                           className={`p-3.5 border flex flex-col gap-2 ${
                             !spellReq.ok
-                              ? 'bg-[#211011] border-[#b91c1c]'
+                              ? 'bg-[#211011]/65 border-[#b91c1c]'
                               : isActive
-                                ? 'bg-[#21130e] border-2 border-[#d96932]'
+                                ? 'bg-[#2e1810]/75 border-2 border-[#d96932]'
                                 : inSlot
-                                  ? 'bg-[#1c120e] border-[#a3592f]'
-                                  : 'bg-[#17110e] border-[#59402e]'
+                                  ? 'bg-[#1c120d]/65 border-[#a3592f]'
+                                  : 'bg-[#1c120d]/55 border-[#6b4d32]/65'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-2">
@@ -1135,7 +1175,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                     {defeatedMemoryBosses.length === 0 ? (
                       <div
                         data-testid="shrine-memory-boss-empty"
-                        className="p-5 bg-[#16110e] border border-[#473526] text-center text-xs sm:text-sm text-[#bba78d] italic leading-relaxed"
+                        className="p-5 bg-[#1c120d]/55 border border-[#6b4d32]/65 text-center text-xs sm:text-sm text-[#c7b398] italic leading-relaxed"
                       >
                         “Chưa có tàn hồn đại địch nào lưu dấu trong ký ức.”
                       </div>
@@ -1146,7 +1186,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                             key={boss.id}
                             type="button"
                             onClick={() => onStartMemoryRematch(boss.id)}
-                            className="w-full text-left p-3 border transition-colors flex items-center justify-between gap-3 bg-[#1d1312] hover:bg-[#2e1a18] border-[#8c5a36] hover:border-[#f5c762] cursor-pointer"
+                            className="w-full text-left p-3 border transition-colors flex items-center justify-between gap-3 bg-[#1c120d]/55 hover:bg-[#2e1d13]/75 border-[#8c5a36]/75 hover:border-[#f5c762] cursor-pointer"
                           >
                             <div className="flex-1 min-w-0">
                               <div className="flex items-start gap-2">
@@ -1189,13 +1229,13 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                     </span>
                   </div>
 
-                  <div className="bg-[#18120f] border border-[#543d2c] p-3.5 text-xs text-[#d6c2ab] italic leading-relaxed">
+                  <div className="bg-[#1c120d]/55 border border-[#6b4d32]/65 p-3.5 text-xs text-[#e0cbb3] italic leading-relaxed">
                     {equippedWeaponDef.lore}
                   </div>
 
                   {nextWeaponCost ? (
                     <div className="flex flex-col gap-3">
-                      <div className="bg-[#17110e] border border-[#4a3727] p-3 flex flex-col gap-1.5 text-xs">
+                      <div className="bg-[#1c120d]/55 border border-[#6b4d32]/65 p-3 flex flex-col gap-1.5 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[#c7b397]">Hồn Phách yêu cầu:</span>
                           <span
@@ -1276,8 +1316,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                             onClick={() => setSelectedForgeArmor(aid)}
                             className={`text-left px-3 py-2 border transition-colors cursor-pointer ${
                               selected
-                                ? 'bg-[#362417] border-[#f0c259] text-[#fff3d6]'
-                                : 'bg-[#17110e] border-[#4d3929] text-[#c7b397] hover:border-[#8f6a3c]'
+                                ? 'bg-[#362417]/80 border-[#f0c259] text-[#fff3d6]'
+                                : 'bg-[#1c120d]/55 border-[#6b4d32]/65 text-[#d4bfa3] hover:border-[#8f6a3c] hover:bg-[#2e1d13]/75'
                             }`}
                           >
                             <div className="flex items-center justify-between gap-2">
@@ -1297,13 +1337,13 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                     </div>
                   )}
 
-                  <div className="bg-[#18120f] border border-[#543d2c] p-3.5 text-xs text-[#d6c2ab] italic leading-relaxed">
+                  <div className="bg-[#1c120d]/55 border border-[#6b4d32]/65 p-3.5 text-xs text-[#e0cbb3] italic leading-relaxed">
                     {activeForgeArmorDef.lore}
                   </div>
 
                   {nextArmorCost ? (
                     <div className="flex flex-col gap-3">
-                      <div className="bg-[#17110e] border border-[#4a3727] p-3 flex flex-col gap-1.5 text-xs">
+                      <div className="bg-[#1c120d]/55 border border-[#6b4d32]/65 p-3 flex flex-col gap-1.5 text-xs">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[#c7b397]">Hồn Phách yêu cầu:</span>
                           <span
@@ -1381,7 +1421,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                       return (
                         <div
                           key={id}
-                          className="p-3 bg-[#1a1410] border border-[#54402d] flex flex-col gap-2"
+                          className="p-3 bg-[#1c120d]/55 border border-[#6b4d32]/65 flex flex-col gap-2"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div>
@@ -1472,8 +1512,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                           key={slotIdx}
                           className={`p-2.5 border ${
                             hDef
-                              ? 'bg-[#2b1a14] border-[#d9a74a]'
-                              : 'bg-[#15110e] border-dashed border-[#4d3c2d]'
+                              ? 'bg-[#2e1d13]/75 border-[#d9a74a]'
+                              : 'bg-[#1c120d]/50 border-dashed border-[#6b4d32]/65'
                           }`}
                         >
                           <div className="text-[10px] text-[#a8957e]">Ô Ngâm {slotIdx + 1}</div>
@@ -1488,7 +1528,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   {/* Selectable Owned & Unlocked Herb List */}
                   <div className="flex flex-col gap-2">
                     {availableGourdHerbs.length === 0 ? (
-                      <div className="p-4 bg-[#16110e] border border-[#3d2f24] text-center text-xs text-[#a8947d] italic">
+                      <div className="p-4 bg-[#1c120d]/55 border border-[#6b4d32]/65 text-center text-xs text-[#b5a088] italic">
                         Chưa có vị dược liệu nào sẵn sàng ngâm vào Bình Hồ Lô.
                       </div>
                     ) : (
@@ -1504,8 +1544,8 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                             onClick={() => toggleHerb(id)}
                             className={`w-full text-left p-3 border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
                               isSelected
-                                ? 'bg-[#2b1a14] border-2 border-[#e0a243]'
-                                : 'bg-[#1a1410] border-[#54402d] hover:border-[#9e733b]'
+                                ? 'bg-[#2e1d13]/75 border-2 border-[#e0a243]'
+                                : 'bg-[#1c120d]/55 border-[#6b4d32]/65 hover:border-[#9e733b] hover:bg-[#2e1d13]/75'
                             }`}
                           >
                             <div className="flex items-start gap-2">
@@ -1567,7 +1607,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   </div>
 
                   {/* Current Gourd Status Summary */}
-                  <div className="grid grid-cols-2 gap-2 p-2.5 bg-[#18120e] border border-[#5e462d] text-xs">
+                  <div className="grid grid-cols-2 gap-2 p-2.5 bg-[#1c120d]/55 border border-[#6b4d32]/65 text-xs">
                     <div className="flex flex-col">
                       <span className="text-[10px] uppercase tracking-wider text-[#b5a085]">
                         Số Ngụm Tối Đa
@@ -1587,7 +1627,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   </div>
 
                   {/* Card 1: Mảnh Bầu Rượu — Tăng Số Lần Uống */}
-                  <div className="p-3.5 bg-[#1a1410] border border-[#785a36] flex flex-col gap-2.5">
+                  <div className="p-3.5 bg-[#1c120d]/55 border border-[#785a36]/75 flex flex-col gap-2.5">
                     <div className="flex items-start gap-3">
                       <div className="p-0.5 bg-[#120d0b] border border-[#c9973e] shrink-0">
                         <ItemPreviewCanvas itemId="manh_bau_ruou" size={50} />
@@ -1625,7 +1665,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
                   </div>
 
                   {/* Card 2: Hạt Giống Cổ Thụ — Tăng Lượng Máu Hồi */}
-                  <div className="p-3.5 bg-[#161c18] border border-[#4f7a66] flex flex-col gap-2.5">
+                  <div className="p-3.5 bg-[#121c17]/60 border border-[#4f7a66]/75 flex flex-col gap-2.5">
                     <div className="flex items-start gap-3">
                       <div className="p-0.5 bg-[#0f1713] border border-[#6ee7b7] shrink-0">
                         <ItemPreviewCanvas itemId="hat_giong_co_thu" size={50} />
@@ -1665,7 +1705,7 @@ export const ShrineModal: React.FC<ShrineModalProps> = ({
               )}
             </div>
 
-            <div className="bamboo-roller h-3.5 w-[102%] -ml-[1%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0">
+            <div className="bamboo-roller h-3.5 w-[102%] -ml-[1%] border border-[#24160b] flex items-center justify-between px-2.5 shrink-0 opacity-90">
               <span className="w-2 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
               <span className="w-2 h-4 bg-[#c9973e] border border-[#24160b]" aria-hidden="true" />
             </div>

@@ -782,6 +782,16 @@ export const HERB_DEFINITIONS: Record<HerbId, HerbDefinition> = {
     accent: '#ff5a3c',
     duration: GOURD_BUFF_DURATION_SEC,
   },
+  thao_duoc_bach_cot: {
+    id: 'thao_duoc_bach_cot',
+    name: 'Thảo Dược Bạch Cốt',
+    shortEffect: 'Thảo mộc trắng tựa bạch cốt mọc nơi khe đá, xua tan chướng khí và định thần',
+    description:
+      'Loài linh thảo thân trắng muốt như ngà voi chỉ nảy mầm trong hốc đá ong và vùng đầm chiến hào ngoại thành. Sắc uống giúp gột rửa chướng độc chiến địa, định tâm dưỡng mạch và làm vị chủ để luyện Thanh Hồn Tán.',
+    color: '#cbd5e1',
+    accent: '#f8fafc',
+    duration: GOURD_BUFF_DURATION_SEC,
+  },
 };
 
 export const HERB_ORDER: HerbId[] = [
@@ -794,6 +804,7 @@ export const HERB_ORDER: HerbId[] = [
   're_da_ngan_nam',
   'suong_mu_thao',
   'huyet_duong_xi',
+  'thao_duoc_bach_cot',
 ];
 
 export const CONSUMABLE_DEFINITIONS: Record<ConsumableId, ConsumableDefinition> = {
@@ -916,6 +927,18 @@ export const CONSUMABLE_DEFINITIONS: Record<ConsumableId, ConsumableDefinition> 
     color: '#6b2218',
     accent: '#fbbf24',
   },
+  thanh_hon_tan: {
+    id: 'thanh_hon_tan',
+    name: 'Thanh Hồn Tán',
+    shortEffect: 'Thanh tẩy hoàn toàn độc chướng, hỏa thương và giữ tâm trí thanh minh bền lâu',
+    description:
+      'Bột thuốc thanh khiết do Lương Y Huy Hoàng nơi Thôn Nhỏ bào chế từ Thảo Dược Bạch Cốt và Hoa U Lan. Chỉ một nhúm nhỏ cũng đủ xua sạch tà độc Hắc Thủy, dịu cơn bỏng rát và bồi bổ sinh khí từng nhịp.',
+    herbCost: { herbId: 'thao_duoc_bach_cot', qty: 1 },
+    extraHerbCosts: [{ herbId: 'hoa_u_lan', qty: 1 }],
+    soulCost: 55,
+    color: '#1e3a4c',
+    accent: '#a5f3fc',
+  },
 };
 
 export const CONSUMABLE_ORDER: ConsumableId[] = [
@@ -929,6 +952,7 @@ export const CONSUMABLE_ORDER: ConsumableId[] = [
   'huyet_khi_tan',
   'thanh_tam_dan',
   'ho_mach_dan',
+  'thanh_hon_tan',
 ];
 
 export const BAO_QUYEN_ALCHEMY_ORDER: ConsumableId[] = ['thanh_tam_dan', 'ho_mach_dan'];
@@ -2319,6 +2343,18 @@ export const BOSS_ASH_DEFINITIONS: Record<BossAshId, BossAshDefinition> = {
       'Nắm tro cổ thụ đỏ thẫm quyện ánh nhựa tím thẫm, thoảng mùi trầm hương cháy dở. Có thể bóp nát thu nạp Hồn Phách hoặc giữ lại chờ ngày luyện hóa thần binh nơi các miền đất sau.',
     lore: 'Tinh túy cuối cùng của gốc đa thần ngàn năm trên sườn núi Tản Viên sau khi hóa thành tro tàn. Trong lòng nắm tro vẫn vang vọng tiếng gió rít qua ngàn tán lá xưa và nỗi uất hận của đại ngàn bị thiêu rụi.',
   },
+  tan_tro_son_tinh: {
+    id: 'tan_tro_son_tinh',
+    name: 'Tàn Tro Sơn Tinh',
+    bossName: 'Sơn Tinh – Tản Viên Sơn Thánh',
+    flameLabel: 'Sơn Linh Tử Hỏa',
+    flameColor: '#a855f7',
+    flameCore: '#fde68a',
+    soulValue: 2000,
+    description:
+      'Khối tàn tro nặng tựa huyền thạch đỉnh Tản Viên, giữa lõi hắc tử lôi còn vương một tia kim quang thanh tịnh. Có thể bóp nát thu nạp Hồn Phách hoặc giữ lại chờ ngày rèn đúc thần binh tại các vùng đất kế tiếp.',
+    lore: 'Khi lớp hắc khí phong ấn trên Thượng Điện tan rã, chấp niệm giữ núi hộ dân của Tản Viên Sơn Thánh kết lại thành nắm tro ấm lạnh giao hòa. Chạm tay vào vẫn nghe như tiếng trượng thần vang vọng giữa tầng mây cổ tự.',
+  },
 };
 
 export const BOSS_ASH_ORDER: BossAshId[] = [
@@ -2327,6 +2363,7 @@ export const BOSS_ASH_ORDER: BossAshId[] = [
   'tan_tro_nguu_ma',
   'tan_tro_thuy_tinh',
   'tan_tro_moc_vuong',
+  'tan_tro_son_tinh',
 ];
 
 export const BOSS_ASH_TRANSMUTATIONS: Partial<Record<BossAshId, BossAshTransmutation>> = {

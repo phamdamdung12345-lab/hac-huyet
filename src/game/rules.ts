@@ -1361,6 +1361,7 @@ export function applyGourdDrink(
     ...(herbId === 're_da_ngan_nam' ? { staminaRegenMult: 1.25 } : {}),
     ...(herbId === 'suong_mu_thao' ? { spellDamageMult: 1.12 } : {}),
     ...(herbId === 'huyet_duong_xi' ? { physicalAttackMult: 1.12 } : {}),
+    ...(herbId === 'thao_duoc_bach_cot' ? { postureRecoveryMult: 1.25 } : {}),
   }));
   return {
     consumed: true,
@@ -1369,7 +1370,7 @@ export function applyGourdDrink(
     manaRestored,
     nextCharges: gourdCharges - 1,
     newBuffs,
-    curesDebuffs: selected.includes('mat_dang'),
+    curesDebuffs: selected.includes('mat_dang') || selected.includes('thao_duoc_bach_cot'),
   };
 }
 
@@ -1752,6 +1753,13 @@ export function resolveEnemyDrop(input: {
     ) {
       // Act 2 Zones 2–3 (Cánh Đồng Trầm Thủy / Đầm Lầy Bạch Đằng): Thủy Liên Đen & Sương Mù Thảo
       herbDrop = input.rngHerb < herbChance * 0.5 ? 'thuy_lien_den' : 'suong_mu_thao';
+    } else if (
+      input.enemyType === 'tan_quan_hoa_mai' ||
+      input.enemyType === 'phao_thu_sa_doa' ||
+      input.enemyType === 'thiet_giap_cam_ve'
+    ) {
+      // Act 3 Zones 1–2: Hoa U Lan & Rễ Đa Ngàn Năm
+      herbDrop = input.rngHerb < herbChance * 0.5 ? 'hoa_u_lan' : 're_da_ngan_nam';
     } else {
       herbDrop = 'hoa_u_lan';
     }
@@ -1863,6 +1871,18 @@ export function computeVerticalCameraTarget(
   if (mapId === 'act2_rung_thieng') {
     // 3-Tier Scorched Ancient Forest: high giant banyan canopies (-185) down to subterranean ember root caverns (+115)
     return Math.max(-185, Math.min(115, desired));
+  }
+  if (mapId === 'act2_dinh_tan_vien') {
+    // Ascending mountain path from Chân Dốc Tản Viên (Y=480) up to Thượng Điện Tế Trời (Y=120)
+    return Math.max(-180, Math.min(340, desired));
+  }
+  if (mapId === 'act3_thon_nho') {
+    // Descending mountain trail from Y=140 down to Thôn Nhỏ Đầu Thành (Y=440)
+    return Math.max(-40, Math.min(280, desired));
+  }
+  if (mapId === 'act3_ngoai_vi') {
+    // Multi-tier trenches (Y=352), bastions (Y=148), and Cổ Loa approach (Y=300)
+    return Math.max(-140, Math.min(140, desired));
   }
   if (mapId === 'watchtower') {
     // Spacious 1400x1100 Watchtower (Y: 0 ceiling down to Y: 1100 foundation)
@@ -2012,6 +2032,7 @@ export function getNormalizedBossAshes(
     tan_tro_nguu_ma: inventory.bossAshes?.tan_tro_nguu_ma ?? 0,
     tan_tro_thuy_tinh: inventory.bossAshes?.tan_tro_thuy_tinh ?? 0,
     tan_tro_moc_vuong: inventory.bossAshes?.tan_tro_moc_vuong ?? 0,
+    tan_tro_son_tinh: inventory.bossAshes?.tan_tro_son_tinh ?? 0,
   };
 }
 
@@ -2037,10 +2058,11 @@ export function consumeBossSoulAsh(
     };
   }
   const def = BOSS_ASH_DEFINITIONS[ashId];
+  const gainedSouls = def?.soulValue ?? 1800;
   return {
     ok: true,
-    gainedSouls: def.soulValue,
-    nextHonPhach: inventory.honPhach + def.soulValue,
+    gainedSouls,
+    nextHonPhach: inventory.honPhach + gainedSouls,
     nextBossAshes: {
       ...ashes,
       [ashId]: owned - 1,
@@ -2650,6 +2672,7 @@ export function isFireVulnerableEnemy(enemyType: EnemyType): boolean {
     enemyType === 'tran_hac_thuy' ||
     enemyType === 'giao_long_con' ||
     enemyType === 'tuong_dam_tau' ||
+    enemyType === 'hac_linh_lang' ||
     enemyType === 'nguu_dau'
   );
 }
@@ -2666,7 +2689,12 @@ export function getEnemyTaxonomy(enemyType: EnemyType): 'thao_moc' | 'giap_kim' 
   if (
     enemyType === 'thach_linh_ho_ve' ||
     enemyType === 'linh_gac_lang_mo' ||
-    enemyType === 'ly_thiet_y'
+    enemyType === 'ly_thiet_y' ||
+    enemyType === 'thach_binh' ||
+    enemyType === 'hac_thach_dai_tuong' ||
+    enemyType === 'son_tinh' ||
+    enemyType === 'thiet_giap_cam_ve' ||
+    enemyType === 'thiet_giap_thu_thanh'
   ) {
     return 'giap_kim';
   }
@@ -2679,10 +2707,13 @@ export function getEnemyTaxonomy(enemyType: EnemyType): 'thao_moc' | 'giap_kim' 
     enemyType === 'quy_sai' ||
     enemyType === 'quy_sai_hac_am' ||
     enemyType === 'nguu_dau' ||
-    enemyType === 'ma_dien'
+    enemyType === 'ma_dien' ||
+    enemyType === 'dao_si_sa_doa' ||
+    enemyType === 'son_yeu_gio_den'
   ) {
     return 'am_linh';
   }
+  // Includes 'hac_linh_lang', 'tan_quan_hoa_mai', 'phao_thu_sa_doa', 'doi_truong_hoa_mai', 'le_thanh_ha' and other flesh beasts/soldiers
   return 'huyet_nhuc';
 }
 
@@ -2710,6 +2741,16 @@ export function getBossDamageNegation(enemyType: EnemyType): number {
       return 0.21;
     case 'moc_vuong':
       return 0.24;
+    case 'hac_thach_dai_tuong':
+      return 0.22;
+    case 'son_tinh':
+      return 0.26;
+    case 'doi_truong_hoa_mai':
+      return 0.16;
+    case 'thiet_giap_thu_thanh':
+      return 0.24;
+    case 'le_thanh_ha':
+      return 0.14;
     default:
       return 0;
   }
@@ -2731,7 +2772,9 @@ export function isSpiritOrUndeadEnemy(enemyType: EnemyType): boolean {
     enemyType === 'manh_ba' ||
     enemyType === 'nguu_dau' ||
     enemyType === 'ma_dien' ||
-    enemyType === 'huyet_ma'
+    enemyType === 'huyet_ma' ||
+    enemyType === 'dao_si_sa_doa' ||
+    enemyType === 'son_yeu_gio_den'
   );
 }
 
@@ -2771,6 +2814,16 @@ export function resolveElementalMatchup(
           relation: 'resist',
           procLabel: 'KHÁNG HỎA!',
           burnSec: 0,
+          accentColor: '#fb923c',
+        };
+      }
+      if (enemyType === 'son_tinh') {
+        return {
+          damageMult: 1.32,
+          postureMult: 1.25,
+          relation: 'weak',
+          procLabel: 'HỎA PHÁ THẠCH!',
+          burnSec: isHeavy ? 4.0 : 2.8,
           accentColor: '#fb923c',
         };
       }
@@ -2821,6 +2874,15 @@ export function resolveElementalMatchup(
       };
     }
     case 'loi': {
+      if (enemyType === 'son_tinh') {
+        return {
+          damageMult: 1.0,
+          postureMult: 1.0,
+          relation: 'neutral',
+          procLabel: null,
+          accentColor: '#fde047',
+        };
+      }
       const weak =
         enemyType === 'thuy_tinh' ||
         enemyType === 'giao_long_con' ||
@@ -2849,6 +2911,17 @@ export function resolveElementalMatchup(
       };
     }
     case 'han': {
+      if (enemyType === 'son_tinh') {
+        return {
+          damageMult: 0.55,
+          postureMult: 0.85,
+          relation: 'resist',
+          procLabel: 'THỔ KHẮC THỦY!',
+          slowSec: isHeavy ? 2.0 : 1.2,
+          frostBuild: isHeavy ? 18 : 10,
+          accentColor: '#7dd3fc',
+        };
+      }
       const weak =
         enemyType === 'huyet_ma' ||
         enemyType === 'chu_xich_viem' ||
@@ -2928,6 +3001,47 @@ export function resolveElementalMatchup(
       };
     }
   }
+}
+
+export function resolveSonTinhWeaponMatchup(input: {
+  weaponId?: WeaponId;
+  rangedWeaponId?: RangedWeaponId;
+  spellId?: SpellId | null;
+  isHeavy?: boolean;
+  isPlunging?: boolean;
+  infusion?: WeaponInfusionId;
+}): { mult: number; relation: 'weak' | 'resist' | 'neutral'; label: string | null } {
+  if (input.spellId === 'thuy_long_cuong_no') {
+    return { mult: 0.55, relation: 'resist', label: 'THỔ KHẮC THỦY!' };
+  }
+  if (
+    input.spellId === 'bua_hoa_nguc' ||
+    input.spellId === 'hoa_nguc_xung_kich' ||
+    input.spellId === 'liet_hoa_bao_phu' ||
+    input.spellId === 'hoa_vu_ho_than_chu' ||
+    input.rangedWeaponId === 'sung_hoa_mai' ||
+    input.rangedWeaponId === 'sung_hoa_mai_nong_dai' ||
+    input.rangedWeaponId === 'sung_hai_nong_tay_duong'
+  ) {
+    return { mult: 1.32, relation: 'weak', label: 'HỎA KHÍ PHÁ THẠCH!' };
+  }
+  if (
+    input.spellId === 'thanh_tam_tinh_thuy' ||
+    input.spellId === 'thanh_tam_tinh_hoa_chu' ||
+    input.weaponId === 'truong_con_go_lim' ||
+    input.weaponId === 'dai_phu_son_cuoc' ||
+    input.weaponId === 'thien_thanh_phap_kiem'
+  ) {
+    return { mult: 1.38, relation: 'weak', label: 'MỘC KHẮC THỔ!' };
+  }
+  const hasInfusion = Boolean(input.infusion && input.infusion !== 'none');
+  if (!hasInfusion) {
+    if (input.isHeavy || input.isPlunging) {
+      return { mult: 1.24, relation: 'weak', label: 'PHÁ GIÁP THẠCH!' };
+    }
+    return { mult: 0.65, relation: 'resist', label: null };
+  }
+  return { mult: 1.0, relation: 'neutral', label: null };
 }
 
 export function handInEmberToBlacksmith(

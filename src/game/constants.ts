@@ -1,4 +1,5 @@
 import {
+  Doorway,
   EnemyEntity,
   MapId,
   Platform,
@@ -14,6 +15,7 @@ import {
   CRYPT_PLATFORMS,
   CRYPT_WIDTH,
   CRYPT_FLOOR_Y,
+  DOORWAYS as ACT1_DOORWAYS,
   INFERNO_FLOOR_Y,
   PLATFORMS,
   WATCHTOWER_FLOOR_Y,
@@ -25,6 +27,7 @@ import {
   getAct1ZoneForMapAndX,
 } from './data/act1WorldData';
 import {
+  ACT2_DOORWAYS,
   ACT2_PLATFORMS,
   ACT2_SHRINE_LOCATIONS,
   ACT2_SPIRIT_LANTERNS,
@@ -38,6 +41,8 @@ import {
   ACT2_Z4_PLATFORMS,
   ACT2_Z4_SHORTCUT_BRIDGE,
   ACT2_Z4_WIDTH,
+  ACT2_Z5_PLATFORMS,
+  ACT2_Z5_WIDTH,
   MO_CO_PLATFORMS,
   MO_CO_WIDTH,
   THACH_CAM_PLATFORMS,
@@ -46,12 +51,27 @@ import {
   createAct2WorldItems,
   getAct2ZoneForMapAndX,
 } from './data/act2WorldData';
+import {
+  ACT3_DOORWAYS,
+  ACT3_SHRINE_LOCATIONS,
+  ACT3_SPIRIT_LANTERNS,
+  ACT3_Z1_PLATFORMS,
+  ACT3_Z1_WIDTH,
+  ACT3_Z2_PLATFORMS,
+  ACT3_Z2_WIDTH,
+  createAct3Enemies,
+  createAct3WorldItems,
+  getAct3ZoneForMapAndX,
+} from './data/act3WorldData';
 import { GOURD_BUFF_DURATION_SEC } from './data/equipmentCatalog';
 
 export * from './data/equipmentCatalog';
 export * from './data/dialoguesAndLore';
 export * from './data/act1WorldData';
 export * from './data/act2WorldData';
+export * from './data/act3WorldData';
+
+export const DOORWAYS: Doorway[] = [...ACT1_DOORWAYS, ...ACT2_DOORWAYS, ...ACT3_DOORWAYS];
 
 // Hollow Knight-style vertical camera bounds (Y: -1000 shattered heavenly gate down to Y: +2500 Abyssal Inferno)
 export const CAMERA_MIN_Y = -1000;
@@ -226,11 +246,13 @@ export const STAT_DEFINITIONS: Record<
 export const SHRINE_LOCATIONS: ShrineLocation[] = [
   ...ACT1_SHRINE_LOCATIONS,
   ...ACT2_SHRINE_LOCATIONS,
+  ...ACT3_SHRINE_LOCATIONS,
 ];
 
 export const SPIRIT_LANTERNS: SpiritLantern[] = [
   ...ACT1_SPIRIT_LANTERNS,
   ...ACT2_SPIRIT_LANTERNS,
+  ...ACT3_SPIRIT_LANTERNS,
 ];
 
 export function getPlatformsForMap(
@@ -263,6 +285,15 @@ export function getPlatformsForMap(
   if (mapId === 'act2_mo_co') {
     return MO_CO_PLATFORMS;
   }
+  if (mapId === 'act2_dinh_tan_vien') {
+    return ACT2_Z5_PLATFORMS;
+  }
+  if (mapId === 'act3_thon_nho') {
+    return ACT3_Z1_PLATFORMS;
+  }
+  if (mapId === 'act3_ngoai_vi') {
+    return ACT3_Z2_PLATFORMS;
+  }
   return PLATFORMS;
 }
 
@@ -279,6 +310,9 @@ export function getMapWidth(mapId: MapId): number {
   if (mapId === 'act2_thach_cam_dong') return THACH_CAM_WIDTH;
   if (mapId === 'act2_rung_thieng') return ACT2_Z4_WIDTH;
   if (mapId === 'act2_mo_co') return MO_CO_WIDTH;
+  if (mapId === 'act2_dinh_tan_vien') return ACT2_Z5_WIDTH;
+  if (mapId === 'act3_thon_nho') return ACT3_Z1_WIDTH;
+  if (mapId === 'act3_ngoai_vi') return ACT3_Z2_WIDTH;
   return WORLD_WIDTH;
 }
 
@@ -295,11 +329,20 @@ export function getMapProjectileBoundsY(mapId: MapId): { minY: number; maxY: num
   if (mapId === 'act2_thach_cam_dong') {
     return { minY: -160, maxY: 360 };
   }
+  if (mapId === 'act2_dinh_tan_vien') {
+    return { minY: -220, maxY: 620 };
+  }
+  if (mapId === 'act3_thon_nho') {
+    return { minY: -180, maxY: 620 };
+  }
+  if (mapId === 'act3_ngoai_vi') {
+    return { minY: -240, maxY: 540 };
+  }
   return { minY: -320, maxY: 460 };
 }
 
 export function createInitialWorldItems(): WorldItem[] {
-  return [...createAct1WorldItems(), ...createAct2WorldItems()];
+  return [...createAct1WorldItems(), ...createAct2WorldItems(), ...createAct3WorldItems()];
 }
 
 export function createInitialEnemies(
@@ -312,6 +355,11 @@ export function createInitialEnemies(
   chuXichViemDefeated = false,
   mocVuongDefeated = false,
   lyThietYDefeated = false,
+  hacThachDefeated = false,
+  sonTinhDefeated = false,
+  doiTruongDefeated = false,
+  thietGiapDefeated = false,
+  leThanhHaDuelWon = false,
 ): EnemyEntity[] {
   return [
     ...createAct1Enemies(manhBaDefeated, duoBossDefeated, huyetMaDefeated),
@@ -322,12 +370,19 @@ export function createInitialEnemies(
       chuXichViemDefeated,
       mocVuongDefeated,
       lyThietYDefeated,
+      hacThachDefeated,
+      sonTinhDefeated,
     ),
+    ...createAct3Enemies(doiTruongDefeated, thietGiapDefeated, leThanhHaDuelWon),
   ];
 }
 
 export function getZoneForMapAndX(mapId: MapId, x: number, y?: number) {
-  return getAct2ZoneForMapAndX(mapId, x) ?? getAct1ZoneForMapAndX(mapId, x, y);
+  return (
+    getAct3ZoneForMapAndX(mapId, x) ??
+    getAct2ZoneForMapAndX(mapId, x) ??
+    getAct1ZoneForMapAndX(mapId, x, y)
+  );
 }
 
 export function getZoneForX(x: number) {

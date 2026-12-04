@@ -137,6 +137,43 @@ import {
   ZONE3_FOG_RIGHT_X,
 } from './constants';
 import {
+  ACT2_Z5_ACT3_GATE_X,
+  ACT2_Z5_ARENA_LEFT_X,
+  ACT2_Z5_ARENA_RIGHT_X,
+  ACT2_Z5_BIA_DA_X,
+  ACT2_Z5_BOSS_X,
+  ACT2_Z5_FOG_GATE_X,
+  ACT2_Z5_FOOT_Y,
+  ACT2_Z5_MINIBOSS_LEFT_X,
+  ACT2_Z5_MINIBOSS_RIGHT_X,
+  ACT2_Z5_MINIBOSS_Y,
+  ACT2_Z5_SHORTCUT_GATE_X,
+  ACT2_Z5_SHORTCUT_RETURN_X,
+  ACT2_Z5_SHRINE1_X,
+  ACT2_Z5_SHRINE2_X,
+  ACT2_Z5_SHRINE2_Y,
+  ACT2_Z5_SUMMIT_Y,
+  getAct2Z5BaseY,
+} from './data/act2WorldData';
+import {
+  ACT3_DUC_TRI_X,
+  ACT3_HUY_HOANG_X,
+  ACT3_MINH_DUC_X,
+  ACT3_Z1_EXIT_GATE_X,
+  ACT3_Z1_HUB_FLOOR_Y,
+  ACT3_Z1_PLATFORMS,
+  ACT3_Z1_SHRINE_X,
+  ACT3_Z2_COLOA_GATE_X,
+  ACT3_Z2_FLOOR_Y,
+  ACT3_Z2_MINIBOSS1_LEFT_X,
+  ACT3_Z2_MINIBOSS1_RIGHT_X,
+  ACT3_Z2_MINIBOSS2_LEFT_X,
+  ACT3_Z2_MINIBOSS2_RIGHT_X,
+  ACT3_Z2_PLATFORMS,
+  ACT3_Z2_SHRINE1_X,
+  ACT3_Z2_SHRINE2_X,
+} from './data/act3WorldData';
+import {
   drawKhacMinhRemains,
   drawSummonCompanion,
   drawSummonSign,
@@ -175,6 +212,42 @@ import {
   renderXaThuNgonCocRig,
   renderYeuCayGaiDocRig,
 } from './pixelRigRenderer';
+import { hasAct1BossRig, renderAct1BossHumanoid } from './rig/bossAct1Rigs';
+import { hasAct2BossRig, renderAct2BossHumanoid } from './rig/bossAct2Rigs';
+import {
+  hasAct3BossRig,
+  renderAct3BossHumanoid,
+  renderDucTriNpc,
+  renderHuyHoangNpc,
+} from './rig/bossAct3Rigs';
+import { renderMinhDucHumanoid } from './rig/minhDucRig';
+import { hasBlasphemousEnemyRig, renderBlasphemousEnemy } from './rig/enemyHumanoidRigs';
+import { drawDetailedItemIcon } from './assets/itemIcons';
+import {
+  drawZoneEnvironmentalDetails,
+  renderAct3Zone1PlatformAccents,
+  renderAct3Zone1WorldDetails,
+  renderAct3Zone2PlatformAccents,
+  renderAct3Zone2WorldDetails,
+  renderZone5PlatformAccents,
+  renderZone5WorldDetails,
+} from './assets/worldDetails';
+import { renderBlasphemousBackdrop } from './blasphemousBackdrops';
+import {
+  drawArmorRimHighlight,
+  drawFlowingBannerOrCape,
+  drawGlowingEye,
+  drawGroundedShadow,
+  drawSpectralAura,
+  drawWeaponSmearArc,
+} from './rigEnhancer';
+import { renderEmberwickLighting } from './emberwickLighting';
+import { vfxManager } from './vfx';
+import {
+  drawPixelFireTrails,
+  drawPixelProjectiles,
+  drawPixelSkyLightningPillars,
+} from './vfx/projectileVfx';
 import { BakedSpriteSet, SpriteAtlas } from './spriteBaker';
 import { SummonCompanionEntity, SummonSignView } from './summonSystem';
 import { OAN_HON_SPRITES } from './spriteDataEnemies';
@@ -197,6 +270,7 @@ import {
   FireTrailHazard,
   KnightQuestState,
   MapId,
+  Platform,
   PlayerState,
   Projectile,
   SkyLightningPillar,
@@ -322,6 +396,33 @@ export interface RenderContextState {
   bachDangShortcutDropped?: boolean;
   thuyTinhDefeated?: boolean;
   thuyTinhFogGatesActive?: boolean;
+  platforms?: Platform[];
+  z5ShortcutUnlocked?: boolean;
+  shrineChanDocTanVienLit?: boolean;
+  shrineChanDocTanVienWaveTimer?: number;
+  shrineThemCoDienLit?: boolean;
+  shrineThemCoDienWaveTimer?: number;
+  hacThachDefeated?: boolean;
+  hacThachFogGatesActive?: boolean;
+  sonTinhDefeated?: boolean;
+  sonTinhFogGatesActive?: boolean;
+  shrineDauThonLit?: boolean;
+  shrineDauThonWaveTimer?: number;
+  shrineNgoaiViLit?: boolean;
+  shrineNgoaiViWaveTimer?: number;
+  shrinePhaoDaiLit?: boolean;
+  shrinePhaoDaiWaveTimer?: number;
+  doiTruongHoaMaiDefeated?: boolean;
+  doiTruongFogGatesActive?: boolean;
+  thietGiapThuThanhDefeated?: boolean;
+  thietGiapFogGatesActive?: boolean;
+  ducTriQuestState?: KnightQuestState;
+  huyHoangQuestState?: KnightQuestState;
+  leThanhHaDuelWon?: boolean;
+  hasCongThanhCoKey?: boolean;
+  congThanhCoUnlocked?: boolean;
+  coloaUnlocked?: boolean;
+  act3Entered?: boolean;
   arenaWaterElectrifiedTimer?: number;
   ferrymanMet?: boolean;
   daoSiMet?: boolean;
@@ -514,80 +615,8 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
   }
   ctx.translate(Math.round(shakeX), Math.round(shakeY));
 
-  if (currentMap === 'main') {
-    // 1. 16-bit Underworld Blood-Moon Sky
-    if (!cachedSkyGrad) {
-      cachedSkyGrad = ctx.createLinearGradient(0, 0, 0, VIRTUAL_HEIGHT);
-      cachedSkyGrad.addColorStop(0, '#070408');
-      cachedSkyGrad.addColorStop(0.38, '#150a11');
-      cachedSkyGrad.addColorStop(0.72, '#241118');
-      cachedSkyGrad.addColorStop(1, '#11090d');
-    }
-    ctx.fillStyle = cachedSkyGrad;
-    ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT + 16);
-
-    // Pixelated Blood-Moon Eclipse & Drifting Clouds (Parallax 0.04)
-    drawBloodMoon(ctx, atlas, cameraX * 0.04, time);
-
-    // 2. Parallax Layer 0 — Jagged Karst Mountains & Curved-Eave Pagoda Silhouettes (0.14)
-    drawKarstMountainsAndPagodas(ctx, cameraX * 0.14, time);
-
-    // 3. Parallax Layer 1 — Colossal Diêm La Vương Monumental Sanctuary (0.42) + Broken Temple Columns (0.52)
-    drawDiemLaSanctuary(ctx, atlas, cameraX, time);
-    drawMidEastAsianPillars(ctx, cameraX, time);
-
-    // 4. Drifting Underworld Mist Band
-    drawMistBand(ctx, cameraX * 0.58 + time * 3, time, 188, 'rgba(62, 34, 44, 0.22)');
-
-    // 5. Huyết Hỏa Địa Ngục (Underworld Fire Biome) crimson volcanic glow when deep underground (Y > 1100)!
-    if (cameraY > 1100 && cameraX > 9400) {
-      const depthAlpha = Math.min(0.85, (cameraY - 1100) / 480);
-      ctx.save();
-      ctx.fillStyle = `rgba(34, 6, 8, ${(depthAlpha * 0.78).toFixed(2)})`;
-      ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT + 16);
-      // Warm molten magma underglow rising from the abyssal fire river below
-      const lavaGlow = ctx.createLinearGradient(0, VIRTUAL_HEIGHT * 0.35, 0, VIRTUAL_HEIGHT);
-      lavaGlow.addColorStop(0, 'rgba(120, 14, 18, 0)');
-      lavaGlow.addColorStop(0.65, `rgba(175, 32, 16, ${(depthAlpha * 0.28).toFixed(2)})`);
-      lavaGlow.addColorStop(1, `rgba(255, 88, 22, ${(depthAlpha * 0.44).toFixed(2)})`);
-      ctx.fillStyle = lavaGlow;
-      ctx.fillRect(-8, VIRTUAL_HEIGHT * 0.35, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT * 0.7);
-      // Rising ambient inferno embers across screen
-      for (let i = 0; i < 16; i++) {
-        const ex = ((i * 53 + Math.sin(time * 1.4 + i) * 18) % VIRTUAL_WIDTH + VIRTUAL_WIDTH) % VIRTUAL_WIDTH;
-        const ey = VIRTUAL_HEIGHT - (((time * (22 + (i % 5) * 6) + i * 37) % (VIRTUAL_HEIGHT + 24)));
-        px(ctx, ex, ey, i % 3 === 0 ? 2 : 1, i % 3 === 0 ? 2 : 1, i % 2 === 0 ? '#ff6a26' : '#ffd25a');
-      }
-      ctx.restore();
-    }
-  } else if (currentMap === 'act2_tan_vien') {
-    // ACT 2 - ZONE 1: Circular glowing sun, lush Vietnamese emerald mountain forest parallax
-    drawAct2SkyAndParallax(ctx, atlas, cameraX, cameraY, time);
-  } else if (currentMap === 'act2_tram_thuy') {
-    // ACT 2 - ZONE 2: Storm-teal overcast sky, mist-veiled circular pale sun/moon, falling rain streaks
-    drawAct2Zone2SkyAndParallax(ctx, atlas, cameraX, cameraY, time);
-  } else if (currentMap === 'act2_bach_dang') {
-    // ACT 2 - ZONE 3: Stormy jade-violet twilight, pale-jade haloed full moon, limestone karsts & dense mangroves
-    drawAct2Zone3SkyAndParallax(ctx, atlas, cameraX, cameraY, time);
-  } else if (currentMap === 'act2_thach_cam_dong') {
-    // SECRET SUB-ZONE: Thạch Cầm Cổ Động — Subterranean bioluminescent jade-blue acoustic cavern
-    drawThachCamDongSkyAndParallax(ctx, atlas, cameraX, cameraY, time);
-  } else if (currentMap === 'act2_rung_thieng') {
-    // ACT 2 - ZONE 4: Rừng Thiêng Cháy Rụi — Smoldering crimson-amber twilight sky & charred Tản Viên ridges
-    drawAct2Zone4SkyAndParallax(ctx, atlas, cameraX, cameraY, time);
-  } else if (currentMap === 'act2_mo_co') {
-    // SECRET SUB-AREA 4B: Mộ Cổ Tướng Quân – Hầm Tro Ngàn Năm
-    drawMoCoSkyAndParallax(ctx, atlas, cameraX, cameraY, time);
-  } else if (currentMap === 'watchtower') {
-    // Dark vertical Watchtower interior backdrop with slit blood-moon windows
-    ctx.fillStyle = '#0a070b';
-    ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT + 16);
-    drawBloodMoon(ctx, atlas, 175, time);
-  } else {
-    // Claustrophobic subterranean Crypt atmosphere
-    ctx.fillStyle = '#07090b';
-    ctx.fillRect(-8, -8, VIRTUAL_WIDTH + 16, VIRTUAL_HEIGHT + 16);
-  }
+  // Blasphemous × Emberwick gothic Vietnamese multi-layer parallax backdrops for every zone
+  renderBlasphemousBackdrop(ctx, state, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
 
   // --- WORLD SPACE (1.0x cameraX & cameraY) ---
   ctx.save();
@@ -612,6 +641,12 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     drawAct2Zone4Architecture(ctx, atlas, cameraX, cameraY, time, state);
   } else if (currentMap === 'act2_mo_co') {
     drawMoCoArchitecture(ctx, atlas, cameraX, cameraY, time, state);
+  } else if (currentMap === 'act2_dinh_tan_vien') {
+    drawZone5Architecture(ctx, atlas, cameraX, cameraY, time, state);
+  } else if (currentMap === 'act3_thon_nho') {
+    drawAct3Zone1Architecture(ctx, atlas, cameraX, time, state);
+  } else if (currentMap === 'act3_ngoai_vi') {
+    drawAct3Zone2Architecture(ctx, atlas, cameraX, time, state);
   } else if (currentMap === 'watchtower') {
     drawWatchtowerInterior(ctx, atlas, cameraX, cameraY, state.watchtowerLeverPulled, time);
   } else {
@@ -634,11 +669,42 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     drawHacThuyChannelDetails(ctx, cameraX, time);
   } else if (currentMap === 'act2_bach_dang' || currentMap === 'act2_thach_cam_dong') {
     if (state.skyPillars && state.skyPillars.length > 0) {
-      drawSkyLightningPillars(ctx, atlas, state.skyPillars, currentMap, cameraX, cameraY, time);
+      drawPixelSkyLightningPillars(
+        ctx,
+        state.skyPillars.filter((p) => p.mapId === currentMap),
+        cameraX,
+        cameraY,
+        VIRTUAL_WIDTH,
+        VIRTUAL_HEIGHT,
+        time,
+      );
     }
-  } else if (currentMap === 'act2_rung_thieng' || currentMap === 'act2_mo_co') {
+  } else if (
+    currentMap === 'act2_rung_thieng' ||
+    currentMap === 'act2_mo_co' ||
+    currentMap === 'act2_dinh_tan_vien'
+  ) {
     if (state.fireTrails && state.fireTrails.length > 0) {
-      drawFireTrails(ctx, state.fireTrails, currentMap, cameraX, cameraY, time);
+      drawPixelFireTrails(
+        ctx,
+        state.fireTrails.filter((t) => t.mapId === currentMap),
+        cameraX,
+        cameraY,
+        VIRTUAL_WIDTH,
+        VIRTUAL_HEIGHT,
+        time,
+      );
+    }
+    if (currentMap === 'act2_dinh_tan_vien' && state.skyPillars && state.skyPillars.length > 0) {
+      drawPixelSkyLightningPillars(
+        ctx,
+        state.skyPillars.filter((p) => p.mapId === currentMap),
+        cameraX,
+        cameraY,
+        VIRTUAL_WIDTH,
+        VIRTUAL_HEIGHT,
+        time,
+      );
     }
   }
 
@@ -652,13 +718,29 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     drawMudZones(ctx, 'main', cameraX, time);
     drawLavaZones(ctx, atlas, cameraX, cameraY, time);
     if (state.fireTrails && state.fireTrails.length > 0) {
-      drawFireTrails(ctx, state.fireTrails, currentMap, cameraX, cameraY, time);
+      drawPixelFireTrails(
+        ctx,
+        state.fireTrails.filter((t) => t.mapId === currentMap),
+        cameraX,
+        cameraY,
+        VIRTUAL_WIDTH,
+        VIRTUAL_HEIGHT,
+        time,
+      );
     }
 
     // Zone 3 Periodic Crimson-Violet Lightning Hazards & Mã Diện Anti-Air Sky Lightning Pillars
     drawLightningHazards(ctx, atlas, cameraX, cameraY, time);
     if (state.skyPillars && state.skyPillars.length > 0) {
-      drawSkyLightningPillars(ctx, atlas, state.skyPillars, currentMap, cameraX, cameraY, time);
+      drawPixelSkyLightningPillars(
+        ctx,
+        state.skyPillars.filter((p) => p.mapId === currentMap),
+        cameraX,
+        cameraY,
+        VIRTUAL_WIDTH,
+        VIRTUAL_HEIGHT,
+        time,
+      );
     }
 
     // Zone 3 Pit 2 Lever (Cần Gạt Đèn Hồn — Đàn Tế Cổng Trời)
@@ -735,6 +817,47 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
   // Interactive Arched Stone Doorways connecting Main <-> Watchtower & Main <-> Crypt
   drawDoorways(ctx, atlas, currentMap, cameraX, cameraY, state.nearestDoorway, time);
 
+  // Rich Act 1 & Act 2 Lore-Accurate Environmental Props (Hoa Bỉ Ngạn, Lúa Héo Quắt, Cọc Bạch Đằng, etc.)
+  if (currentMap === 'act2_dinh_tan_vien') {
+    const z5Platforms = state.platforms ?? getPlatformsForMap('act2_dinh_tan_vien');
+    renderZone5WorldDetails(
+      ctx,
+      cameraX,
+      cameraY,
+      VIRTUAL_WIDTH,
+      VIRTUAL_HEIGHT,
+      time,
+      Boolean(state.z5ShortcutUnlocked),
+    );
+    renderZone5PlatformAccents(ctx, z5Platforms, cameraX, cameraY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, time);
+  } else if (currentMap === 'act3_thon_nho') {
+    const z1Platforms = state.platforms ?? ACT3_Z1_PLATFORMS;
+    renderAct3Zone1WorldDetails(
+      ctx,
+      cameraX,
+      cameraY,
+      VIRTUAL_WIDTH,
+      VIRTUAL_HEIGHT,
+      time,
+      Boolean(state.congThanhCoUnlocked ?? state.hasCongThanhCoKey),
+    );
+    renderAct3Zone1PlatformAccents(ctx, z1Platforms, cameraX, cameraY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, time);
+  } else if (currentMap === 'act3_ngoai_vi') {
+    const z2Platforms = state.platforms ?? ACT3_Z2_PLATFORMS;
+    renderAct3Zone2WorldDetails(
+      ctx,
+      cameraX,
+      cameraY,
+      VIRTUAL_WIDTH,
+      VIRTUAL_HEIGHT,
+      time,
+      Boolean(state.coloaUnlocked ?? state.thietGiapThuThanhDefeated),
+    );
+    renderAct3Zone2PlatformAccents(ctx, z2Platforms, cameraX, cameraY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, time);
+  } else {
+    drawZoneEnvironmentalDetails(ctx, state, cameraX, cameraY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, time);
+  }
+
   // World Items & Chests with Vertical Shimmering Light Beams (filtered by currentMap)
   drawWorldItems(ctx, atlas, currentMap, state.items, cameraX, cameraY, time);
 
@@ -751,6 +874,14 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     state.pit2LeverPulled,
     time,
   );
+
+  // Custom Pixel-Art VFX Back Layer (behind entities)
+  vfxManager.render(ctx, cameraX, cameraY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, 'back');
+
+  // Act 3 Thôn Nhỏ Hub NPCs rendered AFTER platforms & village houses so they stand crisply grounded in foreground
+  if (currentMap === 'act3_thon_nho') {
+    drawAct3Zone1Npcs(ctx, atlas, cameraX, time, state);
+  }
 
   // Procedural Skeletal Crimson Dash & Silver-White Perfect Dodge Afterimages
   for (let i = 0; i < state.afterimages.length; i++) {
@@ -868,8 +999,16 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     ctx.restore();
   }
 
-  // Active Projectiles (Flaming Arrows, Emerald Soup Waves, Homing Spirit Wisps, Crimson Shockwaves)
-  drawProjectiles(ctx, atlas, currentMap, state.projectiles, cameraX, cameraY, time);
+  // Custom Pixel-Art VFX Projectiles (zero legacy geometric circles)
+  drawPixelProjectiles(
+    ctx,
+    state.projectiles.filter((p) => p.mapId === currentMap),
+    cameraX,
+    cameraY,
+    VIRTUAL_WIDTH,
+    VIRTUAL_HEIGHT,
+    time,
+  );
 
   // Dark Souls-Style Physical Soul Orbs (Hồn Phách) arcing into player's waist pouch!
   drawSoulOrbs(ctx, atlas, state.soulOrbs, currentMap, time);
@@ -962,6 +1101,9 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
     );
   }
 
+  // Custom Pixel-Art VFX Front Layer (in front of entities)
+  vfxManager.render(ctx, cameraX, cameraY, VIRTUAL_WIDTH, VIRTUAL_HEIGHT, 'front');
+
   // Pooled World Particles
   for (let i = 0; i < state.particles.length; i++) {
     const p = state.particles[i];
@@ -996,6 +1138,15 @@ export function renderWorld(ctx: CanvasRenderingContext2D, state: RenderContextS
   ctx.globalAlpha = 1;
 
   ctx.restore(); // end world space
+
+  // Emberwick-Style 2D Lighting, Volumetric God Rays, Bloom & Cinematic Vignette
+  renderEmberwickLighting(
+    ctx,
+    state,
+    VIRTUAL_WIDTH,
+    VIRTUAL_HEIGHT,
+    vfxManager.getActiveLights(),
+  );
 
   // 5. Foreground Low Mist & Dramatic Screen Flashes
   if (currentMap === 'main') {
@@ -1921,11 +2072,14 @@ function drawPlatforms(
       const endX = Math.min(plat.x + plat.w, cameraX + VIRTUAL_WIDTH + 32);
       const isRungThieng = currentMap === 'act2_rung_thieng';
       const isMoCo = currentMap === 'act2_mo_co';
+      const isZ5 = currentMap === 'act2_dinh_tan_vien';
+      const isAct3Z1 = currentMap === 'act3_thon_nho';
+      const isAct3Z2 = currentMap === 'act3_ngoai_vi';
       const isTramThuy =
         currentMap === 'act2_tram_thuy' ||
         currentMap === 'act2_bach_dang' ||
         currentMap === 'act2_thach_cam_dong';
-      const fillBottom = isTramThuy || isRungThieng || isMoCo
+      const fillBottom = isTramThuy || isRungThieng || isMoCo || isZ5 || isAct3Z1 || isAct3Z2
         ? Math.max(plat.y + plat.h, cameraY + VIRTUAL_HEIGHT + 32)
         : plat.y + plat.h;
       const fillH = Math.max(plat.h, fillBottom - plat.y);
@@ -1938,16 +2092,42 @@ function drawPlatforms(
         fillH,
         isMoCo
           ? '#1a0f0d'
-          : isRungThieng
-            ? '#120b09'
-            : currentMap === 'act2_thach_cam_dong'
-              ? '#09151a'
-              : isTramThuy
-                ? '#0b181c'
-                : '#120d10',
+          : isAct3Z2
+            ? '#160d0b'
+            : isAct3Z1
+              ? '#14171c'
+              : isZ5
+                ? '#131722'
+                : isRungThieng
+                  ? '#120b09'
+                  : currentMap === 'act2_thach_cam_dong'
+                    ? '#09151a'
+                    : isTramThuy
+                      ? '#0b181c'
+                      : '#120d10',
       );
 
-      if (isMoCo) {
+      if (isAct3Z1) {
+        for (let tx = startX; tx < endX; tx += 18) {
+          const isVillage = tx >= 4200;
+          px(ctx, tx + 1, plat.y, 16, 3, isVillage ? '#57534e' : '#4b5563');
+          px(ctx, tx + 2, plat.y, 14, 1, isVillage ? '#a8a29e' : '#94a3b8');
+          px(ctx, tx + 1, plat.y + 3, 16, 7, isVillage ? '#292524' : '#272f3d');
+        }
+      } else if (isAct3Z2) {
+        for (let tx = startX; tx < endX; tx += 18) {
+          const isTrench = plat.y >= 340;
+          px(ctx, tx + 1, plat.y, 16, 3, isTrench ? '#4a2c22' : '#7c3f2e');
+          px(ctx, tx + 2, plat.y, 14, 1, isTrench ? '#784735' : '#a85a43');
+          px(ctx, tx + 1, plat.y + 3, 16, 7, isTrench ? '#241410' : '#3d1e17');
+        }
+      } else if (isZ5) {
+        for (let tx = startX; tx < endX; tx += 18) {
+          px(ctx, tx + 1, plat.y, 16, 3, '#4b5563');
+          px(ctx, tx + 2, plat.y, 14, 1, '#94a3b8');
+          px(ctx, tx + 1, plat.y + 3, 16, 7, '#272f40');
+        }
+      } else if (isMoCo) {
         // Laterite-brick & charred stone royal tomb floor slabs
         for (let tx = startX; tx < endX; tx += 20) {
           px(ctx, tx + 1, plat.y, 18, 4, '#6e3b2e');
@@ -2165,10 +2345,48 @@ function drawPlatforms(
       // Carved broken stone jumping platform / marble bridge deck / bamboo-wood timber ledge / communal temple roofs / charred canopy limbs
       const isAct2 = currentMap === 'act2_tan_vien';
       const isRungThieng = currentMap === 'act2_rung_thieng';
+      const isZ5 = currentMap === 'act2_dinh_tan_vien';
+      const isAct3Z1 = currentMap === 'act3_thon_nho';
+      const isAct3Z2 = currentMap === 'act3_ngoai_vi';
       const isTramThuy = currentMap === 'act2_tram_thuy' || currentMap === 'act2_bach_dang';
       const isBridge = plat.kind === 'bridge';
       const isShortcut = plat.kind === 'shortcut';
       const isTempleRoof = currentMap === 'act2_tram_thuy' && plat.x >= 4300 && plat.x <= 6050 && plat.y <= 155;
+
+      if (isZ5 || isAct3Z1 || isAct3Z2) {
+        const startX = Math.max(plat.x, Math.floor(cameraX / 16) * 16 - 16);
+        const endX = Math.min(plat.x + plat.w, cameraX + VIRTUAL_WIDTH + 16);
+        px(ctx, plat.x - 1, plat.y - 1, plat.w + 2, plat.h + 2, '#0b0e17');
+        px(
+          ctx,
+          plat.x,
+          plat.y,
+          plat.w,
+          plat.h,
+          isBridge ? '#4a3525' : isAct3Z2 ? '#3d1f18' : '#262f42',
+        );
+        for (let sx = startX; sx < endX; sx += 16) {
+          const sw = Math.min(14, endX - sx);
+          if (sw <= 1) continue;
+          px(
+            ctx,
+            sx,
+            plat.y,
+            sw,
+            3,
+            isBridge ? '#785032' : isAct3Z2 ? '#7c3f2e' : '#4b5563',
+          );
+          px(
+            ctx,
+            sx + 1,
+            plat.y,
+            Math.max(1, sw - 2),
+            1,
+            isBridge ? '#b47b4e' : isAct3Z2 ? '#a85a43' : '#94a3b8',
+          );
+        }
+        continue;
+      }
 
       if (isRungThieng) {
         // ZERO blocky rectangles: weathered wooden bridges with rope railings, felled charred tree shortcut, or carved soot-stained stone temple steps!
@@ -3893,6 +4111,7 @@ function drawWorldItems(
       item.kind === 'ruong_co' ||
       item.kind === 'ruong_than_thiet' ||
       item.kind === 'ruong_khoi_than_thiet_lon' ||
+      item.kind === 'ruong_than_thiet_nguyen_khoi' ||
       item.kind === 'ruong_chia_khoa' ||
       item.kind === 'ruong_giap_tran_nam' ||
       item.kind === 'ruong_chia_khoa_nam_thien' ||
@@ -3907,6 +4126,7 @@ function drawWorldItems(
             ? 'halo_jade'
             : item.kind === 'ruong_than_thiet' ||
                 item.kind === 'ruong_khoi_than_thiet_lon' ||
+                item.kind === 'ruong_than_thiet_nguyen_khoi' ||
                 item.kind === 'ruong_giap_tran_nam' ||
                 item.kind === 'ruong_chia_khoa_nam_thien'
               ? 'halo_gold'
@@ -4043,6 +4263,16 @@ function drawWorldItems(
       px(ctx, item.x - 4, item.y - 17 + bob, 8, 9, '#10b981');
       px(ctx, item.x - 2, item.y - 15 + bob, 4, 5, '#fef08a');
       px(ctx, item.x - 1, item.y - 7 + bob, 2, 3, '#f59e0b');
+    } else if (item.kind === 'manh_ngu_linh_an_1') {
+      const pulse = 0.8 + Math.sin(time * 4.4 + item.x * 0.03) * 0.2;
+      drawItemLightBeam(ctx, item.x, item.y, true, time);
+      drawHalo(ctx, atlas, 'halo_gold', item.x, item.y - 12 + bob, 1.2, pulse);
+      px(ctx, item.x - 10, item.y - 3, 20, 3, '#1e293b');
+      px(ctx, item.x - 8, item.y - 5, 16, 2, '#475569');
+      px(ctx, item.x - 6, item.y - 19 + bob, 12, 12, '#78350f');
+      px(ctx, item.x - 5, item.y - 18 + bob, 10, 10, '#f59e0b');
+      px(ctx, item.x - 3, item.y - 16 + bob, 6, 6, '#a855f7');
+      px(ctx, item.x - 2, item.y - 14 + bob, 4, 3, '#fef3c7');
     } else if (item.kind === 'spell_scroll') {
       // Glowing discoverable 16th-century Đại Việt Folk / Taoist Talisman floating above weathered shrine stone!
       const isBell = item.spellId === 'kim_cang_phu';
@@ -4066,88 +4296,17 @@ function drawWorldItems(
       px(ctx, item.x - 6, item.y - 7 + bob, 12, 2, '#92671d');
     } else if (item.kind === 'herb_drop') {
       drawItemLightBeam(ctx, item.x, item.y + 10, false, time);
-      if (item.herbId === 'hoa_u_lan') {
-        drawHalo(ctx, atlas, 'halo_buff_blue', item.x, item.y - 4 + bob, 0.78, 0.92);
-        // Glowing pale-blue Ghost Orchid (Hoa U Lan) blossom on dark slender stem
-        px(ctx, item.x, item.y - 1 + bob, 1, 6, '#1f3640');
-        px(ctx, item.x - 2, item.y + 1 + bob, 2, 1, '#2d5260');
-        px(ctx, item.x + 1, item.y + 2 + bob, 2, 1, '#2d5260');
-        px(ctx, item.x - 3, item.y - 5 + bob, 7, 5, '#0c1622');
-        px(ctx, item.x - 2, item.y - 4 + bob, 5, 3, '#6ccdff');
-        px(ctx, item.x - 1, item.y - 6 + bob, 3, 2, '#9ee2ff');
-        px(ctx, item.x, item.y - 4 + bob, 1, 2, '#eefaff');
-      } else if (item.herbId === 'thuy_lien_den') {
-        const pulse = 0.8 + Math.sin(time * 4.5 + item.x) * 0.2;
-        drawHalo(ctx, atlas, 'halo_jade', item.x, item.y - 2 + bob, 0.82, pulse);
-        // Dark lotus pad & black petals with glowing emerald-cyan rim
-        px(ctx, item.x - 5, item.y + 3 + bob, 11, 2, '#0b2928');
-        px(ctx, item.x - 4, item.y + 3 + bob, 9, 1, '#185450');
-        px(ctx, item.x - 4, item.y - 4 + bob, 9, 7, '#081214');
-        px(ctx, item.x - 3, item.y - 3 + bob, 7, 5, '#132226');
-        px(ctx, item.x - 4, item.y - 3 + bob, 1, 3, '#3bf5d0');
-        px(ctx, item.x + 4, item.y - 3 + bob, 1, 3, '#3bf5d0');
-        px(ctx, item.x - 2, item.y - 5 + bob, 5, 2, '#3bf5d0');
-        px(ctx, item.x - 1, item.y - 3 + bob, 3, 3, '#0e171a');
-        px(ctx, item.x, item.y - 2 + bob, 1, 1, '#b8fff3');
-      } else if (item.herbId === 're_da_ngan_nam') {
-        const pulse = 0.78 + Math.sin(time * 3.8 + item.x) * 0.18;
-        drawHalo(ctx, atlas, 'halo_gold', item.x, item.y - 2 + bob, 0.78, pulse);
-        // Gnarled golden-bark ancient banyan root cluster
-        px(ctx, item.x - 5, item.y - 2 + bob, 11, 8, '#170f08');
-        px(ctx, item.x - 2, item.y - 4 + bob, 5, 7, '#754718');
-        px(ctx, item.x - 1, item.y - 3 + bob, 3, 5, '#c98a2c');
-        px(ctx, item.x - 5, item.y + 2 + bob, 4, 3, '#965d1e');
-        px(ctx, item.x + 2, item.y + 2 + bob, 4, 3, '#965d1e');
-        px(ctx, item.x - 4, item.y + 1 + bob, 2, 1, '#f7cd63');
-        px(ctx, item.x + 3, item.y + 1 + bob, 2, 1, '#f7cd63');
-        px(ctx, item.x, item.y - 5 + bob, 2, 2, '#499e57');
-      } else if (item.herbId === 'suong_mu_thao') {
-        const pulse = 0.8 + Math.sin(time * 4.2 + item.x) * 0.2;
-        drawHalo(ctx, atlas, 'halo_buff_blue', item.x, item.y - 3 + bob, 0.82, pulse);
-        // Silvery-white mist-fern fronds curving outward
-        px(ctx, item.x - 5, item.y - 6 + bob, 11, 11, '#0d1520');
-        px(ctx, item.x, item.y - 5 + bob, 1, 10, '#8ba6bf');
-        px(ctx, item.x - 3, item.y - 4 + bob, 3, 2, '#d9ecff');
-        px(ctx, item.x + 1, item.y - 4 + bob, 3, 2, '#d9ecff');
-        px(ctx, item.x - 4, item.y - 1 + bob, 4, 2, '#b9d4ed');
-        px(ctx, item.x + 1, item.y - 1 + bob, 4, 2, '#b9d4ed');
-        px(ctx, item.x - 2, item.y + 2 + bob, 5, 2, '#7d9ab5');
-        px(ctx, item.x, item.y - 6 + bob, 1, 2, '#ffffff');
-      } else if (item.herbId === 'huyet_duong_xi') {
-        const pulse = 0.82 + Math.sin(time * 5.2 + item.x) * 0.18;
-        drawHalo(ctx, atlas, 'halo_crimson', item.x, item.y - 3 + bob, 0.82, pulse);
-        // Ember-crimson fern fronds with glowing ember tips
-        px(ctx, item.x - 5, item.y - 6 + bob, 11, 11, '#170709');
-        px(ctx, item.x, item.y - 5 + bob, 1, 10, '#69141a');
-        px(ctx, item.x - 3, item.y - 4 + bob, 3, 2, '#d92b2b');
-        px(ctx, item.x + 1, item.y - 4 + bob, 3, 2, '#d92b2b');
-        px(ctx, item.x - 4, item.y - 1 + bob, 4, 2, '#a81c22');
-        px(ctx, item.x + 1, item.y - 1 + bob, 4, 2, '#a81c22');
-        px(ctx, item.x - 4, item.y - 5 + bob, 1, 1, '#ff9947');
-        px(ctx, item.x + 4, item.y - 5 + bob, 1, 1, '#ff9947');
-        px(ctx, item.x, item.y - 6 + bob, 1, 2, '#ffd175');
-      } else {
-        const color =
-          item.herbId === 'bi_ngan'
-            ? '#e83c3c'
-            : item.herbId === 'bun_lanh'
-              ? '#7ea6c4'
-              : item.herbId === 'mat_dang'
-                ? '#57e3a6'
-                : '#e6d8c0';
-        drawHalo(
-          ctx,
-          atlas,
-          item.herbId === 'bi_ngan' ? 'halo_crimson' : 'halo_gold',
-          item.x,
-          item.y - 2 + bob,
-          0.65,
-          0.85,
-        );
-        px(ctx, item.x - 3, item.y - 4 + bob, 7, 7, '#090608');
-        px(ctx, item.x - 2, item.y - 3 + bob, 5, 5, color);
-        px(ctx, item.x - 1, item.y - 2 + bob, 2, 2, '#ffffff');
-      }
+      const herbKey = item.herbId ?? 'bi_ngan';
+      const haloKey =
+        herbKey === 'bi_ngan' || herbKey === 'huyet_duong_xi'
+          ? 'halo_crimson'
+          : herbKey === 'hoa_u_lan' || herbKey === 'suong_mu_thao'
+            ? 'halo_buff_blue'
+            : herbKey === 'thuy_lien_den' || herbKey === 'mat_dang'
+              ? 'halo_jade'
+              : 'halo_gold';
+      drawHalo(ctx, atlas, haloKey, item.x, item.y - 3 + bob, 0.8, 0.85 + Math.sin(time * 4 + item.x) * 0.15);
+      drawDetailedItemIcon(ctx, herbKey, Math.round(item.x), Math.round(item.y - 2 + bob), 0.9);
     }
   }
 }
@@ -4439,701 +4598,147 @@ function drawEnemy(
     ctx.globalAlpha = Math.max(0, 1 - dissolveT);
   }
 
-  if (e.type === 'vong_hon') {
-    renderVongHonRig(ctx, e, time, variant);
-    topBarY = bottomY - 35;
-  } else if (e.type === 'cung_thu') {
-    const info = renderCungThuRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (info.arrowTip) {
-      const pulse = 0.72 + Math.sin(time * 28) * 0.28;
-      drawHalo(ctx, atlas, 'halo_amber', info.arrowTip.x, info.arrowTip.y, 0.72, pulse);
-      px(ctx, info.arrowTip.x - 4, info.arrowTip.y, 9, 1, '#fff3bf');
-      px(ctx, info.arrowTip.x, info.arrowTip.y - 4, 1, 9, '#fff3bf');
-    }
-  } else if (e.type === 'manh_ba') {
-    const info = renderManhBaRig(ctx, e, time, variant);
-    topBarY = info.topY;
-
-    // Emerald (or Phase 2 Crimson) cauldron haze behind Mạnh Bà
-    drawHalo(
-      ctx,
-      atlas,
-      e.phase2Triggered ? 'halo_crimson' : 'halo_jade',
-      cx - e.facing * 5,
-      bottomY - 22,
-      e.phase2Triggered ? 1.35 : 1.15,
-      e.phase2Triggered ? 0.85 : 0.65,
-    );
-
-    if (info.ladleTip) {
-      const isPerilous = info.isPerilous;
-      const pulse = 0.75 + Math.sin(time * 34) * 0.25;
-      drawHalo(
-        ctx,
-        atlas,
-        isPerilous || e.phase2Triggered ? 'halo_crimson' : 'halo_windup',
-        info.ladleTip.x,
-        info.ladleTip.y,
-        isPerilous ? 1.25 : 1.05,
-        pulse,
-      );
-      px(ctx, info.ladleTip.x - 6, info.ladleTip.y, 13, 1, isPerilous ? '#ff6b6b' : '#fff3bf');
-      px(ctx, info.ladleTip.x, info.ladleTip.y - 6, 1, 13, isPerilous ? '#ff6b6b' : '#fff3bf');
-    }
-
-    // Ladle combo / gap-closer cleave arc (blazing crimson in Phase 2!)
-    if (e.state === 'attack' && (e.bossMove === 'ladle_combo' || e.bossMove === 'gap_closer_lunge')) {
-      ctx.save();
-      ctx.translate(cx, bottomY - 24);
-      ctx.scale(e.facing, 1);
-      ctx.strokeStyle = e.phase2Triggered ? 'rgba(255, 52, 48, 0.84)' : 'rgba(87, 227, 166, 0.78)';
-      ctx.lineWidth = e.phase2Triggered ? 8 : 7;
-      ctx.beginPath();
-      ctx.arc(8, 0, 34, -1.45, 0.65);
-      ctx.stroke();
-      ctx.strokeStyle = e.phase2Triggered ? 'rgba(255, 232, 168, 0.94)' : 'rgba(232, 255, 240, 0.9)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(10, 0, 36, -1.35, 0.55);
-      ctx.stroke();
-      ctx.restore();
-    }
-  } else if (e.type === 'quy_sai' || e.type === 'quy_sai_hac_am') {
-    if (e.type === 'quy_sai_hac_am') {
-      drawHalo(ctx, atlas, 'halo_violet', cx, bottomY - 24, 1.35, 0.78);
-    }
-    const info = renderQuySaiRig(ctx, e, time, variant);
-    topBarY = info.topY;
-
-    if (info.windupGlint) {
-      const pulse = 0.72 + Math.sin(time * 32) * 0.28;
-      drawHalo(
-        ctx,
-        atlas,
-        e.type === 'quy_sai_hac_am' ? 'halo_violet' : 'halo_windup',
-        info.windupGlint.x,
-        info.windupGlint.y,
-        1.1,
-        pulse,
-      );
-      px(ctx, info.windupGlint.x - 6, info.windupGlint.y, 13, 1, '#fff3bf');
-      px(ctx, info.windupGlint.x, info.windupGlint.y - 6, 1, 13, '#fff3bf');
-    }
-
-    if (info.isAttack) {
-      ctx.save();
-      ctx.translate(cx, bottomY - 30);
-      ctx.scale(e.facing, 1);
-      ctx.strokeStyle =
-        e.type === 'quy_sai_hac_am' ? 'rgba(184, 78, 255, 0.85)' : 'rgba(235, 72, 38, 0.8)';
-      ctx.lineWidth = 8;
-      ctx.beginPath();
-      ctx.arc(10, 0, 36, -1.55, 0.65);
-      ctx.stroke();
-      ctx.strokeStyle = 'rgba(255, 224, 150, 0.88)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(12, 0, 38, -1.45, 0.55);
-      ctx.stroke();
-      ctx.restore();
-    }
-  } else if (e.type === 'nguu_dau' || e.type === 'ma_dien') {
-    const isBull = e.type === 'nguu_dau';
+  if (hasAct1BossRig(e.type)) {
     const isP2 = Boolean(e.phase2Triggered);
-    const isFlash = variant === 'flash';
-    const deathDrop = isDying ? Math.round(collapseT * 14) : 0;
-    const bob = isDying
-      ? deathDrop
-      : e.state === 'staggered'
-        ? 5
-        : Math.round(Math.sin(time * 5.2 + (isBull ? 0 : 1.7)) * 1.5);
-    const staggerLean = isDying ? e.facing * Math.round(collapseT * 7) : e.state === 'staggered' ? e.facing * 5 : 0;
-    const hBody = isBull ? 48 : 44;
-    topBarY = bottomY - hBody - 12;
-
-    // Blazing Hắc Linh Fusion Aura in Phase 2!
     if (!isDying) {
-      drawHalo(
-        ctx,
-        atlas,
-        isP2 ? 'halo_violet' : 'halo_crimson',
-        cx,
-        bottomY - 26,
-        isP2 ? 1.65 : 1.15,
-        isP2 ? 0.92 : 0.45,
-      );
-    }
-
-    ctx.save();
-    ctx.translate(cx + staggerLean, bottomY);
-    ctx.scale(e.facing, 1);
-
-    const outline = isFlash ? '#ffffff' : '#0b070a';
-    const armorDark = isFlash ? '#ffffff' : isP2 ? '#1f0d2b' : isBull ? '#241418' : '#181e2b';
-    const armorMid = isFlash ? '#ffe8e8' : isP2 ? '#4d1b63' : isBull ? '#54262e' : '#313d54';
-    const armorHi = isFlash ? '#ffffff' : isP2 ? '#9142b8' : isBull ? '#824046' : '#586c8f';
-    const armorTrim = isFlash ? '#ffffff' : isP2 ? '#e0aaff' : '#d6a447';
-    const trimHi = isFlash ? '#ffffff' : isP2 ? '#f7e6ff' : '#ffe299';
-    const capeDark = isFlash ? '#ffe0e0' : isP2 ? '#360a2e' : '#2e0c14';
-    const capeMid = isFlash ? '#ffeded' : isP2 ? '#6e164c' : '#631622';
-    const wave = Math.round(Math.sin(time * 7.5 + (isBull ? 0 : 2.1)) * 2);
-
-    // Billowing tattered war cape behind silhouette
-    px(ctx, -18 - Math.abs(wave), -35 + bob, 10, 26, outline);
-    px(ctx, -17 - Math.abs(wave), -34 + bob, 8, 24, capeDark);
-    px(ctx, -15 - Math.abs(wave), -33 + bob, 5, 19, capeMid);
-    px(ctx, -19 - wave, -12 + bob, 4, 7, capeDark);
-    px(ctx, -14 + Math.round(wave * 0.5), -10 + bob, 4, 6, capeMid);
-
-    // Armored greaves & heavy war boots (buckling onto knees during 0.5s dying collapse!)
-    const stride = e.state === 'chase' ? Math.round(Math.sin(time * 10) * 4) : 0;
-    const legH = isDying ? Math.max(7, Math.round(17 - collapseT * 9)) : 17;
-    // Back leg
-    px(ctx, -10 + stride, -legH, 9, legH, outline);
-    px(ctx, -9 + stride, -legH + 1, 7, Math.max(4, legH - 3), armorDark);
-    px(ctx, -8 + stride, -legH + 3, 4, Math.min(5, Math.max(2, legH - 5)), armorMid);
-    px(ctx, -10 + stride, -4, 9, 4, '#140e12');
-    // Front leg
-    px(ctx, 1 - stride, -legH, 9, legH, outline);
-    px(ctx, 2 - stride, -legH + 1, 7, Math.max(4, legH - 3), armorMid);
-    px(ctx, 4 - stride, -legH + 2, 3, Math.max(3, legH - 6), armorHi);
-    px(ctx, 3 - stride, -Math.max(5, legH - 6), 5, 2, armorTrim); // knee guard trim
-    px(ctx, 1 - stride, -4, 10, 4, '#1c1519');
-    px(ctx, 6 - stride, -3, 4, 2, armorTrim); // boot toe plate
-
-    // Tasset war skirt & crimson waist sash
-    px(ctx, -12, -22 + bob, 24, 9, outline);
-    px(ctx, -11, -21 + bob, 22, 7, capeMid);
-    px(ctx, -9, -20 + bob, 5, 7, armorMid);
-    px(ctx, -2, -20 + bob, 5, 8, armorHi);
-    px(ctx, 5, -20 + bob, 5, 7, armorMid);
-    px(ctx, -11, -22 + bob, 22, 3, armorTrim);
-    px(ctx, -2, -23 + bob, 5, 4, trimHi); // ornate belt buckle
-
-    // Broad lamellar cuirass & layered shoulder pauldrons
-    const tw = isBull ? 26 : 20;
-    const tx = -Math.floor(tw / 2);
-    px(ctx, tx - 1, -40 + bob, tw + 2, 19, outline);
-    px(ctx, tx, -39 + bob, tw, 17, armorDark);
-    px(ctx, tx + 2, -38 + bob, tw - 4, 15, armorMid);
-    // Horizontal lamellar scale ridges + center chest emblem
-    for (let ry = -36; ry <= -26; ry += 4) {
-      px(ctx, tx + 3, ry + bob, tw - 6, 1, armorHi);
-      px(ctx, tx + 3, ry + 1 + bob, tw - 6, 1, armorDark);
-    }
-    px(ctx, -3, -36 + bob, 6, 8, armorTrim);
-    px(ctx, -2, -35 + bob, 4, 6, isP2 ? '#d28cff' : '#b81d26');
-
-    // Heavy Spiked Shoulder Pauldrons
-    px(ctx, tx - 5, -42 + bob, 11, 10, outline);
-    px(ctx, tx - 4, -41 + bob, 9, 8, armorMid);
-    px(ctx, tx - 3, -41 + bob, 7, 3, armorTrim);
-    px(ctx, tx - 2, -41 + bob, 4, 1, trimHi);
-    px(ctx, tx + tw - 6, -42 + bob, 11, 10, outline);
-    px(ctx, tx + tw - 5, -41 + bob, 9, 8, armorMid);
-    px(ctx, tx + tw - 4, -41 + bob, 7, 3, armorTrim);
-    px(ctx, tx + tw - 3, -41 + bob, 4, 1, trimHi);
-
-    // Head: Horned Demon Ox (Ngưu Đầu) vs Spectral War Horse Skull (Mã Diện)
-    if (isBull) {
-      // Neck + Ox head outline
-      px(ctx, -9, -52 + bob, 19, 13, outline);
-      px(ctx, -8, -51 + bob, 16, 11, '#2e1a1e');
-      px(ctx, -6, -50 + bob, 12, 9, '#4a2a30');
-      // Snout & heavy brass nose ring
-      px(ctx, 4, -46 + bob, 7, 6, outline);
-      px(ctx, 5, -45 + bob, 5, 4, '#6b3e44');
-      px(ctx, 8, -42 + bob, 4, 4, armorTrim);
-      px(ctx, 9, -41 + bob, 2, 2, '#1c0f12');
-      // Crown brow ridge & blazing demonic eye
-      px(ctx, -5, -51 + bob, 11, 3, armorTrim);
-      px(ctx, 1, -47 + bob, 5, 3, '#120508');
-      px(ctx, 2, -46 + bob, 3, 2, isP2 ? '#ffe878' : '#ff3845');
-      // Sweeping curved ivory-bone horns with dark tips
-      px(ctx, -13, -55 + bob, 6, 7, outline);
-      px(ctx, -12, -54 + bob, 4, 5, '#cfc3b0');
-      px(ctx, -16, -60 + bob, 6, 7, outline);
-      px(ctx, -15, -59 + bob, 4, 5, '#f2e8d5');
-      px(ctx, -14, -61 + bob, 2, 2, '#ffffff');
-      px(ctx, 6, -55 + bob, 6, 7, outline);
-      px(ctx, 7, -54 + bob, 4, 5, '#cfc3b0');
-      px(ctx, 10, -60 + bob, 6, 7, outline);
-      px(ctx, 11, -59 + bob, 4, 5, '#f2e8d5');
-      px(ctx, 12, -61 + bob, 2, 2, '#ffffff');
-    } else {
-      // Flowing dark-violet war horse mane
-      px(ctx, -10, -53 + bob, 7, 15, outline);
-      px(ctx, -9, -52 + bob, 5, 13, isP2 ? '#5d1e85' : '#2d2438');
-      px(ctx, -8, -50 + bob, 2, 10, isP2 ? '#c77dff' : '#5e4b73');
-      // Elongated Pale Horse Skull Helm
-      px(ctx, -6, -53 + bob, 15, 14, outline);
-      px(ctx, -5, -52 + bob, 13, 12, '#bdb4a6');
-      px(ctx, -3, -51 + bob, 9, 6, '#e3dcd0');
-      // Elongated jaw & iron bridle bit
-      px(ctx, 4, -47 + bob, 9, 7, outline);
-      px(ctx, 5, -46 + bob, 7, 5, '#cfc6b8');
-      px(ctx, 8, -43 + bob, 4, 2, '#3d3538'); // teeth line
-      px(ctx, 5, -44 + bob, 3, 2, armorTrim); // brass bridle ring
-      // Pointed armored ears + glowing spectral eye socket
-      px(ctx, -5, -58 + bob, 4, 6, outline);
-      px(ctx, -4, -57 + bob, 2, 5, armorTrim);
-      px(ctx, 1, -49 + bob, 5, 3, '#0e0a12');
-      px(ctx, 2, -48 + bob, 3, 2, isP2 ? '#e0aaff' : '#57f2b8');
-    }
-
-    // Ornate Weapon: Black-Flame Cursed Greataxe (Ngưu Đầu) or Demon Crescent Halberd (Mã Diện)
-    const swingAngle = isDying
-      ? -0.18 + collapseT * 1.72
-      : e.state === 'windup'
-        ? e.bossMove === 'black_lightning_throw'
-          ? -0.05
-          : -1.15
-        : e.state === 'attack'
-          ? 0.98
-          : -0.18;
-    const wepX = isDying ? 7 + Math.round(collapseT * 18) : 7;
-    const wepY = isDying ? Math.round((-27 + bob) * (1 - collapseT) - 3 * collapseT) : -27 + bob;
-    ctx.save();
-    ctx.translate(wepX, wepY);
-    ctx.rotate(swingAngle);
-    if (isBull) {
-      // Long iron-banded greataxe haft
-      px(ctx, -3, -36, 6, 54, outline);
-      px(ctx, -2, -35, 4, 52, '#38272b');
-      px(ctx, -2, -20, 4, 3, armorTrim);
-      px(ctx, -2, 6, 4, 3, armorTrim);
-      px(ctx, -3, 15, 6, 4, armorTrim); // pommel cap
-      // Curved heavy double-bevel axe head with glowing rune vein
-      px(ctx, 1, -38, 17, 24, outline);
-      px(ctx, 2, -37, 13, 22, isP2 ? '#290b3b' : '#3a3440');
-      px(ctx, 4, -35, 9, 18, isP2 ? '#591a82' : '#585061');
-      px(ctx, 5, -30, 5, 8, isP2 ? '#e0aaff' : '#ff4757'); // glowing cursed rune core
-      px(ctx, 14, -37, 4, 22, isP2 ? '#ff6b81' : '#e6e0eb'); // razor edge
-      px(ctx, 16, -35, 2, 18, '#ffffff');
-      // Back spike counterbalance
-      px(ctx, -8, -30, 6, 6, outline);
-      px(ctx, -7, -29, 4, 4, armorTrim);
-    } else {
-      // Slender Demon Halberd (Phương Thiên Họa Kích)
-      px(ctx, -2, -42, 4, 62, outline);
-      px(ctx, -1, -41, 2, 60, '#3a3142');
-      px(ctx, -2, -32, 4, 3, armorTrim);
-      // Crimson war tassel fluttering below blade
-      px(ctx, -5, -31, 4, 9, '#b81d26');
-      px(ctx, -4, -29, 2, 7, '#ff5252');
-      // Spear tip + crescent moon side blade
-      px(ctx, -4, -54, 8, 15, outline);
-      px(ctx, -3, -53, 6, 13, isP2 ? '#c77dff' : '#cfdbe8');
-      px(ctx, -1, -54, 2, 13, '#ffffff');
-      px(ctx, 2, -46, 9, 12, outline);
-      px(ctx, 3, -45, 7, 10, isP2 ? '#ff4757' : '#d6a447');
-      px(ctx, 7, -44, 3, 8, '#fff2cc');
-    }
-    ctx.restore();
-    ctx.restore();
-
-    // Crackling Black-Gold Weapon Lightning Charge Aura during lethal black_lightning_throw windup!
-    if (e.state === 'windup' && e.bossMove === 'black_lightning_throw') {
-      const boltPulse = 0.75 + Math.sin(time * 36) * 0.25;
-      drawHalo(ctx, atlas, 'halo_gold', cx + e.facing * 10, bottomY - 54, 1.4, boltPulse);
-      drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 10, bottomY - 54, 1.2, boltPulse);
-      px(ctx, cx + e.facing * 10 - 2, bottomY - 76, 4, 34, '#ffe57a');
-      px(ctx, cx + e.facing * 10 - 1, bottomY - 78, 2, 36, '#ffffff');
-    }
-
-    // Attack slash arc (including Ngưu Đầu's Anti-Air upward diagonal sweep!)
-    if (e.state === 'attack') {
-      ctx.save();
-      ctx.translate(cx, bottomY - 26);
-      ctx.scale(e.facing, 1);
-      if (isBull && e.bossMove === 'axe_anti_air') {
-        ctx.strokeStyle = 'rgba(255, 204, 77, 0.9)';
-        ctx.lineWidth = 11;
-        ctx.beginPath();
-        ctx.arc(8, -14, 52, -2.55, -0.35);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(10, -14, 54, -2.45, -0.45);
-        ctx.stroke();
-      } else {
-        ctx.strokeStyle = isP2 ? 'rgba(210, 140, 255, 0.85)' : 'rgba(235, 52, 58, 0.82)';
-        ctx.lineWidth = isBull ? 10 : 6;
-        ctx.beginPath();
-        ctx.arc(10, 0, isBull ? 42 : 40, -1.5, 0.65);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-  } else if (e.type === 'huyet_ma') {
-    // Deep Inferno Mini-Boss: HUYẾT MÃ (Quỷ Hút Máu) 4-legged flaming warhorse rig!
-    drawHalo(ctx, atlas, 'halo_crimson', cx, bottomY - 22, 1.4, 0.65);
-    const info = renderHuyetMaRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup' && e.bossMove === 'blood_bite') {
-      const pulse = 0.72 + Math.sin(time * 32) * 0.28;
-      drawHalo(ctx, atlas, 'halo_crimson', info.mouthPos.x, info.mouthPos.y, 1.15, pulse);
-    }
-  } else if (e.type === 'moc_tinh') {
-    // Act 2: Mộc Tinh Ẩn Mình — Detailed 2D Procedural Skeletal Rig (bark-and-moss demon with branch horns & claws)
-    if (e.ambushHidden) {
-      // Veiled inside an organic lush-moss fern thicket with subtle creeping Hắc Linh tendrils & glowing violet eyes!
-      const info = renderMocTinhRig(ctx, e, time, variant);
-      topBarY = info.topY;
-      ctx.save();
-      // Organic curved dark-forest fern & mossy foliage foreground camouflage
-      ctx.fillStyle = '#0d261a';
-      ctx.beginPath();
-      ctx.arc(cx - 8, bottomY - 7, 10, Math.PI, 0);
-      ctx.arc(cx + 8, bottomY - 6, 9, Math.PI, 0);
-      ctx.arc(cx, bottomY - 12, 11, Math.PI, 0);
-      ctx.fill();
-      ctx.fillStyle = '#1e5638';
-      ctx.beginPath();
-      ctx.arc(cx - 5, bottomY - 9, 8, Math.PI, 0);
-      ctx.arc(cx + 6, bottomY - 8, 7, Math.PI, 0);
-      ctx.fill();
-      // Subtle creeping dark-purple Hắc Linh root tendrils
-      ctx.strokeStyle = 'rgba(147, 51, 234, 0.72)';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.moveTo(cx - 13, bottomY - 2);
-      ctx.quadraticCurveTo(cx - 5, bottomY - 9, cx + 2, bottomY - 3);
-      ctx.quadraticCurveTo(cx + 8, bottomY - 8, cx + 14, bottomY - 2);
-      ctx.stroke();
-      ctx.restore();
-      const eyeGlow = 0.7 + Math.sin(time * 6 + e.x) * 0.3;
-      drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 2, bottomY - 14, 0.5, eyeGlow);
-      px(ctx, cx + e.facing * 2 - 2, bottomY - 15, 2, 2, '#f0abfc');
-      px(ctx, cx + e.facing * 2 + 2, bottomY - 15, 2, 2, '#f0abfc');
-    } else {
-      const info = renderMocTinhRig(ctx, e, time, variant);
-      topBarY = info.topY;
-      if (e.state === 'windup') {
-        drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 10, bottomY - 20, 0.7, 0.85);
+      drawGroundedShadow(ctx, cx, bottomY + 1, e.type === 'nguu_dau' ? 20 : 16, 4, 0.58);
+      if (isP2 || e.type === 'manh_ba' || e.type === 'huyet_ma') {
+        drawSpectralAura(ctx, cx, bottomY - Math.round(e.h * 0.55), time, {
+          radiusX: isP2 ? 28 : 20,
+          radiusY: Math.round(e.h * 0.55),
+          primaryColor:
+            e.type === 'manh_ba'
+              ? isP2 ? '#dc2626' : '#059669'
+              : isP2 ? '#7e22ce' : '#dc2626',
+          secondaryColor: '#fbbf24',
+          coreColor: '#ffffff',
+          particleStyle: 'embers',
+          particleCount: isP2 ? 7 : 4,
+          phase2: isP2,
+        });
       }
     }
-  } else if (e.type === 'tan_binh') {
-    // Act 2: Tàn Binh Nhiễm Hắc Khí — Multi-jointed Lê-era Warrior Skeletal Rig (iron helm, lamellar armor, spear/broadsword)
-    drawHalo(ctx, atlas, 'halo_violet', cx, bottomY - 20, 0.45, 0.28);
-    const info = renderTanBinhRig(ctx, e, time, variant);
+    const info = renderAct1BossHumanoid(ctx, e, time, variant);
     topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_windup', info.tipPos.x, info.tipPos.y, 0.72, 0.9);
-    }
-  } else if (e.type === 'cung_thu_lua_den') {
-    // Act 2: Cung Thủ Lửa Đen — Hooded Archer Skeletal Rig with quiver & visibly drawing dark-flame warbow!
-    drawHalo(ctx, atlas, 'halo_violet', cx + e.facing * 6, bottomY - 21, 0.48, 0.34);
-    const info = renderCungThuLuaDenRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_violet', info.bowPos.x, info.bowPos.y, 0.88, 0.95);
-    }
-  } else if (e.type === 'linh_thuy_binh') {
-    // Act 2 Zone 2: Lính Thủy Binh Đắm Tàu — Barnacle-rusted naval halberdier skeletal rig
-    const info = renderLinhThuyBinhRig(ctx, e, time);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_soul', cx + e.facing * 14, bottomY - 20, 0.72, 0.88);
-    }
-  } else if (e.type === 'thuy_quy_phuc_kich') {
-    // Act 2 Zone 2: Thủy Quỷ Phục Kích — Submerged amphibious finned demon skeletal rig
-    const info = renderThuyQuyRig(ctx, e, time);
-    topBarY = info.topY;
-    if (!e.ambushHidden && e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_soul', cx + e.facing * 10, bottomY - 18, 0.65, 0.82);
-    }
-  } else if (e.type === 'phu_thuy_suong_mu') {
-    // Act 2 Zone 2: Phù Thủy Sương Mù — Floating tattered-robe spirit casting Hắc Thủy Orbs
-    drawHalo(ctx, atlas, 'halo_soul', cx, bottomY - 22, 0.52, 0.28);
-    const info = renderPhuThuySuongMuRig(ctx, e, time);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_soul', info.orbPos.x, info.orbPos.y, 0.86, 0.92);
-    }
-  } else if (e.type === 'tran_hac_thuy') {
-    // Act 2 Zone 2 Mini-Boss: Đô Đốc Sa Ngã – Trần Hắc Thủy (Player-Proportioned Human Duelist!)
-    const info = renderTranHacThuyRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'guard') {
-      drawHalo(ctx, atlas, 'halo_gold', cx + e.facing * 8, bottomY - 22, 0.75, 0.82);
-    } else if (e.state === 'windup') {
-      const windupHalo =
-        e.bossMove === 'duelist_flintlock'
-          ? 'halo_amber'
-          : e.bossMove === 'duelist_riposte'
-            ? 'halo_crimson'
-            : 'halo_soul';
-      drawHalo(ctx, atlas, windupHalo, cx + e.facing * 12, bottomY - 22, 0.85, 0.9);
-    }
-  } else if (e.type === 'tuong_dam_tau') {
-    const info = renderTuongDamTauRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_windup', cx + e.facing * 14, bottomY - 24, 0.85, 0.92);
-    }
-  } else if (e.type === 'xa_thu_ngon_coc') {
-    const info = renderXaThuNgonCocRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_jade', info.bowPos.x, info.bowPos.y, 0.78, 0.9);
-    }
-  } else if (e.type === 'giao_long_con') {
-    const info = renderGiaoLongConRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_soul', info.mouthPos.x, info.mouthPos.y, 0.72, 0.9);
-    }
-  } else if (e.type === 'thuy_tinh') {
-    const info = renderThuyTinhRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup' && !e.introPose) {
-      const pulse = 0.72 + Math.sin(time * 28) * 0.28;
-      drawHalo(
-        ctx,
-        atlas,
-        e.perilousWarning ? 'halo_crimson' : 'halo_soul',
-        info.tridentTip.x,
-        info.tridentTip.y,
-        1.15,
-        pulse,
-      );
-    }
-  } else if (e.type === 'thach_linh_ho_ve') {
-    const info = renderThachLinhRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_soul', info.tipPos.x, info.tipPos.y, 0.85, 0.92);
-    }
-  } else if (e.type === 'mac_thanh_am') {
-    const info = renderMacThanhAmRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      const pulse = 0.72 + Math.sin(time * 24) * 0.28;
-      drawHalo(
-        ctx,
-        atlas,
-        e.perilousWarning ? 'halo_gold' : 'halo_soul',
-        info.malletTip.x,
-        info.malletTip.y,
-        1.05,
-        pulse,
-      );
-    }
-  } else if (e.type === 'moc_tinh_kho_heo') {
-    const info = renderMocTinhKhoHeoRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_crimson', info.tipPos.x, info.tipPos.y, 0.78, 0.9);
-    }
-  } else if (e.type === 'tan_binh_hoa_nguc') {
-    const info = renderTanBinhHoaNgucRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_crimson', info.tipPos.x, info.tipPos.y, 0.85, 0.95);
-    }
-  } else if (e.type === 'yeu_cay_gai_doc') {
-    const info = renderYeuCayGaiDocRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_jade', info.tipPos.x, info.tipPos.y, 0.75, 0.88);
-    }
-  } else if (e.type === 'chu_xich_viem') {
-    const info = renderChuXichViemRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    if (e.state === 'windup' || e.state === 'attack') {
-      const pulse = 0.78 + Math.sin(time * 26) * 0.22;
-      drawHalo(ctx, atlas, 'halo_crimson', info.bladeTip.x, info.bladeTip.y, 1.1, pulse);
-    }
-  } else if (e.type === 'moc_vuong') {
-    const info = renderMocVuongRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    const floorY = ACT2_Z4_FLOOR_Y;
-
-    // Phase 2 Cursed Violet-Amber Bark Flames Aura
-    if (e.phase2Triggered && e.state !== 'dying') {
-      drawHalo(ctx, atlas, 'halo_crimson', cx, bottomY - 42, 1.85, 0.55 + Math.sin(time * 9) * 0.18);
-      for (let pf = 0; pf < 7; pf++) {
-        const fx = cx + Math.sin(time * 10 + pf * 1.9) * 26;
-        const fy = bottomY - 10 - ((time * 32 + pf * 13) % 64);
-        px(ctx, fx - 2, fy, 4, 5, pf % 2 === 0 ? '#a855f7' : '#f97316');
-        px(ctx, fx - 1, fy + 1, 2, 3, '#fef08a');
+  } else if (hasAct2BossRig(e.type)) {
+    const isP2 = Boolean(e.phase2Triggered);
+    if (!isDying) {
+      drawGroundedShadow(ctx, cx, bottomY + 1, e.type === 'moc_vuong' ? 22 : 16, 4, 0.58);
+      if (isP2 || e.type === 'moc_vuong') {
+        drawSpectralAura(ctx, cx, bottomY - Math.round(e.h * 0.55), time, {
+          radiusX: isP2 ? 30 : 22,
+          radiusY: Math.round(e.h * 0.55),
+          primaryColor:
+            e.type === 'thuy_tinh' || e.type === 'tran_hac_thuy'
+              ? '#0ea5e9'
+              : e.type === 'mac_thanh_am'
+                ? '#10b981'
+                : e.type === 'moc_vuong'
+                  ? isP2 ? '#9333ea' : '#22c55e'
+                  : isP2 ? '#7e22ce' : '#dc2626',
+          secondaryColor:
+            e.type === 'thuy_tinh' || e.type === 'tran_hac_thuy'
+              ? '#67e8f9'
+              : e.type === 'mac_thanh_am' || e.type === 'moc_vuong'
+                ? '#6ee7b7'
+                : '#fbbf24',
+          coreColor: '#ffffff',
+          particleStyle:
+            e.type === 'thuy_tinh' ? 'lightning' : e.type === 'moc_vuong' ? 'leaves' : 'embers',
+          particleCount: isP2 ? 7 : 4,
+          phase2: isP2,
+        });
       }
     }
+    const info = renderAct2BossHumanoid(ctx, e, time, variant);
+    topBarY = info.topY;
 
-    if (e.state === 'windup') {
-      const pulse = 0.75 + Math.sin(time * 24) * 0.25;
-      drawHalo(
-        ctx,
-        atlas,
-        e.perilousWarning ? 'halo_crimson' : 'halo_gold',
-        info.clawTip.x,
-        info.clawTip.y,
-        1.25,
-        pulse,
-      );
-    }
-
-    // Move 5: Hơi Thở Tro Tàn — Glowing ember suction ring into Mộc Vương's cracked trunk core!
-    if ((e.inhaleTimer ?? 0) > 0) {
-      const coreX = cx + e.facing * 8;
-      const coreY = bottomY - 46;
-      const pulse = 0.7 + Math.sin(time * 28) * 0.3;
-      drawHalo(ctx, atlas, 'halo_crimson', coreX, coreY, 1.45, pulse);
-      ctx.save();
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
-      ctx.lineWidth = 1.4;
-      for (let r = 0; r < 4; r++) {
-        const rad = 10 + ((4 - r) * 9 - (time * 42) % 28);
-        if (rad > 3) {
-          ctx.beginPath();
-          ctx.arc(coreX, coreY, rad, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+    if (e.type === 'moc_vuong') {
+      const floorY = ACT2_Z4_FLOOR_Y;
+      if ((e.inhaleTimer ?? 0) > 0) {
+        const coreX = cx + e.facing * 8;
+        const coreY = bottomY - 46;
+        drawHalo(ctx, atlas, 'halo_crimson', coreX, coreY, 1.45, 0.7 + Math.sin(time * 28) * 0.3);
       }
-      ctx.restore();
-    }
-
-    // Move 2: Địa Mạch Xuyên Tâm — 4 sequential ground fissures erupting into jagged ironwood spikes!
-    if (e.eruptSpikes && e.eruptSpikes.length > 0) {
-      for (const sp of e.eruptSpikes) {
-        const sx = Math.round(sp.x);
-        if (sp.telegraph > 0) {
-          const pulse = 0.65 + Math.sin(time * 32 + sx) * 0.35;
-          drawHalo(ctx, atlas, 'halo_crimson', sx, floorY - 3, 1.05, pulse);
-          px(ctx, sx - 16, floorY - 2, 32, 3, '#ea580c');
-          px(ctx, sx - 10, floorY - 3, 20, 2, '#fef08a');
-          for (let p = -2; p <= 2; p++) {
-            const py = floorY - 4 - Math.abs(Math.sin(time * 28 + p + sx)) * 6;
-            px(ctx, sx + p * 6, py, 2, 2, '#785e52');
+      if (e.eruptSpikes && e.eruptSpikes.length > 0) {
+        for (const sp of e.eruptSpikes) {
+          const sx = Math.round(sp.x);
+          if (sp.telegraph > 0) {
+            drawHalo(ctx, atlas, 'halo_crimson', sx, floorY - 3, 1.05, 0.7 + Math.sin(time * 32 + sx) * 0.3);
+            px(ctx, sx - 16, floorY - 2, 32, 3, '#ea580c');
+            px(ctx, sx - 10, floorY - 3, 20, 2, '#fef08a');
+          } else {
+            drawHalo(ctx, atlas, 'halo_crimson', sx, floorY - 22, 1.05, 0.85);
+            for (let s = -1; s <= 1; s++) {
+              const ox = sx + s * 10;
+              const sh = s === 0 ? 54 : 38;
+              px(ctx, ox - 5, floorY - sh, 10, sh, '#24120f');
+              px(ctx, ox - 3, floorY - sh + 4, 5, sh - 4, '#5c3624');
+              px(ctx, ox - 1, floorY - sh, 2, 6, e.phase2Triggered ? '#c084fc' : '#f97316');
+            }
           }
-        } else {
-          drawHalo(ctx, atlas, 'halo_crimson', sx, floorY - 22, 1.05, 0.85);
-          ctx.save();
-          for (let s = -1; s <= 1; s++) {
-            const ox = sx + s * 10;
-            const sh = s === 0 ? 54 : 38;
-            ctx.fillStyle = '#24120f';
-            ctx.beginPath();
-            ctx.moveTo(ox - 6, floorY);
-            ctx.lineTo(ox, floorY - sh);
-            ctx.lineTo(ox + 6, floorY);
-            ctx.closePath();
-            ctx.fill();
-            ctx.fillStyle = '#5c3624';
-            ctx.beginPath();
-            ctx.moveTo(ox - 3, floorY);
-            ctx.lineTo(ox, floorY - sh + 4);
-            ctx.lineTo(ox + 2, floorY);
-            ctx.closePath();
-            ctx.fill();
-            px(ctx, ox - 1, floorY - sh, 2, 6, e.phase2Triggered ? '#c084fc' : '#f97316');
+        }
+      }
+      if (e.canopyVines && e.canopyVines.length > 0) {
+        drawHalo(ctx, atlas, 'halo_gold', 7560, 108, 1.35, 0.78 + Math.sin(time * 14) * 0.22);
+        drawHalo(ctx, atlas, 'halo_gold', 8040, 108, 1.35, 0.78 + Math.sin(time * 14 + 1) * 0.22);
+        for (const v of e.canopyVines) {
+          const swayX = v.x + Math.sin(time * 6.5 + v.phase) * 34;
+          const dropProg = Math.min(1, (1.85 - v.timer) / 0.35);
+          const endY = -10 + dropProg * (floorY - 6);
+          for (let ty = 0; ty < endY; ty += 4) {
+            const frac = ty / Math.max(1, endY);
+            const tx = v.x + (swayX - v.x) * frac;
+            px(ctx, tx - 2, ty, 4, 4, '#2e1410');
+            px(ctx, tx - 1, ty, 2, 4, '#9a3412');
           }
-          ctx.restore();
+        }
+      }
+      if (e.branchTelegraphs && e.branchTelegraphs.length > 0) {
+        for (const bt of e.branchTelegraphs) {
+          if (bt.telegraph > 0) {
+            px(ctx, bt.x - 10, -20, 20, floorY + 20, 'rgba(253, 224, 71, 0.24)');
+            px(ctx, bt.x - 10, floorY - 3, 20, 3, '#f97316');
+          }
         }
       }
     }
-
-    // Move 4: Thiên La Dây Leo — 3 thorny lashing vines from canopy + pulsing golden beacons on Arena Đèn Hồn!
-    if (e.canopyVines && e.canopyVines.length > 0) {
-      drawHalo(ctx, atlas, 'halo_gold', 7560, 108, 1.35, 0.78 + Math.sin(time * 14) * 0.22);
-      drawHalo(ctx, atlas, 'halo_gold', 8040, 108, 1.35, 0.78 + Math.sin(time * 14 + 1) * 0.22);
-      ctx.save();
-      for (const v of e.canopyVines) {
-        const swayX = v.x + Math.sin(time * 6.5 + v.phase) * 34;
-        const dropProg = Math.min(1, (1.85 - v.timer) / 0.35);
-        const endY = -10 + dropProg * (floorY - 6);
-        ctx.strokeStyle = '#2e1410';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(v.x, -20);
-        ctx.quadraticCurveTo((v.x + swayX) * 0.5, endY * 0.5, swayX, endY);
-        ctx.stroke();
-        ctx.strokeStyle = '#9a3412';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.moveTo(v.x, -20);
-        ctx.quadraticCurveTo((v.x + swayX) * 0.5, endY * 0.5, swayX, endY);
-        ctx.stroke();
-        for (let ty = 32; ty < endY - 8; ty += 26) {
-          const frac = ty / Math.max(1, endY);
-          const tx = v.x + (swayX - v.x) * frac;
-          px(ctx, tx - 3, ty, 6, 3, '#f97316');
-          px(ctx, tx - 1, ty, 2, 2, '#fef08a');
-        }
-      }
-      ctx.restore();
+  } else if (hasAct3BossRig(e.type)) {
+    if (!isDying && !e.ambushHidden && (e.burrowTimer ?? 0) <= 0) {
+      drawGroundedShadow(ctx, cx, bottomY + 1, e.isBoss ? 14 : 10, e.isBoss ? 4 : 3, 0.48);
     }
-
-    // Move 8 (Phase 2 Ultimate): Tận Thế Rừng Thiêng — Vertical Ash-Beam Telegraphs before falling burning branches!
-    if (e.branchTelegraphs && e.branchTelegraphs.length > 0) {
-      ctx.save();
-      for (const bt of e.branchTelegraphs) {
-        if (bt.telegraph > 0) {
-          const alpha = 0.28 + Math.sin(time * 28 + bt.x) * 0.16;
-          const beamGrad = ctx.createLinearGradient(bt.x - 10, 0, bt.x + 10, 0);
-          beamGrad.addColorStop(0, 'rgba(234, 88, 12, 0)');
-          beamGrad.addColorStop(0.5, `rgba(253, 224, 71, ${alpha.toFixed(2)})`);
-          beamGrad.addColorStop(1, 'rgba(234, 88, 12, 0)');
-          ctx.fillStyle = beamGrad;
-          ctx.fillRect(bt.x - 10, -20, 20, floorY + 20);
-          px(ctx, bt.x - 10, floorY - 3, 20, 3, '#f97316');
-        }
-      }
-      ctx.restore();
+    if (!isDying && (e.isBoss || e.duelSparring)) {
+      drawSpectralAura(ctx, cx, bottomY - Math.round(e.h * 0.5), time, {
+        radiusX: e.type === 'le_thanh_ha' ? 18 : 22,
+        radiusY: Math.round(e.h * 0.52),
+        primaryColor: e.type === 'le_thanh_ha' ? '#f43f5e' : e.type === 'thiet_giap_thu_thanh' ? '#d97706' : '#dc2626',
+        secondaryColor: e.type === 'le_thanh_ha' ? '#fda4af' : '#fde68a',
+        coreColor: '#ffffff',
+        particleStyle: e.type === 'le_thanh_ha' ? 'leaves' : 'embers',
+        particleCount: 5,
+        phase2: Boolean(e.phase2Triggered),
+      });
     }
-  } else if (e.type === 'linh_gac_lang_mo') {
-    const info = renderLinhGacLangMoRig(ctx, e, time, variant);
+    const info = renderAct3BossHumanoid(ctx, e, time, variant);
     topBarY = info.topY;
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_crimson', cx + e.facing * 14, bottomY - 22, 0.72, 0.9);
+    if ((e.flintSparkTimer ?? 0) > 0 && e.state === 'windup' && !isDying) {
+      const sparkX = cx + e.facing * 11;
+      const sparkY = bottomY - 22;
+      drawHalo(ctx, atlas, 'halo_amber', sparkX, sparkY, 0.55, 0.85);
+      px(ctx, sparkX - 2, sparkY - 2, 4, 4, '#fef08a');
     }
-  } else if (e.type === 'ly_thiet_y') {
-    const info = renderLyThietYRig(ctx, e, time, variant);
+    if (e.shieldBlockActive && !isDying) {
+      const shX = cx + e.facing * 9;
+      px(ctx, shX - 1, bottomY - 24, 2, 16, '#fbbf24');
+    }
+  } else if (hasBlasphemousEnemyRig(e.type)) {
+    if (!isDying && !e.ambushHidden && (e.burrowTimer ?? 0) <= 0) {
+      drawGroundedShadow(ctx, cx, bottomY + 1, 10, 3, 0.45);
+    }
+    const info = renderBlasphemousEnemy(ctx, e, time, variant);
     topBarY = info.topY;
-    if (e.phase2Triggered && e.state !== 'dying') {
-      drawHalo(ctx, atlas, 'halo_crimson', cx, bottomY - 28, 1.45, 0.55 + Math.sin(time * 10) * 0.2);
-    }
-    if (e.state === 'windup') {
-      drawHalo(
-        ctx,
-        atlas,
-        e.perilousWarning ? 'halo_crimson' : 'halo_gold',
-        cx + e.facing * 18,
-        bottomY - 26,
-        1.08,
-        0.8 + Math.sin(time * 24) * 0.2,
-      );
-    }
-    if (e.bossMove === 'lty_shield_guard' && e.state !== 'dying') {
-      // Glowing molten shield guard barrier in front of Lý Thiết Y
-      ctx.save();
-      ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(cx + e.facing * 14, bottomY - 26, 16, -Math.PI * 0.42, Math.PI * 0.42, e.facing < 0);
-      ctx.stroke();
-      ctx.restore();
-    }
-  } else if (e.type === 'oan_hon_kiem_si') {
-    const info = renderOanHonKiemSiRig(ctx, e, time, variant);
-    topBarY = info.topY;
-    drawHalo(ctx, atlas, 'halo_soul', cx, bottomY - 20, 0.9, 0.52 + Math.sin(time * 5) * 0.14);
-    if (e.state === 'windup') {
-      drawHalo(ctx, atlas, 'halo_gold', cx + e.facing * 12, bottomY - 24, 0.85, 0.92);
-    }
   } else {
-    // Oán Hồn Sông Cạn (Hovering skeletal river wraith — sinks to floor before dissolving when dying!)
-    const hoverY = isDying ? Math.round(collapseT * 10) : Math.round(Math.sin(time * 3.8 + e.x) * 2.5);
-    const spriteKey =
-      e.state === 'attack' || e.state === 'windup' ? 'oan_hon_attack' : 'oan_hon_hover_0';
-    const sprite = atlas.get(spriteKey);
-    const drawX = cx - sprite.width / 2;
-    const drawY = bottomY - sprite.bottomRow + hoverY;
-    topBarY = drawY - 4;
-    drawBaked(ctx, sprite, drawX, drawY, 1, e.facing, variant);
+    topBarY = renderZone5FallbackEnemy(ctx, atlas, e, time, variant);
   }
 
   // Intense bright flame tongues licking across burning enemies (especially roaring on wood spirits & Mộc Vương!)
@@ -5196,9 +4801,17 @@ function drawEnemy(
     e.type === 'linh_thuy_binh' ||
     e.type === 'thuy_quy_phuc_kich' ||
     e.type === 'phu_thuy_suong_mu' ||
-    e.type === 'thach_linh_ho_ve';
+    e.type === 'thach_linh_ho_ve' ||
+    e.type === 'thach_binh' ||
+    e.type === 'son_yeu_gio_den' ||
+    e.type === 'dao_si_sa_doa' ||
+    e.type === 'hac_linh_lang' ||
+    e.type === 'tan_quan_hoa_mai' ||
+    e.type === 'thiet_giap_cam_ve' ||
+    e.type === 'phao_thu_sa_doa';
   const showOverheadBar =
     !e.isBoss &&
+    !(e.type === 'le_thanh_ha' && !e.duelSparring) &&
     e.state !== 'dying' &&
     (e.hp < e.maxHp ||
       e.posture > 0 ||
@@ -6044,8 +5657,9 @@ function drawAct2WorldArchitecture(
       time,
     );
 
-    // NPC -1 (Always present at Đền Tản Viên Courtyard): Quan Võ Minh Đức (Xứ Hà Bắc) (X: 4580)
+    // NPC -1 (Moves to Thôn Nhỏ once Sơn Tinh is defeated or Act III entered): Quan Võ Minh Đức (Xứ Hà Bắc) (X: 4580)
     if (
+      !(state.sonTinhDefeated || state.act3Entered) &&
       ACT2_MINH_DUC_X + 90 >= cameraX &&
       ACT2_MINH_DUC_X - 90 <= cameraX + VIRTUAL_WIDTH
     ) {
@@ -10091,6 +9705,569 @@ function drawMoCoArchitecture(
     );
   }
 }
+
+function drawZone5InteractBadge(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  accentHex = '#e8b954',
+) {
+  const bx = Math.round(x - 10);
+  const by = Math.round(y);
+  px(ctx, bx - 1, by - 1, 22, 12, '#0a0608');
+  px(ctx, bx, by, 20, 10, '#161b26');
+  px(ctx, bx, by, 20, 1, accentHex);
+  px(ctx, bx, by + 9, 20, 1, '#5b4b32');
+  ctx.font = 'bold 7px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fff3d1';
+  ctx.fillText(label, Math.round(x), by + 7.5);
+}
+
+function drawZone5Architecture(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  cameraX: number,
+  _cameraY: number,
+  time: number,
+  state: RenderContextState,
+) {
+  const viewLeft = cameraX - 80;
+  const viewRight = cameraX + VIRTUAL_WIDTH + 80;
+  const pxCenter = state.player.x + state.player.w * 0.5;
+  const shortcutUnlocked = Boolean(state.z5ShortcutUnlocked);
+
+  // 1. Lư Hương Chân Dốc Tản Viên (X: 360) & Lư Hương Thềm Cổ Điện (X: 10660)
+  if (ACT2_Z5_SHRINE1_X > viewLeft && ACT2_Z5_SHRINE1_X < viewRight) {
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT2_Z5_SHRINE1_X,
+      ACT2_Z5_FOOT_Y,
+      Boolean(state.shrineChanDocTanVienLit),
+      state.shrineChanDocTanVienWaveTimer ?? 0,
+      time,
+    );
+  }
+  if (ACT2_Z5_SHRINE2_X > viewLeft && ACT2_Z5_SHRINE2_X < viewRight) {
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT2_Z5_SHRINE2_X,
+      ACT2_Z5_SHRINE2_Y,
+      Boolean(state.shrineThemCoDienLit),
+      state.shrineThemCoDienWaveTimer ?? 0,
+      time,
+    );
+  }
+
+  // 2. Bia Đá Ký Ức (X: 7420)
+  if (ACT2_Z5_BIA_DA_X > viewLeft && ACT2_Z5_BIA_DA_X < viewRight) {
+    const by = getAct2Z5BaseY(ACT2_Z5_BIA_DA_X);
+    drawHalo(ctx, atlas, 'halo_jade', ACT2_Z5_BIA_DA_X, by - 24, 0.95, 0.72 + Math.sin(time * 3.4) * 0.2);
+    if (Math.abs(pxCenter - ACT2_Z5_BIA_DA_X) < 56) {
+      drawZone5InteractBadge(ctx, ACT2_Z5_BIA_DA_X, by - 58, '[E]', '#6ee7b7');
+    }
+  }
+
+  // 3. Cổng Tắt (X: 520 <-> X: 9240)
+  for (const gateX of [ACT2_Z5_SHORTCUT_RETURN_X, ACT2_Z5_SHORTCUT_GATE_X]) {
+    if (gateX <= viewLeft || gateX >= viewRight) continue;
+    const gy = getAct2Z5BaseY(gateX);
+    if (shortcutUnlocked) {
+      drawHalo(ctx, atlas, 'halo_buff_blue', gateX, gy - 26, 1.1, 0.78 + Math.sin(time * 4.5) * 0.2);
+      px(ctx, gateX - 8, gy - 38, 16, 32, 'rgba(34, 211, 238, 0.22)');
+      px(ctx, gateX - 5, gy - 34, 10, 24, 'rgba(165, 243, 252, 0.38)');
+    } else {
+      px(ctx, gateX - 8, gy - 36, 16, 2, '#6b21a8');
+    }
+    if (Math.abs(pxCenter - gateX) < 58) {
+      drawZone5InteractBadge(ctx, gateX, gy - 60, '[E]', shortcutUnlocked ? '#67e8f9' : '#c084fc');
+    }
+  }
+
+  // 4. Hang Linh Mạch Mini-Boss Fog Gates (X: 8120 & X: 8980)
+  if (state.hacThachFogGatesActive) {
+    for (const fx of [ACT2_Z5_MINIBOSS_LEFT_X, ACT2_Z5_MINIBOSS_RIGHT_X]) {
+      if (fx <= viewLeft || fx >= viewRight) continue;
+      const pulse = 0.7 + Math.sin(time * 6.5) * 0.22;
+      const fogGrad = ctx.createLinearGradient(fx - 12, 0, fx + 12, 0);
+      fogGrad.addColorStop(0, 'rgba(126, 34, 206, 0)');
+      fogGrad.addColorStop(0.5, `rgba(192, 132, 252, ${(0.82 * pulse).toFixed(2)})`);
+      fogGrad.addColorStop(1, 'rgba(126, 34, 206, 0)');
+      ctx.fillStyle = fogGrad;
+      ctx.fillRect(fx - 12, ACT2_Z5_MINIBOSS_Y - 120, 24, 125);
+    }
+  }
+
+  // 5. Thượng Điện Tế Trời Boss Fog Gate (X: 11340)
+  if ((state.sonTinhFogGatesActive || !state.sonTinhDefeated) && ACT2_Z5_FOG_GATE_X > viewLeft && ACT2_Z5_FOG_GATE_X < viewRight) {
+    const pulse = 0.68 + Math.sin(time * 5.8) * 0.22;
+    const isActiveLock = Boolean(state.sonTinhFogGatesActive);
+    const fogGrad = ctx.createLinearGradient(ACT2_Z5_FOG_GATE_X - 14, 0, ACT2_Z5_FOG_GATE_X + 14, 0);
+    fogGrad.addColorStop(0, 'rgba(88, 28, 135, 0)');
+    fogGrad.addColorStop(
+      0.5,
+      isActiveLock
+        ? `rgba(168, 85, 247, ${(0.88 * pulse).toFixed(2)})`
+        : `rgba(216, 180, 254, ${(0.52 * pulse).toFixed(2)})`,
+    );
+    fogGrad.addColorStop(1, 'rgba(88, 28, 135, 0)');
+    ctx.fillStyle = fogGrad;
+    ctx.fillRect(ACT2_Z5_FOG_GATE_X - 14, ACT2_Z5_SUMMIT_Y - 140, 28, 144);
+  }
+
+  // 6. Đường Xuống Thôn Nhỏ Gate (X: 12440)
+  if (ACT2_Z5_ACT3_GATE_X > viewLeft && ACT2_Z5_ACT3_GATE_X < viewRight) {
+    const gx = ACT2_Z5_ACT3_GATE_X;
+    const gy = ACT2_Z5_SUMMIT_Y;
+    px(ctx, gx - 20, gy - 68, 5, 68, '#3f3f46');
+    px(ctx, gx + 15, gy - 68, 5, 68, '#3f3f46');
+    px(ctx, gx - 24, gy - 74, 48, 7, '#78350f');
+    px(ctx, gx - 21, gy - 72, 42, 2, '#f59e0b');
+    if (state.sonTinhDefeated) {
+      drawHalo(ctx, atlas, 'halo_gold', gx, gy - 32, 1.35, 0.8 + Math.sin(time * 4) * 0.2);
+      px(ctx, gx - 14, gy - 64, 28, 64, 'rgba(251, 191, 36, 0.22)');
+      px(ctx, gx - 9, gy - 58, 18, 58, 'rgba(254, 243, 199, 0.34)');
+      if (Math.abs(pxCenter - gx) < 62) {
+        drawZone5InteractBadge(ctx, gx, gy - 84, '[E]', '#fde68a');
+      }
+    } else {
+      px(ctx, gx - 15, gy - 64, 30, 64, '#18181b');
+      px(ctx, gx - 12, gy - 44, 24, 3, '#7e22ce');
+      px(ctx, gx - 12, gy - 24, 24, 3, '#7e22ce');
+    }
+  }
+
+  // 7. Sơn Tinh Arena Hazards (stonePillars, stoneWallX, st_headwater_vortex)
+  const sonTinh = state.enemies.find(
+    (en) => en.mapId === 'act2_dinh_tan_vien' && en.type === 'son_tinh' && en.state !== 'dead',
+  );
+  if (sonTinh) {
+    if (sonTinh.stonePillars && sonTinh.stonePillars.length > 0) {
+      for (const p of sonTinh.stonePillars) {
+        if (p.x < viewLeft || p.x > viewRight) continue;
+        const sx = Math.round(p.x);
+        const floorY = ACT2_Z5_SUMMIT_Y;
+        if (p.telegraph > 0) {
+          drawHalo(ctx, atlas, 'halo_crimson', sx, floorY - 3, 1.0, 0.72 + Math.sin(time * 28 + sx) * 0.26);
+          px(ctx, sx - 16, floorY - 2, 32, 3, '#a855f7');
+          px(ctx, sx - 10, floorY - 3, 20, 2, '#fde68a');
+        } else if (p.activeTimer > 0) {
+          px(ctx, sx - 10, floorY - 62, 20, 62, '#1e1b2e');
+          px(ctx, sx - 7, floorY - 68, 14, 68, '#475569');
+          px(ctx, sx - 4, floorY - 72, 8, 6, '#94a3b8');
+          px(ctx, sx - 2, floorY - 56, 4, 48, '#a855f7');
+        }
+      }
+    }
+
+    if ((sonTinh.stoneWallTimer ?? 0) > 0 && sonTinh.stoneWallX !== undefined) {
+      const wx = Math.round(sonTinh.stoneWallX);
+      if (wx > viewLeft && wx < viewRight) {
+        const wy = ACT2_Z5_SUMMIT_Y;
+        px(ctx, wx - 11, wy - 56, 22, 56, '#1f2937');
+        px(ctx, wx - 8, wy - 60, 16, 60, '#4b5563');
+        px(ctx, wx - 5, wy - 54, 10, 48, '#64748b');
+        px(ctx, wx - 2, wy - 48, 4, 38, '#7e22ce');
+        px(ctx, wx - 13, wy - 4, 26, 4, '#334155');
+      }
+    }
+
+    if (sonTinh.sonTinhPose === 'hover_vortex' || (sonTinh.vortexTimer ?? 0) > 0) {
+      const vx = Math.round(sonTinh.x + sonTinh.w * 0.5);
+      const vy = Math.round(sonTinh.y + sonTinh.h * 0.5);
+      drawHalo(ctx, atlas, 'halo_buff_blue', vx, vy, 1.9, 0.8 + Math.sin(time * 14) * 0.2);
+      for (let i = 0; i < 10; i++) {
+        const ang = time * 5.6 + (i * Math.PI * 2) / 10;
+        const radX = 34 + (i % 3) * 14;
+        const radY = 14 + (i % 2) * 8;
+        const rx = Math.round(vx + Math.cos(ang) * radX);
+        const ry = Math.round(vy + Math.sin(ang) * radY);
+        px(ctx, rx - 3, ry - 2, 6, 4, i % 2 === 0 ? '#7e22ce' : '#94a3b8');
+        px(ctx, rx - 1, ry - 1, 2, 2, '#e9d5ff');
+      }
+    }
+  }
+}
+
+function renderZone5FallbackEnemy(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  e: EnemyEntity,
+  time: number,
+  variant: 'normal' | 'flash',
+): number {
+  const cx = Math.round(e.x + e.w * 0.5);
+  const bottomY = Math.round(e.y + e.h);
+  const hitFlash = variant === 'flash';
+  const parryFlash = false;
+  const f = e.facing;
+  const colPrimary = hitFlash ? '#ffffff' : parryFlash ? '#fef08a' : undefined;
+
+  if (e.type === 'thach_binh') {
+    const dormant = Boolean(e.ambushHidden);
+    drawGroundedShadow(ctx, cx, bottomY + 1, 10, 3, 0.45);
+    const hBody = dormant ? 24 : 30;
+    px(ctx, cx - 7, bottomY - hBody, 14, hBody, colPrimary ?? '#334155');
+    px(ctx, cx - 5, bottomY - hBody + 2, 10, hBody - 4, colPrimary ?? '#64748b');
+    px(ctx, cx - 4, bottomY - hBody - 4, 8, 6, colPrimary ?? '#475569');
+    if (!dormant) {
+      px(ctx, cx + f * 2, bottomY - hBody - 2, 2, 2, '#f59e0b');
+      // Heavy stone glaive
+      const swingOff = e.state === 'attack' ? f * 9 : f * 6;
+      px(ctx, cx + swingOff - 1, bottomY - hBody - 6, 3, 28, '#1e293b');
+      px(ctx, cx + swingOff - 2, bottomY - hBody - 10, 5, 7, colPrimary ?? '#94a3b8');
+    } else {
+      px(ctx, cx - 6, bottomY - 10, 12, 3, '#3f6212');
+    }
+    return bottomY - hBody - 6;
+  }
+
+  if (e.type === 'son_yeu_gio_den') {
+    const bob = Math.round(Math.sin(time * 5.2 + e.x * 0.05) * 3);
+    const flap = Math.round(Math.sin(time * 13 + e.x * 0.1) * 5);
+    drawGroundedShadow(ctx, cx, bottomY + 6, 8, 2, 0.25);
+    // Tattered wind-fiend wings
+    px(ctx, cx - 13, bottomY - 26 + bob - flap, 8, 9, colPrimary ?? '#312e81');
+    px(ctx, cx + 5, bottomY - 26 + bob - flap, 8, 9, colPrimary ?? '#312e81');
+    // Body & skull mask
+    px(ctx, cx - 5, bottomY - 28 + bob, 10, 18, colPrimary ?? '#18181b');
+    px(ctx, cx - 4, bottomY - 34 + bob, 8, 7, colPrimary ?? '#e2e8f0');
+    px(ctx, cx + f * 1, bottomY - 31 + bob, 2, 2, '#c084fc');
+    return bottomY - 36 + bob;
+  }
+
+  if (e.type === 'dao_si_sa_doa') {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 9, 3, 0.45);
+    px(ctx, cx - 6, bottomY - 26, 12, 26, colPrimary ?? '#1f1b2e');
+    px(ctx, cx - 4, bottomY - 24, 8, 20, colPrimary ?? '#3b2d54');
+    // Tall Daoist crown & talisman staff
+    px(ctx, cx - 4, bottomY - 34, 8, 8, colPrimary ?? '#cbd5e1');
+    px(ctx, cx - 3, bottomY - 39, 6, 5, colPrimary ?? '#1e1b4b');
+    px(ctx, cx + f * 2, bottomY - 31, 2, 2, '#a855f7');
+    px(ctx, cx + f * 7, bottomY - 32, 2, 30, '#78350f');
+    px(ctx, cx + f * 6, bottomY - 36, 4, 6, e.state === 'windup' ? '#fde047' : '#a855f7');
+    return bottomY - 40;
+  }
+
+  if (e.type === 'hac_linh_lang') {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 13, 3, 0.45);
+    const lunge = e.state === 'attack' ? f * 3 : 0;
+    px(ctx, cx - 14 + lunge, bottomY - 18, 28, 11, colPrimary ?? '#18181b');
+    px(ctx, cx - 10 + lunge, bottomY - 21, 20, 6, colPrimary ?? '#3f3f46');
+    px(ctx, cx + f * 11 + lunge - 4, bottomY - 24, 9, 8, colPrimary ?? '#27272a');
+    px(ctx, cx + f * 14 + lunge, bottomY - 21, 2, 2, '#c084fc');
+    // Legs
+    px(ctx, cx - 11 + lunge, bottomY - 7, 3, 7, '#09090b');
+    px(ctx, cx + 8 + lunge, bottomY - 7, 3, 7, '#09090b');
+    return bottomY - 25;
+  }
+
+  if (e.type === 'hac_thach_dai_tuong') {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 18, 4, 0.58);
+    if (e.stuckInWallTimer && e.stuckInWallTimer > 0) {
+      drawHalo(ctx, atlas, 'halo_gold', cx, bottomY - 48, 1.0, 0.8);
+    }
+    const kneel = e.state === 'staggered' ? 6 : 0;
+    px(ctx, cx - 14, bottomY - 48 + kneel, 28, 48 - kneel, colPrimary ?? '#1e293b');
+    px(ctx, cx - 11, bottomY - 45 + kneel, 22, 34 - kneel, colPrimary ?? '#334155');
+    // Glowing obsidian chest fissure
+    px(ctx, cx - 2, bottomY - 36 + kneel, 4, 14, e.state === 'windup' ? '#fde047' : '#a855f7');
+    // Horned stone helm
+    px(ctx, cx - 8, bottomY - 58 + kneel, 16, 11, colPrimary ?? '#475569');
+    px(ctx, cx - 11, bottomY - 62 + kneel, 3, 7, '#0f172a');
+    px(ctx, cx + 8, bottomY - 62 + kneel, 3, 7, '#0f172a');
+    px(ctx, cx + f * 3, bottomY - 54 + kneel, 3, 2, '#f97316');
+    // Heavy monolith mace
+    const swing = e.state === 'attack' ? f * 14 : f * 12;
+    px(ctx, cx + swing - 3, bottomY - 52 + kneel, 6, 44, colPrimary ?? '#1f2937');
+    px(ctx, cx + swing - 5, bottomY - 56 + kneel, 10, 12, colPrimary ?? '#64748b');
+    return bottomY - 62 + kneel;
+  }
+
+  if (e.type === 'son_tinh') {
+    const pose = e.sonTinhPose;
+    const kneelOffset = pose === 'kneel_agony' || pose === 'kneel_lucid' || e.state === 'staggered' ? 12 : 0;
+    const isLucid = pose === 'kneel_lucid' || pose === 'dissolve';
+    const auraColor = isLucid ? '#f59e0b' : e.phase2Triggered ? '#9333ea' : '#7e22ce';
+
+    if (e.state !== 'dying' && pose !== 'dissolve') {
+      drawGroundedShadow(ctx, cx, bottomY + 1, 18, 4, 0.56);
+      drawSpectralAura(ctx, cx, bottomY - Math.round(e.h * 0.5), time, {
+        radiusX: e.phase2Triggered ? 28 : 22,
+        radiusY: Math.round(e.h * 0.52),
+        primaryColor: auraColor,
+        secondaryColor: isLucid ? '#fde68a' : '#d8b4fe',
+        coreColor: '#ffffff',
+        particleStyle: e.phase2Triggered ? 'lightning' : 'embers',
+        particleCount: e.phase2Triggered ? 7 : 4,
+        phase2: Boolean(e.phase2Triggered),
+      });
+    }
+
+    if (pose === 'dissolve') {
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      for (let i = 0; i < 8; i++) {
+        const py = bottomY - ((time * 42 + i * 9) % 72);
+        const pxX = cx + Math.sin(time * 5 + i) * 14;
+        px(ctx, pxX - 2, py - 2, 3, 4, i % 2 === 0 ? '#fde68a' : '#a855f7');
+      }
+      ctx.restore();
+    }
+
+    // Royal gilded mountain armor + tattered mountain mantle
+    px(ctx, cx - 12, bottomY - 50 + kneelOffset, 24, 50 - kneelOffset, colPrimary ?? '#1e1b4b');
+    px(ctx, cx - 10, bottomY - 48 + kneelOffset, 20, 38 - kneelOffset, colPrimary ?? '#78350f');
+    px(ctx, cx - 8, bottomY - 44 + kneelOffset, 16, 18, colPrimary ?? '#d97706');
+    // Head + plumed Sơn Thánh crown
+    px(ctx, cx - 6, bottomY - 60 + kneelOffset, 12, 11, colPrimary ?? '#e2e8f0');
+    px(ctx, cx - 7, bottomY - 66 + kneelOffset, 14, 6, colPrimary ?? '#f59e0b');
+    px(ctx, cx - 2, bottomY - 72 + kneelOffset, 4, 7, '#dc2626');
+    px(ctx, cx + f * 2, bottomY - 56 + kneelOffset, 3, 2, isLucid ? '#fde047' : '#c084fc');
+    // Thần Trượng (Divine Mountain Staff)
+    const staffX = cx + (pose === 'roar_rise' || e.state === 'attack' ? f * 16 : f * 12);
+    px(ctx, staffX - 1, bottomY - 68 + kneelOffset, 3, 64 - kneelOffset, '#78350f');
+    px(ctx, staffX - 4, bottomY - 74 + kneelOffset, 9, 8, isLucid ? '#fde68a' : '#a855f7');
+    px(ctx, staffX - 2, bottomY - 72 + kneelOffset, 5, 4, '#ffffff');
+    return bottomY - 72 + kneelOffset;
+  }
+
+  if (e.type === 'tan_quan_hoa_mai') {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 9, 3, 0.45);
+    px(ctx, cx - 5, bottomY - 25, 10, 25, colPrimary ?? '#334155');
+    px(ctx, cx - 4, bottomY - 23, 8, 12, colPrimary ?? '#b91c1c');
+    px(ctx, cx - 4, bottomY - 32, 8, 7, colPrimary ?? '#94a3b8');
+    px(ctx, cx - 6, bottomY - 34, 12, 3, colPrimary ?? '#1e293b');
+    px(ctx, cx + f * 3, bottomY - 19, f * 12, 3, colPrimary ?? '#78350f');
+    px(ctx, cx + f * 9, bottomY - 20, f * 8, 2, colPrimary ?? '#475569');
+    if ((e.flintSparkTimer ?? 0) > 0 && e.state === 'windup') {
+      px(ctx, cx + f * 16, bottomY - 21, 3, 3, '#fde047');
+    }
+    return bottomY - 35;
+  }
+
+  if (e.type === 'thiet_giap_cam_ve') {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 11, 3, 0.5);
+    px(ctx, cx - 7, bottomY - 30, 14, 30, colPrimary ?? '#334155');
+    px(ctx, cx - 5, bottomY - 28, 10, 18, colPrimary ?? '#78350f');
+    px(ctx, cx - 4, bottomY - 38, 8, 8, colPrimary ?? '#475569');
+    px(ctx, cx - 1, bottomY - 42, 2, 5, '#dc2626');
+    const shieldX = cx + (e.shieldBlockActive ? f * 7 : f * 5);
+    px(ctx, shieldX - 2, bottomY - 28, 5, 22, colPrimary ?? '#d97706');
+    px(ctx, shieldX - 1, bottomY - 26, 3, 18, colPrimary ?? '#fbbf24');
+    return bottomY - 42;
+  }
+
+  if (e.type === 'phao_thu_sa_doa') {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 12, 3, 0.5);
+    px(ctx, cx - 8, bottomY - 28, 16, 28, colPrimary ?? '#292524');
+    px(ctx, cx - 6, bottomY - 26, 12, 16, colPrimary ?? '#7f1d1d');
+    px(ctx, cx - 5, bottomY - 36, 10, 8, colPrimary ?? '#57534e');
+    px(ctx, cx + f * 4, bottomY - 24, f * 12, 6, colPrimary ?? '#44403c');
+    px(ctx, cx + f * 15, bottomY - 25, 3, 7, e.state === 'windup' ? '#f97316' : '#1c1917');
+    return bottomY - 37;
+  }
+
+  return bottomY - e.h;
+}
+
+function drawAct3Zone1Architecture(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  cameraX: number,
+  time: number,
+  state: RenderContextState,
+) {
+  const viewLeft = cameraX - 90;
+  const viewRight = cameraX + VIRTUAL_WIDTH + 90;
+  const pxCenter = state.player.x + state.player.w * 0.5;
+
+  // 1. Lư Hương Đầu Thôn (X: 4680)
+  if (ACT3_Z1_SHRINE_X > viewLeft && ACT3_Z1_SHRINE_X < viewRight) {
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT3_Z1_SHRINE_X,
+      ACT3_Z1_HUB_FLOOR_Y,
+      Boolean(state.shrineDauThonLit),
+      state.shrineDauThonWaveTimer ?? 0,
+      time,
+    );
+  }
+
+  // 2. Cổng Thành Cổ (Thôn Nhỏ -> Ngoại Vi, X: 5680)
+  if (ACT3_Z1_EXIT_GATE_X > viewLeft && ACT3_Z1_EXIT_GATE_X < viewRight) {
+    const gx = ACT3_Z1_EXIT_GATE_X;
+    const gy = ACT3_Z1_HUB_FLOOR_Y;
+    const unlocked = Boolean(state.congThanhCoUnlocked || state.hasCongThanhCoKey);
+    px(ctx, gx - 18, gy - 64, 5, 64, '#3f3f46');
+    px(ctx, gx + 13, gy - 64, 5, 64, '#3f3f46');
+    px(ctx, gx - 22, gy - 70, 44, 7, '#57534e');
+    if (unlocked) {
+      drawHalo(ctx, atlas, 'halo_gold', gx, gy - 32, 1.2, 0.72 + Math.sin(time * 3.8) * 0.2);
+      px(ctx, gx - 12, gy - 60, 24, 60, 'rgba(251, 191, 36, 0.22)');
+    } else {
+      px(ctx, gx - 13, gy - 60, 26, 60, '#18181b');
+      px(ctx, gx - 10, gy - 38, 20, 3, '#dc2626');
+      px(ctx, gx - 10, gy - 20, 20, 3, '#dc2626');
+    }
+    if (Math.abs(pxCenter - gx) < 62) {
+      drawZone5InteractBadge(ctx, gx, gy - 82, '[E]', unlocked ? '#fde68a' : '#fca5a5');
+    }
+  }
+}
+
+function drawAct3Zone1Npcs(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  cameraX: number,
+  time: number,
+  state: RenderContextState,
+) {
+  const viewLeft = cameraX - 90;
+  const viewRight = cameraX + VIRTUAL_WIDTH + 90;
+  const pxCenter = state.player.x + state.player.w * 0.5;
+  const floorY = ACT3_Z1_HUB_FLOOR_Y;
+
+  // 1. Trưởng Thôn Đức Trí (ACT3_DUC_TRI_X — always faces player, grounded on ACT3_Z1_HUB_FLOOR_Y)
+  if (ACT3_DUC_TRI_X > viewLeft && ACT3_DUC_TRI_X < viewRight) {
+    const ducTriFacing: 1 | -1 = pxCenter >= ACT3_DUC_TRI_X ? 1 : -1;
+    drawHalo(ctx, atlas, 'halo_amber', ACT3_DUC_TRI_X, floorY - 20, 0.78, 0.34 + Math.sin(time * 2.4) * 0.08);
+    renderDucTriNpc(ctx, ACT3_DUC_TRI_X, floorY, ducTriFacing, { time });
+    if (Math.abs(pxCenter - ACT3_DUC_TRI_X) < 56) {
+      drawZone5InteractBadge(ctx, ACT3_DUC_TRI_X, floorY - 46, '[E]', '#fde68a');
+    }
+  }
+
+  // 2. Lương Y Huy Hoàng (ACT3_HUY_HOANG_X — always faces player, grounded on ACT3_Z1_HUB_FLOOR_Y)
+  if (ACT3_HUY_HOANG_X > viewLeft && ACT3_HUY_HOANG_X < viewRight) {
+    const huyHoangFacing: 1 | -1 = pxCenter >= ACT3_HUY_HOANG_X ? 1 : -1;
+    drawHalo(ctx, atlas, 'halo_jade', ACT3_HUY_HOANG_X, floorY - 20, 0.78, 0.36 + Math.sin(time * 2.7) * 0.08);
+    renderHuyHoangNpc(ctx, ACT3_HUY_HOANG_X, floorY, huyHoangFacing, { time });
+    if (Math.abs(pxCenter - ACT3_HUY_HOANG_X) < 56) {
+      drawZone5InteractBadge(ctx, ACT3_HUY_HOANG_X, floorY - 46, '[E]', '#6ee7b7');
+    }
+  }
+
+  // 3. Quan Võ Minh Đức (ACT3_MINH_DUC_X — pensive stance from minhDucRig.ts, always faces player)
+  if (ACT3_MINH_DUC_X > viewLeft && ACT3_MINH_DUC_X < viewRight) {
+    const minhDucFacing: 1 | -1 = pxCenter >= ACT3_MINH_DUC_X ? 1 : -1;
+    drawHalo(ctx, atlas, 'halo_amber', ACT3_MINH_DUC_X, floorY - 19, 0.72, 0.28 + Math.sin(time * 2.0) * 0.06);
+    drawGroundedShadow(ctx, ACT3_MINH_DUC_X, floorY + 1, 9, 2.5, 0.44);
+    renderMinhDucHumanoid(ctx, ACT3_MINH_DUC_X, floorY, minhDucFacing, {
+      state: 'pensive',
+      time,
+    });
+    if (Math.abs(pxCenter - ACT3_MINH_DUC_X) < 56) {
+      drawZone5InteractBadge(ctx, ACT3_MINH_DUC_X, floorY - 46, '[E]', '#fcd34d');
+    }
+  }
+}
+
+function drawAct3Zone2Architecture(
+  ctx: CanvasRenderingContext2D,
+  atlas: SpriteAtlas,
+  cameraX: number,
+  time: number,
+  state: RenderContextState,
+) {
+  const viewLeft = cameraX - 90;
+  const viewRight = cameraX + VIRTUAL_WIDTH + 90;
+  const pxCenter = state.player.x + state.player.w * 0.5;
+
+  // 1. Lư Hương Ngoại Vi Chiến Hào (X: 320) & Lư Hương Pháo Đài Đá Ong (X: 6020)
+  if (ACT3_Z2_SHRINE1_X > viewLeft && ACT3_Z2_SHRINE1_X < viewRight) {
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT3_Z2_SHRINE1_X,
+      ACT3_Z2_FLOOR_Y,
+      Boolean(state.shrineNgoaiViLit),
+      state.shrineNgoaiViWaveTimer ?? 0,
+      time,
+    );
+  }
+  if (ACT3_Z2_SHRINE2_X > viewLeft && ACT3_Z2_SHRINE2_X < viewRight) {
+    drawShrineAt(
+      ctx,
+      atlas,
+      ACT3_Z2_SHRINE2_X,
+      ACT3_Z2_FLOOR_Y,
+      Boolean(state.shrinePhaoDaiLit),
+      state.shrinePhaoDaiWaveTimer ?? 0,
+      time,
+    );
+  }
+
+  // 2. Mini-Boss 1 Fog Gates (Đội Trưởng Hỏa Mai)
+  if (state.doiTruongFogGatesActive) {
+    for (const fx of [ACT3_Z2_MINIBOSS1_LEFT_X, ACT3_Z2_MINIBOSS1_RIGHT_X]) {
+      if (fx <= viewLeft || fx >= viewRight) continue;
+      const pulse = 0.72 + Math.sin(time * 6.5) * 0.22;
+      const fogGrad = ctx.createLinearGradient(fx - 12, 0, fx + 12, 0);
+      fogGrad.addColorStop(0, 'rgba(153, 27, 27, 0)');
+      fogGrad.addColorStop(0.5, `rgba(249, 115, 22, ${(0.84 * pulse).toFixed(2)})`);
+      fogGrad.addColorStop(1, 'rgba(153, 27, 27, 0)');
+      ctx.fillStyle = fogGrad;
+      ctx.fillRect(fx - 12, ACT3_Z2_FLOOR_Y - 128, 24, 132);
+    }
+  }
+
+  // 3. Mini-Boss 2 Fog Gates (Thiết Giáp Thủ Thành)
+  if (state.thietGiapFogGatesActive) {
+    for (const fx of [ACT3_Z2_MINIBOSS2_LEFT_X, ACT3_Z2_MINIBOSS2_RIGHT_X]) {
+      if (fx <= viewLeft || fx >= viewRight) continue;
+      const pulse = 0.72 + Math.sin(time * 5.8) * 0.22;
+      const fogGrad = ctx.createLinearGradient(fx - 14, 0, fx + 14, 0);
+      fogGrad.addColorStop(0, 'rgba(120, 53, 15, 0)');
+      fogGrad.addColorStop(0.5, `rgba(245, 158, 11, ${(0.85 * pulse).toFixed(2)})`);
+      fogGrad.addColorStop(1, 'rgba(120, 53, 15, 0)');
+      ctx.fillStyle = fogGrad;
+      ctx.fillRect(fx - 14, ACT3_Z2_FLOOR_Y - 138, 28, 142);
+    }
+  }
+
+  // 4. Peaceful Rival Duel prompt for Lê Thanh Hà
+  const lth = state.enemies.find(
+    (en) => en.mapId === 'act3_ngoai_vi' && en.type === 'le_thanh_ha' && en.state !== 'dead',
+  );
+  if (lth && !lth.duelSparring) {
+    const lthCx = Math.round(lth.x + lth.w * 0.5);
+    if (lthCx > viewLeft && lthCx < viewRight) {
+      drawHalo(ctx, atlas, 'halo_crimson', lthCx, Math.round(lth.y + lth.h) - 24, 0.85, 0.35 + Math.sin(time * 2.5) * 0.1);
+      if (Math.abs(pxCenter - lthCx) < 68) {
+        drawZone5InteractBadge(ctx, lthCx, Math.round(lth.y) - 14, '[E]', '#fda4af');
+      }
+    }
+  }
+
+  // 5. Cổng Thành Cổ Loa (X: 9840)
+  if (ACT3_Z2_COLOA_GATE_X > viewLeft && ACT3_Z2_COLOA_GATE_X < viewRight) {
+    const gx = ACT3_Z2_COLOA_GATE_X;
+    const gy = ACT3_Z2_FLOOR_Y;
+    const unlocked = Boolean(state.coloaUnlocked || state.thietGiapThuThanhDefeated);
+    px(ctx, gx - 22, gy - 76, 6, 76, '#44403c');
+    px(ctx, gx + 16, gy - 76, 6, 76, '#44403c');
+    px(ctx, gx - 26, gy - 82, 52, 8, '#78350f');
+    px(ctx, gx - 20, gy - 80, 40, 3, '#f59e0b');
+    if (unlocked) {
+      drawHalo(ctx, atlas, 'halo_gold', gx, gy - 36, 1.35, 0.78 + Math.sin(time * 4) * 0.2);
+      px(ctx, gx - 16, gy - 72, 32, 72, 'rgba(251, 191, 36, 0.24)');
+      px(ctx, gx - 10, gy - 66, 20, 66, 'rgba(254, 243, 199, 0.34)');
+    } else {
+      px(ctx, gx - 16, gy - 72, 32, 72, '#1c1917');
+      px(ctx, gx - 12, gy - 48, 24, 4, '#d97706');
+      px(ctx, gx - 12, gy - 26, 24, 4, '#d97706');
+    }
+    if (Math.abs(pxCenter - gx) < 68) {
+      drawZone5InteractBadge(ctx, gx, gy - 92, '[E]', unlocked ? '#fde68a' : '#fca5a5');
+    }
+  }
+}
+
 
 
 

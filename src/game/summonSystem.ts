@@ -2,12 +2,17 @@ import {
   ACT2_Z3_DRY_DECK_Y,
   ACT2_Z4_ARENA_LEFT_X,
   ACT2_Z4_FLOOR_Y,
+  ACT2_Z5_ARENA_LEFT_X,
+  ACT2_Z5_ARENA_RIGHT_X,
+  ACT2_Z5_SUMMIT_Y,
+  ACT2_Z5_SUMMON_X,
 } from './constants';
 import { EnemyType, MapId, WorldBossId, WorldNpcId, WorldState } from './types';
 
 export type SummonCompanionId =
   | 'minh_duc_thuy_cung'
-  | 'minh_duc_moc_vuong';
+  | 'minh_duc_moc_vuong'
+  | 'minh_duc_son_tinh';
 
 export type SummonRigStyle = 'ha_bac_officer' | 'taoist_maiden' | 'lithophone_sage';
 
@@ -50,6 +55,7 @@ export interface SummonUnlockFlags {
   mocVuongDefeated: boolean;
   lyThietYDefeated: boolean;
   thuyTinhDefeated: boolean;
+  sonTinhDefeated?: boolean;
 }
 
 export interface SummonSignView {
@@ -184,6 +190,32 @@ export const SUMMON_COMPANIONS: readonly SummonCompanionConfig[] = [
     victoryLine: 'Cổ mộc tà yêu đã ngã xuống! Đường lên thượng nguồn mở rồi, tại hạ xin về Đền Tản Viên chờ huynh đài!'.normalize('NFC'),
     fallLine: 'Thương thế quá nặng... Huynh đài nhớ bảo trọng, tại hạ tạm thu ấn về đền!'.normalize('NFC'),
   },
+  {
+    id: 'minh_duc_son_tinh',
+    npcId: 'minh_duc',
+    name: 'Quan Võ Minh Đức'.normalize('NFC'),
+    title: 'Võ Quan Xứ Hà Bắc · Đồng Hành Kết Nghĩa'.normalize('NFC'),
+    lore: 'Võ quan xứ Hà Bắc theo chân huynh đài vượt qua trùng điệp mây mù lên tận Thượng Điện Tế Trời. Đứng trước vị Tản Viên Sơn Thánh bị Hắc Linh ăn mòn tâm trí, y dồn trọn chân khí khắc ấn vàng trên thềm đá cổ, thề cùng huynh đài gạt đòn mở lối giữa thiên lôi và thạch trụ.'.normalize('NFC'),
+    arenaZoneId: 'act2_dinh_tan_vien',
+    arenaX: ACT2_Z5_SUMMON_X,
+    arenaFloorY: ACT2_Z5_SUMMIT_Y,
+    arenaBounds: { minX: ACT2_Z5_ARENA_LEFT_X + 20, maxX: ACT2_Z5_ARENA_RIGHT_X - 20 },
+    bossTypes: ['son_tinh'],
+    bossWorldId: 'son_tinh',
+    unlockFlag: 'minh_duc_companion_accepted',
+    rigStyle: 'ha_bac_officer',
+    weaponType: 'ha_bac_sword',
+    spellType: 'ha_bac_sword_wave',
+    maxHp: 760,
+    attackPower: 18,
+    posturePower: 15,
+    moveSpeed: 152,
+    meleeRange: 46,
+    spellCooldown: 6.5,
+    summonLine: 'Minh Đức ứng ấn! Ngay cả Đức Thánh Tản Viên cũng bị Hắc Linh vấy bẩn sao — huynh đệ ta quyết chém tan cơn mê sảng này!'.normalize('NFC'),
+    victoryLine: 'Sơn Thánh đã hồi tỉnh trước khi tan vào linh khí... Lời người căn dặn về Ngũ Linh Ấn và cõi âm ty thật khiến lòng người rúng động!'.normalize('NFC'),
+    fallLine: 'Uy áp non thiêng quá nặng nề... Huynh đài hãy giữ vững nghĩa khí, tại hạ xin tạm lui dưỡng thương!'.normalize('NFC'),
+  },
 ];
 
 export function getSummonCompanionById(
@@ -216,6 +248,7 @@ export function isSummonArenaBossDefeated(
   if (cfg.bossWorldId === 'moc_vuong') return flags.mocVuongDefeated;
   if (cfg.bossWorldId === 'ly_thiet_y') return flags.lyThietYDefeated;
   if (cfg.bossWorldId === 'thuy_tinh') return flags.thuyTinhDefeated;
+  if (cfg.bossWorldId === 'son_tinh') return Boolean(flags.sonTinhDefeated);
   return false;
 }
 

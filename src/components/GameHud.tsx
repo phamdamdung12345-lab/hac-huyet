@@ -22,6 +22,7 @@ import {
   meetsWeaponRequirements,
   syncEquippedSpells,
 } from '../game/rules';
+import { getDetailedItemIconDataUrl } from '../game/assets/itemIcons';
 import { HudSnapshot } from '../game/types';
 import { ItemPreviewCanvas } from './ItemPreviewCanvas';
 
@@ -278,7 +279,14 @@ export const GameHud: React.FC<GameHudProps> = ({
                   )}
                 </div>
                 {activeConsumableId ? (
-                  <ItemPreviewCanvas itemId={activeConsumableId} size={compactHud ? 22 : 32} />
+                  <img
+                    src={getDetailedItemIconDataUrl(activeConsumableId)}
+                    alt={activeConsumableDef?.name ?? ''}
+                    width={compactHud ? 22 : 32}
+                    height={compactHud ? 22 : 32}
+                    className={compactHud ? 'w-[22px] h-[22px] block shrink-0' : 'w-8 h-8 block shrink-0'}
+                    style={{ imageRendering: 'pixelated' }}
+                  />
                 ) : (
                   <span className={`${compactHud ? 'text-[8px]' : 'text-[10px]'} text-[#75675a] my-auto`}>
                     Trống

@@ -1,5 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  drawDetailedItemIcon,
+  isHerbOrConsumableId,
+} from '../game/assets/itemIcons';
+import {
   ARMOR_DEFINITIONS,
   RANGED_WEAPON_DEFINITIONS,
   WEAPON_DEFINITIONS,
@@ -9,7 +13,31 @@ import {
   renderRangedSprite,
   renderWeaponSprite,
 } from '../game/equipmentVisuals';
-import { ArmorId, InspectItemId, RangedWeaponId, WeaponId } from '../game/types';
+import { ArmorId, ConsumableId, HerbId, InspectItemId, RangedWeaponId, WeaponId } from '../game/types';
+
+const HERB_CONSUMABLE_BACKDROPS: Record<HerbId | ConsumableId, [string, string, number]> = {
+  bi_ngan: ['220, 38, 62', '#ff5768', 7],
+  bun_lanh: ['54, 176, 162', '#7ef2e2', 6],
+  tro_tan: ['224, 162, 68', '#ffd06b', 7],
+  mat_dang: ['42, 196, 136', '#72ffca', 7],
+  hoa_u_lan: ['148, 92, 232', '#d2a8ff', 8],
+  thuy_lien_den: ['48, 224, 196', '#4af5d8', 8],
+  re_da_ngan_nam: ['228, 162, 58', '#f5c762', 8],
+  suong_mu_thao: ['168, 214, 255', '#e4f2ff', 9],
+  huyet_duong_xi: ['232, 64, 48', '#ff6e4a', 9],
+  thao_duoc_bach_cot: ['218, 224, 212', '#f1f5f9', 8],
+  dan_hoan_hoi_khi: ['96, 212, 142', '#a8ffcb', 7],
+  bot_tro_ho_than: ['220, 72, 72', '#ffd9a8', 7],
+  huyet_dan_cap_toc: ['224, 52, 68', '#ff8f99', 7],
+  linh_tuc_dan: ['88, 196, 255', '#bdf0ff', 7],
+  dan_giai_doc_hac_thuy: ['46, 214, 186', '#b5fff4', 7],
+  linh_dan_cuong_can: ['245, 199, 98', '#ffe89e', 7],
+  tu_linh_dan: ['168, 128, 255', '#a5f3fc', 8],
+  huyet_khi_tan: ['235, 74, 56', '#ffab8c', 7],
+  thanh_tam_dan: ['103, 232, 249', '#e0f7ff', 7],
+  ho_mach_dan: ['251, 191, 36', '#fef3c7', 7],
+  thanh_hon_tan: ['110, 231, 183', '#a7f3d0', 7],
+};
 
 interface ItemPreviewCanvasProps {
   itemId: InspectItemId;
@@ -114,274 +142,6 @@ function drawBinhHoLo(ctx: CanvasRenderingContext2D, t: number) {
   px(ctx, 11, 29 + bob, 13, 2, '#17100c');
 }
 
-function drawBiNgan(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '220, 38, 62', '#ff5768', 7);
-  const sway = Math.round(Math.sin(t * 2.6));
-
-  // Stem
-  px(ctx, 17, 19, 2, 13, '#1a2e22');
-  px(ctx, 17, 20, 1, 11, '#315941');
-  px(ctx, 13, 26, 4, 2, '#244532');
-  px(ctx, 19, 24, 4, 2, '#244532');
-
-  // Sweeping crimson Spider Lily petals (radiating upward/outward)
-  const petals: [number, number, number, number][] = [
-    [16 + sway, 6, 3, 12],
-    [11 + sway, 8, 5, 9],
-    [19 + sway, 8, 5, 9],
-    [7 + sway, 12, 7, 6],
-    [21 + sway, 12, 7, 6],
-    [10 + sway, 16, 6, 4],
-    [19 + sway, 16, 6, 4],
-  ];
-  for (const [x, y, w, h] of petals) {
-    px(ctx, x - 1, y - 1, w + 2, h + 2, '#29070b');
-    px(ctx, x, y, w, h, '#bf192b');
-    px(ctx, x + 1, y, Math.max(1, w - 2), Math.max(1, h - 2), '#f23d50');
-  }
-  // Bright glowing tips & curling golden stamens
-  px(ctx, 16 + sway, 5, 2, 2, '#ff8f99');
-  px(ctx, 9 + sway, 9, 2, 2, '#ff8f99');
-  px(ctx, 24 + sway, 9, 2, 2, '#ff8f99');
-  px(ctx, 14 + sway, 10, 1, 5, '#ffd470');
-  px(ctx, 17 + sway, 8, 1, 7, '#ffd470');
-  px(ctx, 20 + sway, 10, 1, 5, '#ffd470');
-  px(ctx, 14 + sway, 9, 1, 1, '#fff5cc');
-  px(ctx, 17 + sway, 7, 1, 1, '#fff5cc');
-  px(ctx, 20 + sway, 9, 1, 1, '#fff5cc');
-}
-
-function drawBunLanh(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '72, 136, 186', '#8cd6ff', 6);
-  const glint = Math.floor((t * 10) % 18);
-
-  // Dark mud base mound
-  px(ctx, 7, 23, 21, 7, '#11161f');
-  px(ctx, 9, 21, 17, 7, '#222d3d');
-  px(ctx, 11, 22, 13, 4, '#34475e');
-
-  // Frosted underworld ice-mud crystal spires
-  const spires: [number, number, number, number][] = [
-    [14, 7, 7, 17],
-    [9, 13, 6, 12],
-    [20, 11, 6, 14],
-  ];
-  for (const [x, y, w, h] of spires) {
-    px(ctx, x - 1, y - 1, w + 2, h + 2, '#0c111a');
-    px(ctx, x, y, w, h, '#3d6385');
-    px(ctx, x + 1, y + 1, w - 3, h - 3, '#6da1cc');
-    px(ctx, x + 1, y + 1, 2, 3, '#b8e4ff');
-  }
-  // Sweeping cold sheen
-  if (glint < 14) {
-    px(ctx, 15, 8 + glint, 4, 1, '#e6f7ff');
-  }
-}
-
-function drawTroTan(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '224, 162, 68', '#ffd06b', 7);
-
-  // Bronze shallow offering tray
-  px(ctx, 6, 22, 23, 6, '#1a110b');
-  px(ctx, 7, 23, 21, 4, '#80572c');
-  px(ctx, 8, 23, 19, 1, '#d9a452');
-  px(ctx, 11, 27, 13, 3, '#5c3c1b');
-
-  // Mound of sacred glowing incense ash
-  px(ctx, 9, 17, 17, 6, '#59524c');
-  px(ctx, 11, 14, 13, 7, '#827a72');
-  px(ctx, 14, 12, 7, 6, '#ada49a');
-
-  // Pulsing live embers inside the ash
-  const glow = Math.sin(t * 5.2) > 0;
-  px(ctx, 13, 19, 2, 2, glow ? '#ff912b' : '#c9491a');
-  px(ctx, 17, 16, 2, 2, glow ? '#ffd966' : '#ff8c2e');
-  px(ctx, 20, 20, 2, 1, '#ff6b26');
-
-  // Rising incense smoke ribbon
-  const s1 = Math.round(Math.sin(t * 3.1) * 1.5);
-  const s2 = Math.round(Math.cos(t * 2.7) * 1.5);
-  px(ctx, 17 + s1, 8, 2, 4, '#b8b0a6');
-  px(ctx, 16 + s2, 4, 2, 4, '#8c857d');
-}
-
-function drawMatDang(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '42, 196, 136', '#72ffca', 7);
-  const bob = Math.round(Math.sin(t * 2.5) * 0.7);
-
-  // Stopper & neck
-  px(ctx, 14, 6 + bob, 7, 4, '#121c18');
-  px(ctx, 15, 7 + bob, 5, 2, '#996b38');
-  px(ctx, 13, 9 + bob, 9, 4, '#121c18');
-  px(ctx, 14, 10 + bob, 7, 2, '#4a6e62');
-
-  // Emerald glass flask body
-  px(ctx, 9, 13 + bob, 17, 15, '#101a16');
-  px(ctx, 10, 14 + bob, 15, 13, '#1a382e');
-
-  // Glowing bitter jade liquid inside
-  const wave = Math.round(Math.sin(t * 4.5));
-  px(ctx, 11, 18 + bob, 13, 8, '#1fa873');
-  px(ctx, 11, 18 + bob + (wave > 0 ? 0 : 1), 13, 2, '#4ce8a9');
-  // Rising bubbles
-  const b1 = 24 - Math.floor((t * 6) % 6);
-  const b2 = 25 - Math.floor((t * 6 + 3) % 6);
-  px(ctx, 14, b1 + bob, 2, 2, '#b3ffe0');
-  px(ctx, 20, b2 + bob, 1, 1, '#b3ffe0');
-
-  // Glass highlight
-  px(ctx, 11, 15 + bob, 2, 9, '#a6ebd1');
-  px(ctx, 12, 15 + bob, 1, 4, '#e6fff5');
-}
-
-function drawHoaULan(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '96, 198, 255', '#a6e4ff', 8);
-  const sway = Math.round(Math.sin(t * 2.5));
-  const glow = Math.sin(t * 4.4) > 0;
-
-  // Slender dark-jade orchid stem & curving leaves
-  px(ctx, 17, 17, 2, 14, '#162936');
-  px(ctx, 17, 18, 1, 12, '#2d5773');
-  px(ctx, 10, 25, 7, 2, '#1f4259');
-  px(ctx, 19, 23, 7, 2, '#1f4259');
-  px(ctx, 11, 24, 5, 1, '#447ea3');
-  px(ctx, 20, 22, 5, 1, '#447ea3');
-
-  // Pale-blue glowing Ghost Orchid blossoms
-  const petals: [number, number, number, number][] = [
-    [15 + sway, 6, 5, 10],
-    [9 + sway, 10, 7, 6],
-    [19 + sway, 10, 7, 6],
-    [12 + sway, 15, 5, 5],
-    [18 + sway, 15, 5, 5],
-  ];
-  for (const [x, y, w, h] of petals) {
-    px(ctx, x - 1, y - 1, w + 2, h + 2, '#0d1a26');
-    px(ctx, x, y, w, h, '#4fa9de');
-    px(ctx, x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2), '#b8ebff');
-  }
-  // Luminous pearl-blue core
-  px(ctx, 16 + sway, 11, 3, 3, glow ? '#ffffff' : '#d6f5ff');
-  px(ctx, 17 + sway, 12, 1, 1, '#72c8ff');
-}
-
-function drawThuyLienDen(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '48, 224, 196', '#4af5d8', 8);
-  const bob = Math.round(Math.sin(t * 2.5) * 0.8);
-  const glow = Math.sin(t * 4.2) > 0;
-
-  // Floating lily pad at base
-  px(ctx, 6, 25, 23, 5, '#071c1b');
-  px(ctx, 7, 26, 21, 3, '#144743');
-  px(ctx, 9, 26, 17, 1, '#257870');
-
-  // Outer dark-obsidian lotus petals with glowing emerald-cyan rim
-  px(ctx, 7, 13 + bob, 21, 12, '#060c0e');
-  px(ctx, 8, 14 + bob, 19, 10, '#101d21');
-  px(ctx, 7, 14 + bob, 2, 7, '#3bf5d0');
-  px(ctx, 26, 14 + bob, 2, 7, '#3bf5d0');
-  px(ctx, 11, 10 + bob, 13, 12, '#091114');
-  px(ctx, 12, 11 + bob, 11, 10, '#16282e');
-  px(ctx, 11, 11 + bob, 2, 6, '#3bf5d0');
-  px(ctx, 22, 11 + bob, 2, 6, '#3bf5d0');
-
-  // Central crown petal & radiant cyan stamen
-  px(ctx, 14, 7 + bob, 7, 13, '#0b1417');
-  px(ctx, 15, 8 + bob, 5, 11, '#1a3238');
-  px(ctx, 15, 7 + bob, 5, 2, '#5effe2');
-  px(ctx, 16, 13 + bob, 3, 4, glow ? '#d9fff8' : '#5eead4');
-  px(ctx, 17, 14 + bob, 1, 2, '#ffffff');
-}
-
-function drawReDaNganNam(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '228, 162, 58', '#f5c762', 8);
-  const pulse = Math.sin(t * 3.6) > 0;
-
-  // Gnarled golden-bark main trunk & twisting roots
-  px(ctx, 11, 6, 13, 14, '#1c1107');
-  px(ctx, 12, 7, 11, 12, '#6e4115');
-  px(ctx, 14, 8, 7, 10, '#a86722');
-  px(ctx, 15, 8, 3, 9, '#de9938');
-
-  // Twisting side roots
-  px(ctx, 6, 18, 10, 9, '#1c1107');
-  px(ctx, 7, 19, 8, 6, '#87511a');
-  px(ctx, 8, 20, 6, 3, '#cc892b');
-  px(ctx, 5, 24, 5, 5, '#593310');
-
-  px(ctx, 19, 18, 10, 9, '#1c1107');
-  px(ctx, 20, 19, 8, 6, '#87511a');
-  px(ctx, 21, 20, 6, 3, '#cc892b');
-  px(ctx, 25, 24, 5, 5, '#593310');
-
-  // Central taproot & radiant golden sap veins
-  px(ctx, 14, 19, 7, 11, '#1c1107');
-  px(ctx, 15, 19, 5, 10, '#9e6220');
-  px(ctx, 16, 12, 2, 13, pulse ? '#ffe794' : '#ebae42');
-  px(ctx, 10, 21, 5, 2, pulse ? '#ffe794' : '#ebae42');
-  px(ctx, 20, 21, 5, 2, pulse ? '#ffe794' : '#ebae42');
-
-  // Small jade sprouts at top knot
-  px(ctx, 13, 4, 4, 3, '#2d7540');
-  px(ctx, 18, 5, 4, 3, '#44a35b');
-  px(ctx, 14, 5, 2, 1, '#7de094');
-}
-
-function drawSuongMuThao(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '168, 214, 255', '#e4f2ff', 9);
-  const sway = Math.round(Math.sin(t * 2.2) * 0.9);
-
-  // Silvery-white mist-fern central stem
-  px(ctx, 16, 8, 3, 22, '#141e29');
-  px(ctx, 17, 9, 1, 20, '#8ba6bf');
-
-  // Layered silver-frost fern pinnae
-  const tiers: [number, number, number][] = [
-    [13 + sway, 9, 9],
-    [10 + sway, 13, 15],
-    [7 + sway, 17, 21],
-    [9 + sway, 21, 17],
-    [11, 25, 13],
-  ];
-  for (const [x, y, w] of tiers) {
-    px(ctx, x - 1, y - 1, w + 2, 4, '#101824');
-    px(ctx, x, y, w, 2, '#9cb8d4');
-    px(ctx, x + 2, y, Math.max(2, w - 4), 1, '#eef7ff');
-  }
-  // Luminous dewdrops along fronds
-  px(ctx, 9 + sway, 16, 2, 2, '#ffffff');
-  px(ctx, 24 + sway, 16, 2, 2, '#ffffff');
-  px(ctx, 17 + sway, 7, 2, 2, '#ffffff');
-}
-
-function drawHuyetDuongXi(ctx: CanvasRenderingContext2D, t: number) {
-  drawBackdrop(ctx, t, '232, 64, 48', '#ff6e4a', 9);
-  const sway = Math.round(Math.sin(t * 2.9) * 0.9);
-  const ember = Math.sin(t * 5.6) > 0;
-
-  // Dark scorched fern stem
-  px(ctx, 16, 8, 3, 22, '#1c080a');
-  px(ctx, 17, 9, 1, 20, '#69151c');
-
-  // Crimson-ember fern fronds
-  const tiers: [number, number, number][] = [
-    [13 + sway, 9, 9],
-    [9 + sway, 13, 17],
-    [7 + sway, 17, 21],
-    [9 + sway, 21, 17],
-    [12, 25, 11],
-  ];
-  for (const [x, y, w] of tiers) {
-    px(ctx, x - 1, y - 1, w + 2, 4, '#1f070a');
-    px(ctx, x, y, w, 2, '#a81c24');
-    px(ctx, x + 2, y, Math.max(2, w - 4), 1, '#ff523d');
-  }
-  // Glowing ember tips
-  px(ctx, 7 + sway, 17, 2, 2, ember ? '#ffd875' : '#ff8a3d');
-  px(ctx, 26 + sway, 17, 2, 2, ember ? '#ffd875' : '#ff8a3d');
-  px(ctx, 16 + sway, 7, 3, 2, ember ? '#fff0a8' : '#ff9c47');
-}
-
 function drawTieredIron(
   ctx: CanvasRenderingContext2D,
   t: number,
@@ -470,50 +230,6 @@ function drawRecipeScroll(
   px(ctx, 18, 17 + bob, 5, 5, '#1a0e0e');
   px(ctx, 19, 18 + bob, 3, 3, sealHex);
   px(ctx, 20, 19 + bob, 1, 1, '#ffffff');
-}
-
-function drawConsumablePill(
-  ctx: CanvasRenderingContext2D,
-  t: number,
-  glowRgb: string,
-  outerHex: string,
-  midHex: string,
-  coreHex: string,
-  shape: 'pill' | 'pouch' | 'ruby',
-) {
-  drawBackdrop(ctx, t, glowRgb, coreHex, 7);
-  const bob = Math.round(Math.sin(t * 3.0) * 1.1);
-
-  if (shape === 'pouch') {
-    // Silver ash talisman pouch
-    px(ctx, 10, 9 + bob, 15, 18, '#181412');
-    px(ctx, 11, 12 + bob, 13, 14, outerHex);
-    px(ctx, 12, 13 + bob, 11, 12, midHex);
-    // Talisman gold strip in center
-    px(ctx, 16, 14 + bob, 3, 9, '#d9a441');
-    px(ctx, 17, 15 + bob, 1, 7, '#75151d');
-    // Tie cord
-    px(ctx, 12, 10 + bob, 11, 2, '#c9973e');
-    px(ctx, 14, 7 + bob, 7, 3, midHex);
-    return;
-  }
-
-  // Glowing alchemy orb / pill in bronze lotus saucer
-  px(ctx, 9, 25, 17, 4, '#1a120d');
-  px(ctx, 10, 26, 15, 2, '#9e7036');
-  px(ctx, 12, 26, 11, 1, '#e6ba63');
-
-  // Floating orb
-  px(ctx, 11, 10 + bob, 13, 13, '#140e0f');
-  px(ctx, 12, 11 + bob, 11, 11, outerHex);
-  px(ctx, 13, 12 + bob, 9, 9, midHex);
-  px(ctx, 14, 13 + bob, 4, 4, coreHex);
-  px(ctx, 15, 14 + bob, 2, 2, '#ffffff');
-
-  // Orbiting energy spark
-  const ox = Math.round(17 + Math.cos(t * 3.8) * 9);
-  const oy = Math.round(16 + Math.sin(t * 3.8) * 5) + bob;
-  px(ctx, ox, oy, 2, 2, coreHex);
 }
 
 function drawLenhBai(ctx: CanvasRenderingContext2D, t: number) {
@@ -1148,6 +864,10 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
         renderRangedSprite(ctx, itemId as RangedWeaponId, t, GRID);
       } else if (itemId in ARMOR_DEFINITIONS) {
         renderArmorPreviewMannequin(ctx, itemId as ArmorId, t, resolvedArmorLevel, GRID);
+      } else if (isHerbOrConsumableId(itemId)) {
+        const [glowRgb, accentHex, sparkCount] = HERB_CONSUMABLE_BACKDROPS[itemId];
+        drawBackdrop(ctx, t, glowRgb, accentHex, sparkCount);
+        drawDetailedItemIcon(ctx, itemId, 17, 29, 1.35);
       } else {
         switch (itemId) {
           case 'nhan_ho_tam_dong_co':
@@ -1196,63 +916,6 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
           case 'binh_ho_lo':
             drawBinhHoLo(ctx, t);
             break;
-          case 'bi_ngan':
-            drawBiNgan(ctx, t);
-            break;
-          case 'bun_lanh':
-            drawBunLanh(ctx, t);
-            break;
-          case 'tro_tan':
-            drawTroTan(ctx, t);
-            break;
-          case 'mat_dang':
-            drawMatDang(ctx, t);
-            break;
-          case 'hoa_u_lan':
-            drawHoaULan(ctx, t);
-            break;
-          case 'thuy_lien_den':
-            drawThuyLienDen(ctx, t);
-            break;
-          case 're_da_ngan_nam':
-            drawReDaNganNam(ctx, t);
-            break;
-          case 'suong_mu_thao':
-            drawSuongMuThao(ctx, t);
-            break;
-          case 'huyet_duong_xi':
-            drawHuyetDuongXi(ctx, t);
-            break;
-          case 'dan_hoan_hoi_khi':
-            drawConsumablePill(ctx, t, '96, 212, 142', '#266b43', '#49b876', '#a8ffcb', 'pill');
-            break;
-          case 'bot_tro_ho_than':
-            drawConsumablePill(ctx, t, '132, 186, 224', '#4d5d6b', '#8ea8bd', '#d6f0ff', 'pouch');
-            break;
-          case 'huyet_dan_cap_toc':
-            drawConsumablePill(ctx, t, '224, 52, 68', '#7a111c', '#cc2536', '#ff8f99', 'ruby');
-            break;
-          case 'linh_tuc_dan':
-            drawConsumablePill(ctx, t, '88, 196, 255', '#1d4f78', '#449ee0', '#bdf0ff', 'pill');
-            break;
-          case 'dan_giai_doc_hac_thuy':
-            drawConsumablePill(ctx, t, '46, 214, 186', '#165e54', '#2ec4b0', '#b5fff4', 'pill');
-            break;
-          case 'linh_dan_cuong_can':
-            drawConsumablePill(ctx, t, '245, 199, 98', '#7d4d12', '#d6972e', '#ffe89e', 'pill');
-            break;
-          case 'tu_linh_dan':
-            drawConsumablePill(ctx, t, '168, 224, 255', '#2c5373', '#6caee0', '#f0f9ff', 'pill');
-            break;
-          case 'huyet_khi_tan':
-            drawConsumablePill(ctx, t, '235, 74, 56', '#701218', '#c92e2e', '#ffab8c', 'pouch');
-            break;
-          case 'thanh_tam_dan':
-            drawConsumablePill(ctx, t, '103, 232, 249', '#0f4c5c', '#22b8cf', '#d8faff', 'pill');
-            break;
-          case 'ho_mach_dan':
-            drawConsumablePill(ctx, t, '251, 191, 36', '#7c2d12', '#d97706', '#fef3c7', 'ruby');
-            break;
           case 'lenh_bai':
             drawLenhBai(ctx, t);
             break;
@@ -1260,6 +923,9 @@ export const ItemPreviewCanvas: React.FC<ItemPreviewCanvasProps> = ({
             drawChiaKhoaCau(ctx, t);
             break;
           case 'chia_khoa_nam_thien':
+            drawChiaKhoaNamThien(ctx, t);
+            break;
+          case 'chia_khoa_cong_thanh_co':
             drawChiaKhoaNamThien(ctx, t);
             break;
           case 'an_tin_nam_thien':

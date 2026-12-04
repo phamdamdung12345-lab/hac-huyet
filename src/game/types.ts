@@ -28,7 +28,11 @@ export type MemoryBossId =
   | 'mac_thanh_am'
   | 'chu_xich_viem'
   | 'ly_thiet_y'
-  | 'moc_vuong';
+  | 'moc_vuong'
+  | 'hac_thach_dai_tuong'
+  | 'son_tinh'
+  | 'doi_truong_hoa_mai'
+  | 'thiet_giap_thu_thanh';
 
 export type TutorialId = 'movement' | 'combat' | 'grapple' | 'flintlock' | 'spell';
 
@@ -41,7 +45,10 @@ export type MapId =
   | 'act2_bach_dang'
   | 'act2_thach_cam_dong'
   | 'act2_rung_thieng'
-  | 'act2_mo_co';
+  | 'act2_mo_co'
+  | 'act2_dinh_tan_vien'
+  | 'act3_thon_nho'
+  | 'act3_ngoai_vi';
 
 export type HerbId =
   | 'bi_ngan'
@@ -52,7 +59,8 @@ export type HerbId =
   | 'thuy_lien_den'
   | 're_da_ngan_nam'
   | 'suong_mu_thao'
-  | 'huyet_duong_xi';
+  | 'huyet_duong_xi'
+  | 'thao_duoc_bach_cot';
 
 export type ConsumableId =
   | 'dan_hoan_hoi_khi'
@@ -64,7 +72,8 @@ export type ConsumableId =
   | 'tu_linh_dan'
   | 'huyet_khi_tan'
   | 'thanh_tam_dan'
-  | 'ho_mach_dan';
+  | 'ho_mach_dan'
+  | 'thanh_hon_tan';
 
 export type RecipeId =
   | 'bi_kip_ho_than'
@@ -97,7 +106,12 @@ export type ShrineLocationId =
   | 'bia_rung_chay'
   | 'thung_lung_tro'
   | 'rung_thieng'
-  | 'mo_co_tuong_quan';
+  | 'mo_co_tuong_quan'
+  | 'chan_doc_tan_vien'
+  | 'them_co_dien'
+  | 'dau_thon'
+  | 'ngoai_vi_chien_hao'
+  | 'phao_dai_da_ong';
 
 export type InventoryTab =
   | 'binh_dao'
@@ -135,7 +149,11 @@ export type WorldBossId =
   | 'mac_thanh_am'
   | 'chu_xich_viem'
   | 'ly_thiet_y'
-  | 'moc_vuong';
+  | 'moc_vuong'
+  | 'hac_thach_dai_tuong'
+  | 'son_tinh'
+  | 'doi_truong_hoa_mai'
+  | 'thiet_giap_thu_thanh';
 
 export type WorldNpcId =
   | 'lao_tuong_than'
@@ -143,7 +161,10 @@ export type WorldNpcId =
   | 'lao_lai_do_mu'
   | 'dao_si_thu_den'
   | 'bao_quyen'
-  | 'minh_duc';
+  | 'minh_duc'
+  | 'duc_tri'
+  | 'huy_hoang'
+  | 'le_thanh_ha';
 
 export type WorldPhaseId =
   | 'act1_am_ti'
@@ -151,7 +172,10 @@ export type WorldPhaseId =
   | 'act2_flood_breaker'
   | 'act2_water_lord_slain'
   | 'act2_harmony_restored'
-  | 'act2_forest_purified';
+  | 'act2_forest_purified'
+  | 'act2_tan_vien_summit_cleared'
+  | 'act3_thon_nho_arrival'
+  | 'act3_ngoai_vi_cleared';
 
 export interface WorldState {
   defeatedBosses: WorldBossId[];
@@ -161,6 +185,7 @@ export interface WorldState {
   worldPhase: WorldPhaseId;
   minhDucCompanionAccepted?: boolean;
   storyFlags: Record<string, boolean>;
+  storyRelics?: string[];
 }
 
 export type RingId =
@@ -330,9 +355,11 @@ export type BossAshId =
   | 'tan_tro_huyet_ma'
   | 'tan_tro_nguu_ma'
   | 'tan_tro_thuy_tinh'
-  | 'tan_tro_moc_vuong';
+  | 'tan_tro_moc_vuong'
+  | 'tan_tro_son_tinh';
 
 export type KnightQuestState = 'not_started' | 'active' | 'completed';
+export type Act3QuestState = KnightQuestState;
 
 export type StatKey = 'vigor' | 'endurance' | 'strength' | 'dexterity' | 'intelligence';
 
@@ -378,7 +405,7 @@ export interface RingDefinition {
 
 export interface CutsceneState {
   active: boolean;
-  kind?: 'opening' | 'act2_sky_fall' | 'thuy_tinh_intro';
+  kind?: 'opening' | 'act2_sky_fall' | 'thuy_tinh_intro' | 'son_tinh_intro' | 'son_tinh_defeat';
   stage:
     | 'zoom_in'
     | 'dialogue_1'
@@ -389,7 +416,11 @@ export interface CutsceneState {
     | 'falling'
     | 'impact'
     | 'thuy_tinh_pan'
-    | 'thuy_tinh_leap';
+    | 'thuy_tinh_leap'
+    | 'st_kneel_agony'
+    | 'st_roar_rise'
+    | 'st_defeat_lucid'
+    | 'st_dissolve';
   speaker: string;
   fullText: string;
   visibleText: string;
@@ -527,6 +558,8 @@ export type InspectItemId =
   | 'tan_tro_nguu_ma'
   | 'tan_tro_thuy_tinh'
   | 'tan_tro_moc_vuong'
+  | 'tan_tro_son_tinh'
+  | 'manh_ngu_linh_an_1'
   | 'binh_ho_lo'
   | 'bi_ngan'
   | 'bun_lanh'
@@ -537,6 +570,7 @@ export type InspectItemId =
   | 're_da_ngan_nam'
   | 'suong_mu_thao'
   | 'huyet_duong_xi'
+  | 'thao_duoc_bach_cot'
   | 'dan_hoan_hoi_khi'
   | 'bot_tro_ho_than'
   | 'huyet_dan_cap_toc'
@@ -547,9 +581,11 @@ export type InspectItemId =
   | 'huyet_khi_tan'
   | 'thanh_tam_dan'
   | 'ho_mach_dan'
+  | 'thanh_hon_tan'
   | 'lenh_bai'
   | 'chia_khoa_cau'
   | 'chia_khoa_nam_thien'
+  | 'chia_khoa_cong_thanh_co'
   | 'an_tin_nam_thien'
   | 'than_thiet'
   | 'khoi_than_thiet_lon'
@@ -610,7 +646,7 @@ export interface UpgradeMaterialDefinition {
 
 export interface ShrineLocation {
   id: ShrineLocationId;
-  act: 1 | 2;
+  act: 1 | 2 | 3;
   mapId?: MapId;
   name: string;
   zoneLabel: string;
@@ -833,7 +869,21 @@ export interface Projectile {
     | 'ash_breath_plume'
     | 'falling_branch'
     | 'explosive_fire_talisman'
-    | 'azure_sword_wave';
+    | 'azure_sword_wave'
+    | 'black_lightning_talisman'
+    | 'falling_stalactite'
+    | 'stone_shockwave'
+    | 'stone_boulder'
+    | 'stone_shrapnel'
+    | 'phantom_elephant'
+    | 'phantom_rooster'
+    | 'phantom_horse'
+    | 'vortex_rock'
+    | 'cannonball_explosive'
+    | 'clay_bomb'
+    | 'flintlock_volley_shot'
+    | 'halberd_shockwave'
+    | 'samurai_petal_wave';
   mapId: MapId;
   x: number;
   y: number;
@@ -887,7 +937,19 @@ export type EnemyType =
   | 'moc_vuong'
   | 'linh_gac_lang_mo'
   | 'ly_thiet_y'
-  | 'oan_hon_kiem_si';
+  | 'oan_hon_kiem_si'
+  | 'thach_binh'
+  | 'son_yeu_gio_den'
+  | 'dao_si_sa_doa'
+  | 'hac_linh_lang'
+  | 'hac_thach_dai_tuong'
+  | 'son_tinh'
+  | 'tan_quan_hoa_mai'
+  | 'thiet_giap_cam_ve'
+  | 'phao_thu_sa_doa'
+  | 'doi_truong_hoa_mai'
+  | 'thiet_giap_thu_thanh'
+  | 'le_thanh_ha';
 
 export type EnemyTaxonomy = 'thao_moc' | 'giap_kim' | 'am_linh' | 'huyet_nhuc';
 
@@ -960,7 +1022,27 @@ export type BossMoveType =
   | 'cxv_aerial_fire_slam'
   | 'lty_aerial_fire_slam'
   | 'mv_root_catapult'
-  | 'mv_sky_root_slam';
+  | 'mv_sky_root_slam'
+  | 'htdt_stone_sweep'
+  | 'htdt_earth_stomp'
+  | 'htdt_mountain_charge'
+  | 'st_tan_vien_combo'
+  | 'st_stone_pillars'
+  | 'st_meteor_boulder'
+  | 'st_earth_rend'
+  | 'st_black_thunder_wrath'
+  | 'st_tam_linh_phantoms'
+  | 'st_headwater_vortex'
+  | 'st_heaven_sunder'
+  | 'dthm_volley'
+  | 'dthm_clay_bomb'
+  | 'dthm_bayonet_slash'
+  | 'tgtt_shield_charge'
+  | 'tgtt_halberd_sweep'
+  | 'tgtt_iron_slam'
+  | 'lth_dual_flash'
+  | 'lth_iaijutsu_dash'
+  | 'lth_blossom_cross';
 
 export type EnemyState =
   | 'idle'
@@ -1058,6 +1140,16 @@ export interface EnemyEntity {
     color: string;
     radius: number;
   } | null;
+  stuckInWallTimer?: number;
+  stonePillars?: Array<{ x: number; y: number; telegraph: number; activeTimer: number; hasHit: boolean }>;
+  stoneWallX?: number;
+  stoneWallTimer?: number;
+  vortexTimer?: number;
+  sonTinhPose?: 'kneel_agony' | 'roar_rise' | 'hover_vortex' | 'kneel_lucid' | 'dissolve' | null;
+  duelSparring?: boolean;
+  duelYielded?: boolean;
+  shieldBlockActive?: boolean;
+  flintSparkTimer?: number;
 }
 
 export interface WorldItem {
@@ -1072,6 +1164,7 @@ export interface WorldItem {
     | 'ruong_chia_khoa'
     | 'ruong_giap_tran_nam'
     | 'ruong_chia_khoa_nam_thien'
+    | 'chia_khoa_cong_thanh_co'
     | 'corpse_giai_doc'
     | 'ruong_thuy_hanh_phu'
     | 'ruong_manh_bau_ruou'
@@ -1083,6 +1176,10 @@ export interface WorldItem {
     | 'ruong_thuy_mon_z4'
     | 'ruong_hang_te_co_thu'
     | 'ngoc_boi_tran_son'
+    | 'manh_ngu_linh_an_1'
+    | 'ruong_than_thiet_nguyen_khoi'
+    | 'thao_duoc_bach_cot'
+    | 'thanh_hon_tan'
     | 'spell_scroll'
     | 'altar_blade'
     | 'herb_drop';

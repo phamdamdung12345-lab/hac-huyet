@@ -7,6 +7,16 @@ import {
   getArmorVisualSpec,
 } from './equipmentVisuals';
 import { SummonCompanionEntity } from './summonSystem';
+import { renderMinhDucHumanoid } from './rig/minhDucRig';
+import {
+  drawArmorRimHighlight,
+  drawAttackTelegraphFlare,
+  drawFlowingBannerOrCape,
+  drawGlowingEye,
+  drawGroundedShadow,
+  drawSpectralAura,
+  drawWeaponSmearArc,
+} from './rigEnhancer';
 import {
   CungThuLuaDenRigPose,
   CungThuRigPose,
@@ -825,11 +835,33 @@ function drawPlayerHeadAndHelm(
   pal: PlayerArmorAbgrPalette,
 ) {
   const hx = pose.head.x;
-  const hy = pose.head.y;
+  const hy = pose.head.y + 1.5;
   const ang = pose.torsoAngle * 0.45 + pose.headAngle;
   const cos = Math.cos(ang);
   const sin = Math.sin(ang);
   const heavyPlate = pal.spec.silhouette === 'heavy_plate';
+
+  // Overlapping neck capsule from chest through pose.neck up into head base (ZERO neck gap!)
+  rig.fillCapsule(
+    pose.chest.x,
+    pose.chest.y + 0.6,
+    pose.neck.x,
+    pose.neck.y - 1.2,
+    1.85,
+    pal.skinShade,
+    pal.skinBase,
+    pal.skinShade,
+  );
+  rig.fillCapsule(
+    pose.neck.x,
+    pose.neck.y,
+    hx,
+    hy + 1.5,
+    1.75,
+    pal.skinShade,
+    pal.skinBase,
+    pal.skinShade,
+  );
 
   const plot = (lx: number, ly: number, col: number) => {
     rig.setLocalPx(hx + lx * cos - ly * sin, hy + lx * sin + ly * cos, col);
@@ -889,30 +921,63 @@ function drawPlayerHeadAndHelm(
     plot(-3, 0, pal.helmBase);
     plot(-3, 1, pal.helmDark);
     plot(-2, 2, pal.helmDark);
-  } else if (style === 'horned_helm') {
-    // Trọng Giáp Hộ Vệ Đền Tản: Massive bronze-iron guardian plate helm with curved Sơn Thần horns!
+  } else if (style === 'heavy_helm' || style === 'horned_helm') {
+    // Ancient Đại Việt Mũ Trụ: Domed iron/bronze bowl + raised brow rim + hộ hạng lamellar neck-guard + crimson horsehair crest tuft
     for (let y = -6; y <= -2; y++) {
-      const wLeft = y === -6 ? -3 : -4;
-      const wRight = y === -6 ? 3 : 4;
-      for (let x = wLeft; x <= wRight; x++) {
-        plot(x, y, y === -6 ? pal.helmSpec : x > 0 ? pal.helmHi : x < -2 ? pal.helmDark : pal.helmBase);
+      const span = y === -6 ? 2 : y === -5 ? 3 : 4;
+      for (let x = -span; x <= span; x++) {
+        const col =
+          y === -6 || (y === -5 && x > 0)
+            ? pal.helmSpec
+            : x > 0
+              ? pal.helmHi
+              : x < -span + 2
+                ? pal.helmDark
+                : pal.helmBase;
+        plot(x, y, col);
       }
     }
-    // Curved golden-bronze horns sweeping up & forward
-    plot(-3, -7, pal.trimBase);
-    plot(-4, -8, pal.trimHi);
-    plot(-5, -9, pal.trimHi);
-    plot(2, -7, pal.trimBase);
-    plot(3, -8, pal.trimHi);
-    plot(4, -9, pal.trimHi);
-    // Engraved golden brow plate & iron cheek-guards
-    for (let x = -5; x <= 5; x++) {
-      plot(x, -1, x >= -1 && x <= 4 ? pal.trimHi : pal.helmDark);
+    // Finial socket + crimson horsehair crest tuft trailing -X
+    plot(0, -7, pal.trimHi);
+    plot(0, -8, pal.trimBase);
+    plot(-1, -7, pal.ribbonHi);
+    plot(-2, -7, pal.ribbonBase);
+    plot(-3, -6, pal.ribbonHi);
+    plot(-4, -5, pal.ribbonBase);
+    plot(-4, -4, pal.ribbonDark);
+
+    // Optional curved Sơn Thần bronze horns for horned_helm variant
+    if (style === 'horned_helm') {
+      plot(-3, -6, pal.trimBase);
+      plot(-4, -7, pal.trimHi);
+      plot(-5, -8, pal.trimHi);
+      plot(2, -6, pal.trimBase);
+      plot(3, -7, pal.trimHi);
+      plot(4, -8, pal.trimHi);
     }
-    plot(-2, 0, pal.helmBase);
-    plot(-2, 1, pal.helmBase);
-    plot(-1, 2, pal.helmDark);
-    plot(0, 2, pal.trimBase);
+
+    // Raised engraved bronze/gold brow rim
+    for (let x = -5; x <= 5; x++) {
+      plot(x, -1, x >= -1 && x <= 4 ? pal.trimHi : x < -3 ? pal.helmDark : pal.trimBase);
+    }
+
+    // Hộ hạng lamellar neck-guard draping cleanly down to the shoulders
+    for (let y = 0; y <= 4; y++) {
+      const xMin = y <= 1 ? -4 : -5;
+      const xMax = y <= 1 ? -1 : 0;
+      const isLamellarRow = y % 2 === 0;
+      for (let x = xMin; x <= xMax; x++) {
+        const isTrim = y === 4 || x === xMax;
+        const col = isTrim
+          ? pal.trimBase
+          : isLamellarRow
+            ? pal.helmHi
+            : x === xMin
+              ? pal.helmDark
+              : pal.helmBase;
+        plot(x, y, col);
+      }
+    }
   } else {
     // Helm / Torn Khăn Đóng (Chiến Bào Lam Sơn, Giáp Sắt Trấn Nam, Giáp Vảy Giao Long)
     for (let y = -6; y <= -2; y++) {
@@ -1014,16 +1079,10 @@ export function renderPlayerRig(
     }
   }
 
-  // 3. Back Leg (strictly 25% darker for true side-profile depth!)
+  // 3..6 Unified 1:1 Player skeletal body (legs, torso, neck & helm always drawn together on `rig`)
   drawPlayerLeg(rig, pose.backLeg, true, pal);
-
-  // 4. Torso (Chiến Bào Lam Sơn tattered indigo tunic vs Giáp Sắt Trấn Nam heavy dark-iron plate)
   drawPlayerTorso(rig, pose, pal);
-
-  // 5. Front Leg (full contrast & armor-specific greaves!)
   drawPlayerLeg(rig, pose.frontLeg, false, pal);
-
-  // 6. Head & Helm
   drawPlayerHeadAndHelm(rig, pose, pal);
 
   // 7. Off-hand Bình Hồ Lô gourd raised to mouth during 1.0s Drink!
@@ -1103,6 +1162,35 @@ export function renderPlayerRig(
 
   const cx = Math.round(p.x + p.w / 2);
   const bottomY = Math.round(p.y + p.h);
+
+  // 9.5 Grounded gothic contact shadow + multi-segment wind-rippled cloak layer behind silhouette
+  if (variant === 'normal') {
+    const shadowScale = p.onGround ? 1 : 0.62;
+    drawGroundedShadow(ctx, cx, bottomY + 1, 11 * shadowScale, 3 * shadowScale, p.onGround ? 0.54 : 0.28);
+    if (!pose.isDead && pose.somersaultAngle <= 0.01) {
+      drawFlowingBannerOrCape(
+        ctx,
+        cx + p.facing * (pose.shoulderBack.x - 2),
+        bottomY + pose.shoulderBack.y + 1,
+        p.facing,
+        time,
+        {
+          segments: 8,
+          length: 14 + speedNorm * 6,
+          baseWidth: 5,
+          tipWidth: 2,
+          speed: 6.0 + speedNorm * 5.2,
+          windBias: 0.75 + speedNorm * 0.7,
+          darkColor: pal.spec.palette.scarfDark,
+          baseColor: pal.spec.palette.scarfBase,
+          highlightColor: pal.spec.palette.scarfHi,
+          trimColor: pal.spec.palette.trimBase,
+          tattered: pal.spec.hasTatteredHem,
+        },
+      );
+    }
+  }
+
   rig.finalizeAndDraw(
     ctx,
     cx,
@@ -1114,6 +1202,18 @@ export function renderPlayerRig(
     pose.somersaultAngle,
     -14,
   );
+
+  // Specular gothic metallic rim highlights on helm crown & shoulder pauldron
+  if (variant === 'normal' && !pose.isDead && pose.somersaultAngle <= 0.01) {
+    const headWorldX = cx + p.facing * pose.head.x;
+    const headWorldY = bottomY + pose.head.y + 1.5;
+    drawArmorRimHighlight(ctx, headWorldX + (p.facing > 0 ? 0 : -3), headWorldY - 6, 3, 1, pal.spec.palette.helmSpec, 0.8);
+    if (heavyPlate) {
+      const shWorldX = cx + p.facing * pose.frontArm.shoulder.x;
+      const shWorldY = bottomY + pose.frontArm.shoulder.y;
+      drawArmorRimHighlight(ctx, shWorldX - 1, shWorldY - 3, 3, 1, pal.spec.palette.pauldronSpec, 0.78);
+    }
+  }
 
   // Crisp subtle white wind-swoosh ring around the warrior during 360° double-jump somersault!
   if (variant === 'normal' && pose.somersaultAngle > 0.01) {
@@ -1224,329 +1324,10 @@ export function renderPlayerRig(
   if (variant === 'normal' && pose.showDeflectGlint && pose.rightHandSocket.visible) {
     const gx = cx + p.facing * (pose.rightHandSocket.x + Math.cos(pose.rightHandSocket.angle) * 11);
     const gy = bottomY + (pose.rightHandSocket.y + Math.sin(pose.rightHandSocket.angle) * 11);
-    ctx.fillStyle = '#fff5b8';
-    ctx.fillRect(Math.round(gx - 5), Math.round(gy), 11, 1);
-    ctx.fillRect(Math.round(gx), Math.round(gy - 5), 1, 11);
-    ctx.fillStyle = '#ffd25a';
-    ctx.fillRect(Math.round(gx - 2), Math.round(gy - 2), 5, 5);
+    drawAttackTelegraphFlare(ctx, gx, gy, time, '#ffd25a', '#fffbe6', 1.05);
   }
 
-  // 11. Weapon-Matched Multi-Tier Crescent Slash Arc (Crimson / Emerald / Blood-Scarlet Jagged / Abyssal-Violet & Gold Lightning!)
-  if (variant === 'normal' && pose.slashArc?.active) {
-    const arc = pose.slashArc;
-    const ultra = Boolean(arc.ultraHeavy);
-    const wId = p.equippedWeapon ?? 'huyet_linh_dao';
-    const wDef = WEAPON_DEFINITIONS[wId];
-    const palette =
-      wId === 'muoi_dong_vong_tinh'
-        ? {
-            rim: ultra ? '#022c22' : '#064e3b',
-            body: ultra ? '#059669' : '#10b981',
-            glow: ultra ? '#34d399' : '#6ee7b7',
-            core: '#ecfdf5',
-          }
-        : wId === 'huyet_nha_dao'
-          ? {
-              rim: ultra ? '#2b0306' : '#450a0a',
-              body: ultra ? '#b91c1c' : '#dc2626',
-              glow: ultra ? '#ff2a4b' : '#f43f5e',
-              core: '#ffe4e6',
-            }
-          : wId === 'song_phu_loi_nguc'
-            ? {
-                rim: ultra ? '#1a0633' : '#3b0764',
-                body: ultra ? '#9333ea' : '#a855f7',
-                glow: '#facc15',
-                core: '#fef9c3',
-              }
-            : wId === 'than_kich_tran_thuy'
-              ? {
-                  rim: ultra ? '#042f2e' : '#083344',
-                  body: ultra ? '#06b6d4' : '#22d3ee',
-                  glow: '#67e8f9',
-                  core: '#ecfeff',
-                }
-              : wId === 'huyet_linh_dao'
-              ? {
-                  rim: ultra ? '#1c0206' : '#4a0710',
-                  body: ultra ? '#dc2626' : '#ef4444',
-                  glow: ultra ? '#f87171' : '#fca5a5',
-                  core: '#fff5f5',
-                }
-              : {
-                  rim: '#1b1d26',
-                  body: wDef?.slashColor ?? '#d6e2f5',
-                  glow: wDef?.accent ?? '#eef4ff',
-                  core: '#ffffff',
-                };
-
-    ctx.save();
-    ctx.translate(cx, bottomY);
-    ctx.scale(p.facing, 1);
-    ctx.globalAlpha = arc.alpha;
-    ctx.lineCap = 'round';
-
-    const style = arc.style ?? 'vertical_arc';
-
-    if (style === 'horizontal_ellipse' || style === 'horizontal_double' || style === 'spin_360') {
-      const rx = arc.radiusX ?? arc.radius;
-      const ry = arc.radiusY ?? Math.max(7, Math.round(rx * 0.24));
-      const tilt = arc.tilt ?? 0;
-
-      const drawEllipticalSweep = (
-        ellipseTilt: number,
-        startA: number,
-        endA: number,
-        ccw: boolean,
-        alphaScale = 1,
-        yOff = 0,
-      ) => {
-        ctx.save();
-        ctx.globalAlpha = arc.alpha * alphaScale;
-        ctx.strokeStyle = palette.rim;
-        ctx.lineWidth = ultra ? 12 : arc.heavy ? 9 : 6.5;
-        ctx.beginPath();
-        ctx.ellipse(arc.centerX, arc.centerY + yOff, rx, ry, ellipseTilt, startA, endA, ccw);
-        ctx.stroke();
-
-        ctx.strokeStyle = palette.body;
-        ctx.lineWidth = ultra ? 8.5 : arc.heavy ? 6 : 4.2;
-        ctx.beginPath();
-        ctx.ellipse(arc.centerX + 1, arc.centerY + yOff, rx + 1, ry + 0.5, ellipseTilt, startA, endA, ccw);
-        ctx.stroke();
-
-        ctx.strokeStyle = palette.glow;
-        ctx.lineWidth = ultra ? 4.2 : arc.heavy ? 3 : 2.1;
-        ctx.beginPath();
-        ctx.ellipse(arc.centerX + 2, arc.centerY + yOff, rx + 2, ry + 1, ellipseTilt, startA, endA, ccw);
-        ctx.stroke();
-
-        ctx.strokeStyle = palette.core;
-        ctx.lineWidth = ultra ? 2.0 : 1.4;
-        ctx.beginPath();
-        ctx.ellipse(arc.centerX + 2.5, arc.centerY + yOff, rx + 2.5, ry + 1.2, ellipseTilt, startA, endA, ccw);
-        ctx.stroke();
-        ctx.restore();
-      };
-
-      if (style === 'spin_360') {
-        // Rear depth half of 360° ring (slightly dimmer) + blazing foreground elliptical crescent!
-        drawEllipticalSweep(tilt, Math.PI, Math.PI * 2, false, 0.52, -1);
-        drawEllipticalSweep(tilt, -0.18, Math.PI + 0.18, false, 1.0, 0);
-        // Horizontal outer kinetic slipstream ticks
-        ctx.strokeStyle = palette.core;
-        ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        ctx.ellipse(arc.centerX, arc.centerY, rx + 6, ry + 3, tilt, -0.35, 1.85, false);
-        ctx.stroke();
-      } else if (style === 'horizontal_double') {
-        // Twin interlocking X-cross horizontal perspective ellipses!
-        drawEllipticalSweep(tilt, arc.startAngle, arc.endAngle, false, 0.92, -1);
-        drawEllipticalSweep(-tilt, 0.72, -2.35, true, 0.96, 1.5);
-        // Center X-flash gleam
-        ctx.fillStyle = palette.core;
-        ctx.fillRect(Math.round(arc.centerX + rx * 0.55 - 5), Math.round(arc.centerY - 1), 11, 2);
-        ctx.fillRect(Math.round(arc.centerX + rx * 0.55 - 1), Math.round(arc.centerY - 5), 2, 11);
-      } else {
-        drawEllipticalSweep(tilt, arc.startAngle, arc.endAngle, arc.anticlockwise, 1.0, 0);
-        // Crisp horizontal perspective motion streak!
-        ctx.strokeStyle = palette.glow;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.moveTo(arc.centerX - rx * 0.35, arc.centerY - ry * 0.4);
-        ctx.lineTo(arc.centerX + rx * 1.05, arc.centerY + ry * 0.15);
-        ctx.stroke();
-      }
-    } else if (style === 'thrust_cone') {
-      // Piercing Thrust: horizontal spear/needle wind cone along X-axis + foreshortened conical shockwave rings!
-      const len = arc.thrustLength ?? arc.radius;
-      const y = arc.centerY;
-      const startX = arc.centerX - 4;
-      const tipX = startX + len;
-      const coneHalfH = ultra ? 7.5 : arc.heavy ? 6.0 : 4.5;
-      const prog = arc.progress ?? 0.4;
-
-      // Dark outer silhouette spear-cone
-      ctx.fillStyle = palette.rim;
-      ctx.beginPath();
-      ctx.moveTo(startX, y - coneHalfH);
-      ctx.lineTo(tipX + 6, y);
-      ctx.lineTo(startX, y + coneHalfH);
-      ctx.closePath();
-      ctx.fill();
-
-      // Main weapon-colored piercing lance beam
-      ctx.fillStyle = palette.body;
-      ctx.beginPath();
-      ctx.moveTo(startX + 2, y - coneHalfH * 0.72);
-      ctx.lineTo(tipX + 4, y);
-      ctx.lineTo(startX + 2, y + coneHalfH * 0.72);
-      ctx.closePath();
-      ctx.fill();
-
-      // Luminous inner needle core
-      ctx.fillStyle = palette.glow;
-      ctx.beginPath();
-      ctx.moveTo(startX + 6, y - coneHalfH * 0.36);
-      ctx.lineTo(tipX + 3, y);
-      ctx.lineTo(startX + 6, y + coneHalfH * 0.36);
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = palette.core;
-      ctx.lineWidth = ultra ? 2.2 : 1.5;
-      ctx.beginPath();
-      ctx.moveTo(startX + 4, y);
-      ctx.lineTo(tipX + 5, y);
-      ctx.stroke();
-
-      // 2-3 Concentric Foreshortened Wind-Piercing Shockwave Rings!
-      const ringCount = ultra ? 3 : 2;
-      for (let r = 0; r < ringCount; r++) {
-        const ringFrac = Math.min(0.95, 0.25 + r * 0.28 + prog * 0.22);
-        const ringX = startX + len * ringFrac;
-        const ringRy = (ultra ? 12 : 8.5) - r * 2.0 + prog * 3.5;
-        const ringRx = Math.max(2.2, ringRy * 0.28);
-        ctx.save();
-        ctx.globalAlpha = arc.alpha * (0.9 - r * 0.22);
-        ctx.strokeStyle = r === 0 ? palette.core : palette.glow;
-        ctx.lineWidth = r === 0 ? 2.0 : 1.4;
-        ctx.beginPath();
-        ctx.ellipse(ringX, y, ringRx, ringRy, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Parallel wind airflow needles
-      ctx.strokeStyle = palette.core;
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(startX + len * 0.15, y - coneHalfH - 2);
-      ctx.lineTo(tipX - 4, y - 2);
-      ctx.moveTo(startX + len * 0.2, y + coneHalfH + 2);
-      ctx.lineTo(tipX - 6, y + 2);
-      ctx.stroke();
-    } else if (style === 'diagonal_up') {
-      // Rising Diagonal Upward Crescent
-      const rx = arc.radiusX ?? arc.radius;
-      const ry = arc.radiusY ?? Math.round(arc.radius * 0.85);
-      const tilt = arc.tilt ?? -0.22;
-
-      ctx.strokeStyle = palette.rim;
-      ctx.lineWidth = arc.heavy ? 11 : 8;
-      ctx.beginPath();
-      ctx.ellipse(arc.centerX, arc.centerY, rx, ry, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.body;
-      ctx.lineWidth = arc.heavy ? 7 : 5;
-      ctx.beginPath();
-      ctx.ellipse(arc.centerX + 1, arc.centerY, rx + 1, ry + 1, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.glow;
-      ctx.lineWidth = arc.heavy ? 3.5 : 2.5;
-      ctx.beginPath();
-      ctx.ellipse(arc.centerX + 2, arc.centerY, rx + 2, ry + 2, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.core;
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.ellipse(arc.centerX + 3, arc.centerY, rx + 3, ry + 3, tilt, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-    } else {
-      // Classic Vertical Overhead Slam / Cut Circular Arc!
-      ctx.strokeStyle = palette.rim;
-      ctx.lineWidth = ultra ? 16 : arc.heavy ? 11 : 8;
-      ctx.beginPath();
-      ctx.arc(arc.centerX, arc.centerY, arc.radius, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.body;
-      ctx.lineWidth = ultra ? 11 : arc.heavy ? 7 : 5;
-      ctx.beginPath();
-      ctx.arc(arc.centerX + 1, arc.centerY, arc.radius + 1, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.glow;
-      ctx.lineWidth = ultra ? 5 : arc.heavy ? 3.5 : 2.5;
-      ctx.beginPath();
-      ctx.arc(arc.centerX + 2, arc.centerY, arc.radius + 2, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-
-      ctx.strokeStyle = palette.core;
-      ctx.lineWidth = ultra ? 2.2 : 1.5;
-      ctx.beginPath();
-      ctx.arc(arc.centerX + 3, arc.centerY, arc.radius + 3, arc.startAngle, arc.endAngle, arc.anticlockwise);
-      ctx.stroke();
-    }
-
-    // Unique weapon-signature trail flourishes along vertical/diagonal arcs!
-    const sweepSpan = arc.anticlockwise
-      ? arc.startAngle - arc.endAngle
-      : arc.endAngle - arc.startAngle;
-    const sweepDir = arc.anticlockwise ? -1 : 1;
-    const absSpan = Math.abs(sweepSpan);
-
-    if (style !== 'thrust_cone' && wId === 'huyet_nha_dao') {
-      // Jagged serrated crimson fang-teeth along outer blood-scarlet edge!
-      ctx.fillStyle = '#ff385c';
-      for (let i = 1; i <= 6; i++) {
-        const ang = arc.startAngle + sweepDir * absSpan * (i / 7);
-        const rIn = arc.radius + 1;
-        const rOut = arc.radius + (ultra ? 11 : 7);
-        const yScale = style === 'horizontal_ellipse' || style === 'spin_360' ? 0.28 : 1;
-        ctx.beginPath();
-        ctx.moveTo(
-          arc.centerX + Math.cos(ang - 0.08) * rIn,
-          arc.centerY + Math.sin(ang - 0.08) * rIn * yScale,
-        );
-        ctx.lineTo(
-          arc.centerX + Math.cos(ang) * rOut,
-          arc.centerY + Math.sin(ang) * rOut * yScale,
-        );
-        ctx.lineTo(
-          arc.centerX + Math.cos(ang + 0.08) * rIn,
-          arc.centerY + Math.sin(ang + 0.08) * rIn * yScale,
-        );
-        ctx.closePath();
-        ctx.fill();
-      }
-    } else if (style !== 'thrust_cone' && wId === 'song_phu_loi_nguc') {
-      // Crackling golden-lightning zigzag bolts leaping along abyssal-violet arc!
-      ctx.strokeStyle = '#facc15';
-      ctx.lineWidth = ultra ? 2.2 : 1.4;
-      ctx.beginPath();
-      const steps = 9;
-      for (let i = 0; i <= steps; i++) {
-        const tFrac = i / steps;
-        const ang = arc.startAngle + sweepDir * absSpan * tFrac;
-        const zig = i === 0 || i === steps ? 0 : (i % 2 === 0 ? 5.5 : -5.5);
-        const r = arc.radius + 1 + zig;
-        const lx = arc.centerX + Math.cos(ang) * r;
-        const ly = arc.centerY + Math.sin(ang) * r;
-        if (i === 0) ctx.moveTo(lx, ly);
-        else ctx.lineTo(lx, ly);
-      }
-      ctx.stroke();
-    } else if (wId === 'muoi_dong_vong_tinh') {
-      // Swirling emerald-green Vong Tình spirit droplets trailing behind the arc
-      for (let i = 1; i <= 5; i++) {
-        const ang = arc.startAngle + sweepDir * absSpan * (i / 6);
-        const r = arc.radius + (i % 2 === 0 ? 5 : -3);
-        ctx.fillStyle = i % 2 === 0 ? '#34d399' : '#a7f3d0';
-        ctx.fillRect(
-          Math.round(arc.centerX + Math.cos(ang) * r - 1),
-          Math.round(arc.centerY + Math.sin(ang) * r - 1),
-          3,
-          2,
-        );
-      }
-    }
-
-    ctx.restore();
-  }
+  // 11. Weapon-moveset slash VFX is now handled cleanly by vfxManager (weaponMovesetVfx.ts)
 }
 
 // --- RENDER KẺ ĐỊCH 1: VONG HỒN LÍNH QUÈN (PROCEDURAL SKELETAL RIG + SEPARATE BROKEN SPEAR) ---
@@ -1966,7 +1747,66 @@ export function renderManhBaRig(
 
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
+
+  // Grounded shadow, ghostly soul-wisp / Phase 2 rage aura & tattered crone funeral shawl
+  if (variant === 'normal' && e.state !== 'dying' && e.state !== 'dead') {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 20, 5, 0.62);
+    drawSpectralAura(ctx, cx, bottomY - 24, time, {
+      radiusX: p2 ? 32 : 24,
+      radiusY: p2 ? 30 : 24,
+      primaryColor: p2 ? '#b91c1c' : '#10b981',
+      secondaryColor: p2 ? '#fb923c' : '#6ee7b7',
+      coreColor: p2 ? '#fef08a' : '#ecfdf5',
+      particleStyle: p2 ? 'embers' : 'wisps',
+      particleCount: p2 ? 9 : 6,
+      phase2: p2,
+    });
+    drawFlowingBannerOrCape(ctx, cx + e.facing * (pose.cauldron.x - 4), bottomY + pose.cauldron.y + 4, e.facing, time, {
+      segments: 8,
+      length: 18,
+      baseWidth: 7,
+      tipWidth: 3,
+      speed: p2 ? 7.4 : 4.5,
+      windBias: 0.9,
+      darkColor: '#111827',
+      baseColor: '#1e293b',
+      highlightColor: p2 ? '#b91c1c' : '#334155',
+      trimColor: p2 ? '#f59e0b' : '#34d399',
+      tattered: true,
+      emberColor: p2 ? '#ff6b35' : '#6ee7b7',
+    });
+  }
+
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Glowing spectral eyes + bronze cauldron rim highlight + ladle attack smear & windup telegraph
+  if (variant === 'normal' && e.state !== 'dying' && e.state !== 'dead') {
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (hx + 3),
+      bottomY + hy - 1,
+      '#ffffff',
+      p2 ? '#ff2a3c' : '#34d399',
+      p2 ? 1.25 : 0.95,
+      p2 ? 8 : 6,
+    );
+    drawArmorRimHighlight(ctx, cx + e.facing * cxPot - 4, bottomY + cyPot - 6, 8, 1, p2 ? '#fde047' : '#a7f3d0', 0.72);
+    if (e.state === 'attack' && !pose.isSpinning) {
+      drawWeaponSmearArc(ctx, cx, bottomY - 22, e.facing, {
+        radiusX: 34,
+        radiusY: 28,
+        startAngle: -1.7,
+        endAngle: 0.55,
+        rimColor: p2 ? '#2b0508' : '#052e22',
+        trailColor: p2 ? '#dc2626' : '#10b981',
+        glowColor: p2 ? '#fb923c' : '#6ee7b7',
+        coreColor: '#ffffff',
+        emberColor: p2 ? '#fde047' : '#a7f3d0',
+        thickness: p2 ? 9 : 7,
+        time,
+      });
+    }
+  }
 
   // Spinning toxic emerald / crimson whirlwind rings during Perilous Spin attack!
   if (pose.isSpinning && variant === 'normal') {
@@ -1991,6 +1831,18 @@ export function renderManhBaRig(
         y: bottomY + (pose.ladleSocket.y + Math.sin(pose.ladleSocket.angle) * 26),
       }
     : null;
+
+  if (ladleTip && variant === 'normal') {
+    drawAttackTelegraphFlare(
+      ctx,
+      ladleTip.x,
+      ladleTip.y,
+      time,
+      pose.isPerilous || p2 ? '#ff3b3b' : '#34d399',
+      '#fffbe6',
+      pose.isPerilous ? 1.25 : 0.95,
+    );
+  }
 
   return {
     topY: bottomY + pose.head.y - 16,
@@ -2107,12 +1959,59 @@ export function renderHuyetMaRig(
 
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
+
+  // Grounded heavy warhorse shadow + blazing ember aura & streaming infernal mane/tail banner
+  if (variant === 'normal' && e.state !== 'dying' && e.state !== 'dead') {
+    const isP2 = Boolean(e.phase2Triggered);
+    drawGroundedShadow(ctx, cx, bottomY + 1, 26, 5, 0.64);
+    drawSpectralAura(ctx, cx, bottomY - 22, time, {
+      radiusX: 30,
+      radiusY: 22,
+      primaryColor: '#b91c1c',
+      secondaryColor: '#fb923c',
+      coreColor: '#fef08a',
+      particleStyle: 'embers',
+      particleCount: isP2 ? 10 : 7,
+      phase2: isP2,
+    });
+    drawFlowingBannerOrCape(ctx, cx + e.facing * (pose.rump.x - 2), bottomY + pose.rump.y - 1, e.facing, time, {
+      segments: 7,
+      length: 17,
+      baseWidth: 5,
+      tipWidth: 2,
+      speed: 9.5,
+      windBias: 1.25,
+      darkColor: '#450a0a',
+      baseColor: '#dc2626',
+      highlightColor: '#fb923c',
+      trimColor: '#fde047',
+      tattered: true,
+      emberColor: '#fde047',
+    });
+  }
+
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
 
   const mouthPos: Vec2 = {
     x: cx + e.facing * (hx + 9),
     y: bottomY + hy + 3,
   };
+
+  // Piercing scarlet glowing warhorse eye + windup telegraph flare on jaws
+  if (variant === 'normal' && e.state !== 'dying' && e.state !== 'dead') {
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (hx + 3),
+      bottomY + hy - 1,
+      '#fff5c0',
+      '#ff2a2a',
+      1.15,
+      7,
+    );
+    if (e.state === 'windup') {
+      drawAttackTelegraphFlare(ctx, mouthPos.x, mouthPos.y, time, '#ff4500', '#fff7cc', 1.15);
+    }
+  }
 
   // Visual roaring crimson fire cone during 180° anti-air fire sweep!
   if (pose.isFireSweep && variant === 'normal') {
@@ -3647,7 +3546,63 @@ export function renderTranHacThuyRig(
 
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
+
+  // Grounded shadow + dripping dark-water naval aura + flowing gilded admiral cloak
+  if (variant === 'normal' && !pose.isDying) {
+    const isP2 = Boolean(e.phase2Triggered);
+    drawGroundedShadow(ctx, cx, bottomY + 1, 15, 4, 0.58);
+    drawSpectralAura(ctx, cx, bottomY - 22, time, {
+      radiusX: isP2 ? 26 : 20,
+      radiusY: 24,
+      primaryColor: '#0e7490',
+      secondaryColor: '#5eead4',
+      coreColor: '#ecfeff',
+      particleStyle: 'droplets',
+      particleCount: isP2 ? 8 : 5,
+      phase2: isP2,
+    });
+    drawFlowingBannerOrCape(
+      ctx,
+      cx + e.facing * (pose.chest.x - 2.5),
+      bottomY + pose.chest.y + 1,
+      e.facing,
+      time,
+      {
+        segments: 9,
+        length: 20 + Math.abs(speedTrail) * 1.4,
+        baseWidth: 7,
+        tipWidth: 3,
+        speed: 5.8,
+        windBias: 1.0 + Math.abs(speedTrail) * 0.15,
+        darkColor: '#0f172a',
+        baseColor: '#1e293b',
+        highlightColor: '#991b1b',
+        trimColor: '#d4a84f',
+        tattered: true,
+      },
+    );
+  }
+
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Stoic glowing eye beneath conical iron hat + metallic rim gleam + windup telegraph flare
+  if (variant === 'normal' && !pose.isDying) {
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (hx + 1.6),
+      bottomY + hy + 0.2,
+      '#ecfeff',
+      '#2dd4bf',
+      e.state === 'windup' ? 1.25 : 0.85,
+      6,
+    );
+    drawArmorRimHighlight(ctx, cx + e.facing * hx - 6, bottomY + hy - 2, 12, 1, '#e2e8f0', 0.72);
+    if (e.state === 'windup') {
+      const tipX = cx + e.facing * (pose.saberSocket.x + Math.cos(pose.saberSocket.angle) * 18);
+      const tipY = bottomY + (pose.saberSocket.y + Math.sin(pose.saberSocket.angle) * 18);
+      drawAttackTelegraphFlare(ctx, tipX, tipY, time, '#2dd4bf', '#ffffff', 1.05);
+    }
+  }
 
   // 8. World-space Combat VFX: Guard Glint, Perspective Saber Slash Arcs & Flintlock Muzzle Flash!
   if (!pose.isDying) {
@@ -4308,7 +4263,80 @@ export function renderThuyTinhRig(
 
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
+
+  // Grounded shadow + crackling storm-lightning aura + imperial dragon-sea cape
+  if (variant === 'normal' && !isDying) {
+    drawGroundedShadow(ctx, cx, bottomY + 1, isAerial ? 14 : 22, isAerial ? 3 : 5, isAerial ? 0.3 : 0.62);
+    drawSpectralAura(ctx, cx, bottomY - 26 + floatHover, time, {
+      radiusX: isP2 ? 36 : 26,
+      radiusY: isP2 ? 34 : 26,
+      primaryColor: '#0284c7',
+      secondaryColor: '#38bdf8',
+      coreColor: '#ecfeff',
+      particleStyle: 'lightning',
+      particleCount: isP2 ? 8 : 4,
+      phase2: isP2,
+    });
+    drawFlowingBannerOrCape(ctx, cx + e.facing * (chestX - 3), bottomY + chestY, e.facing, time, {
+      segments: 10,
+      length: isP2 ? 26 : 22,
+      baseWidth: 8,
+      tipWidth: 4,
+      speed: isP2 ? 7.8 : 4.8,
+      windBias: isP2 ? 1.35 : 0.95,
+      darkColor: '#082f49',
+      baseColor: '#0e7490',
+      highlightColor: '#22d3ee',
+      trimColor: '#f0c766',
+      tattered: true,
+    });
+  }
+
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Glowing sea-god eyes + imperial crown rim highlight + trident windup telegraph flare & smear arc
+  if (variant === 'normal' && !isDying) {
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (headX + 2.5),
+      bottomY + headY - (isLaughing ? 1 : 0),
+      '#ffffff',
+      '#22d3ee',
+      isP2 ? 1.3 : 1.0,
+      isP2 ? 9 : 7,
+    );
+    drawArmorRimHighlight(ctx, cx + e.facing * headX - 4, bottomY + headY - 4, 8, 1, '#fef08a', 0.78);
+    if (e.state === 'windup') {
+      drawAttackTelegraphFlare(
+        ctx,
+        cx + e.facing * tipX,
+        bottomY + tipY,
+        time,
+        isP2 ? '#38bdf8' : '#22d3ee',
+        '#ffffff',
+        isP2 ? 1.3 : 1.05,
+      );
+    }
+    if (e.state === 'attack' && e.bossMove === 'thuy_tinh_combo') {
+      const swing = e.comboSwingIndex ?? 0;
+      if (swing !== 2) {
+        drawWeaponSmearArc(ctx, cx + e.facing * 8, bottomY - 24, e.facing, {
+          radiusX: swing === 1 ? 35 : 40,
+          radiusY: swing === 1 ? 35 : 11,
+          startAngle: swing === 1 ? 0.55 : -Math.PI * 0.72,
+          endAngle: swing === 1 ? -1.45 : Math.PI * 0.48,
+          anticlockwise: swing === 1,
+          rimColor: '#042f2e',
+          trailColor: isP2 ? '#0284c7' : '#0891b2',
+          glowColor: '#38bdf8',
+          coreColor: '#ecfeff',
+          emberColor: '#a5f3fc',
+          thickness: isP2 ? 9 : 7,
+          time,
+        });
+      }
+    }
+  }
 
   // World-space aura VFX: Mocking laugh dark-cyan aura ripples, Phase 2 levitating water vortex, & Trident combo arcs
   if (variant === 'normal' && !isDying) {
@@ -4706,6 +4734,34 @@ export function renderMacThanhAmRig(
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
 
+  // Soft spirit shadow + orbiting jade stone-chime runes + ethereal court-musician silk banner
+  if (variant === 'normal' && !isDying) {
+    drawGroundedShadow(ctx, cx, bottomY + 2, 16, 4, 0.36);
+    drawSpectralAura(ctx, cx, bottomY - 26 + hover * 0.5, time, {
+      radiusX: isP2 ? 36 : 26,
+      radiusY: isP2 ? 32 : 24,
+      primaryColor: '#0f766e',
+      secondaryColor: '#5eead4',
+      coreColor: '#fef08a',
+      particleStyle: 'runes',
+      particleCount: isP2 ? 8 : 5,
+      phase2: isP2,
+    });
+    drawFlowingBannerOrCape(ctx, cx + e.facing * (chestX - 4), bottomY + chestY - 1, e.facing, time, {
+      segments: 9,
+      length: 22,
+      baseWidth: 5,
+      tipWidth: 2,
+      speed: isP2 ? 6.5 : 4.2,
+      windBias: 1.15,
+      darkColor: '#134e4a',
+      baseColor: '#2dd4bf',
+      highlightColor: '#ccfbf1',
+      trimColor: '#f0c766',
+      tattered: false,
+    });
+  }
+
   // Phase 2: 6 Giant Levitating Lithophone Slabs floating in a grand semicircle behind Mạc Thanh Âm!
   if (isP2 && !isDying && variant === 'normal') {
     ctx.save();
@@ -4733,6 +4789,30 @@ export function renderMacThanhAmRig(
 
   // Draw the boss spirit body
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Subtle luminous jade sheen through blindfold + mallet windup telegraph flare
+  if (variant === 'normal' && !isDying) {
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (headX + 2),
+      bottomY + headY - 0.5,
+      '#ecfeff',
+      isP2 ? '#38bdf8' : '#5eead4',
+      isP2 ? 1.1 : 0.75,
+      6,
+    );
+    if (e.state === 'windup') {
+      drawAttackTelegraphFlare(
+        ctx,
+        cx + e.facing * m2TipX,
+        bottomY + m2TipY,
+        time,
+        isP2 ? '#38bdf8' : '#5eead4',
+        '#fef9c3',
+        isP2 ? 1.2 : 0.95,
+      );
+    }
+  }
 
   // Draw the ornate carved-dragon 10-bar Đàn Đá Cổ floating right in front of / beneath his hands!
   if (!isDying && variant === 'normal') {
@@ -5202,7 +5282,75 @@ export function renderChuXichViemRig(
 
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
+
+  // Heavy grounded shadow + blazing crimson-gold funeral war-banners (cờ lệnh) + scorched ember aura
+  if (variant === 'normal' && !isDying) {
+    const isP2 = Boolean(e.phase2Triggered);
+    drawGroundedShadow(ctx, cx, bottomY + 1, 20, 5, 0.65);
+    drawSpectralAura(ctx, cx, bottomY - 26, time, {
+      radiusX: isP2 ? 32 : 24,
+      radiusY: 28,
+      primaryColor: '#b91c1c',
+      secondaryColor: '#f97316',
+      coreColor: '#fef08a',
+      particleStyle: 'embers',
+      particleCount: isP2 ? 10 : 6,
+      phase2: isP2,
+    });
+    drawFlowingBannerOrCape(ctx, cx + e.facing * (chestX - 6), bottomY + chestY - 2, e.facing, time, {
+      segments: 9,
+      length: 22,
+      baseWidth: 7,
+      tipWidth: 3,
+      speed: 8.2,
+      windBias: 1.2,
+      darkColor: '#450a0a',
+      baseColor: '#b91c1c',
+      highlightColor: '#f97316',
+      trimColor: '#facc15',
+      tattered: true,
+      withPole: true,
+      poleHeight: 24,
+      poleColor: '#291512',
+      poleTipColor: '#facc15',
+      emberColor: '#fde047',
+    });
+  }
+
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Burning crimson-gold visor eyes + horned helm rim highlight + flaming Trường Đao windup flare & slash smear
+  if (variant === 'normal' && !isDying) {
+    drawGlowingEye(ctx, cx + e.facing * (headX + 2.6), bottomY + headY - 0.5, '#ffffff', '#ff4500', 1.2, 8);
+    drawArmorRimHighlight(ctx, cx + e.facing * headX - 4, bottomY + headY - 4, 8, 1, '#fde047', 0.78);
+    if (isWindup) {
+      drawAttackTelegraphFlare(
+        ctx,
+        cx + e.facing * bladeTipX,
+        bottomY + bladeTipY,
+        time,
+        '#f97316',
+        '#fffbeb',
+        1.25,
+      );
+    }
+    if (isAttack) {
+      drawWeaponSmearArc(ctx, cx + e.facing * 4, bottomY - 24, e.facing, {
+        radiusX: 38,
+        radiusY: move === 'cxv_ember_dash' ? 14 : 34,
+        startAngle: -1.85,
+        endAngle: 0.55,
+        rimColor: '#2b0506',
+        trailColor: '#dc2626',
+        glowColor: '#fb923c',
+        coreColor: '#fef9c3',
+        emberColor: '#fde047',
+        thickness: 9,
+        time,
+      });
+    }
+  }
+
   return {
     topY: bottomY - 56,
     bladeTip: { x: cx + e.facing * bladeTipX, y: bottomY + bladeTipY },
@@ -5360,7 +5508,72 @@ export function renderMocVuongRig(
 
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
+
+  // Colossal grounded banyan shadow + pulsing bioluminescent / cursed root aura & falling spectral leaves
+  if (variant === 'normal' && !isDying) {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 34, 7, 0.68);
+    drawSpectralAura(ctx, cx, bottomY - 38, time, {
+      radiusX: isPhase2 ? 48 : 38,
+      radiusY: isPhase2 ? 46 : 38,
+      primaryColor: isPhase2 ? '#9333ea' : '#be123c',
+      secondaryColor: isPhase2 ? '#f59e0b' : '#34d399',
+      coreColor: isPhase2 ? '#fef08a' : '#d1fae5',
+      particleStyle: 'leaves',
+      particleCount: isPhase2 ? 11 : 7,
+      phase2: isPhase2,
+    });
+  }
+
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Ancient spirit glowing eyes + sap core glow + claw/relic-sword telegraph flare & sweeping smear arc
+  if (variant === 'normal' && !isDying) {
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (headX + 3.5),
+      bottomY + headY - 1.5,
+      '#ffffff',
+      isPhase2 ? '#c026d3' : '#f43f5e',
+      isPhase2 ? 1.35 : 1.05,
+      isPhase2 ? 10 : 8,
+    );
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (chestX + 1),
+      bottomY + chestY + 5,
+      '#fffbeb',
+      isPhase2 ? '#f59e0b' : '#e11d48',
+      0.85,
+      11,
+    );
+    if (isWindup) {
+      drawAttackTelegraphFlare(
+        ctx,
+        cx + e.facing * fClawX,
+        bottomY + fClawY,
+        time,
+        isPhase2 ? '#c084fc' : '#fb7185',
+        '#fffbeb',
+        isPhase2 ? 1.3 : 1.1,
+      );
+    }
+    if (isAttack && (move === 'mv_root_combo' || move === 'mv_sword_frenzy')) {
+      drawWeaponSmearArc(ctx, cx + e.facing * 8, bottomY - 34, e.facing, {
+        radiusX: swordFrenzyActive ? 52 : 46,
+        radiusY: move === 'mv_root_combo' && swingIdx === 0 ? 16 : 40,
+        startAngle: -1.9,
+        endAngle: 0.6,
+        rimColor: isPhase2 ? '#1e0836' : '#260812',
+        trailColor: isPhase2 ? '#9333ea' : '#be123c',
+        glowColor: isPhase2 ? '#f0abfc' : '#fb923c',
+        coreColor: '#ffffff',
+        emberColor: isPhase2 ? '#fde047' : '#fda4af',
+        thickness: swordFrenzyActive ? 11 : 9,
+        time,
+      });
+    }
+  }
+
   return {
     topY: bottomY - 86,
     clawTip: { x: cx + e.facing * fClawX, y: bottomY + fClawY },
@@ -5594,7 +5807,79 @@ export function renderLyThietYRig(
 
   const cx = Math.round(e.x + e.w / 2);
   const bottomY = Math.round(e.y + e.h);
+
+  // Heavy grounded shadow + molten obsidian furnace aura + dark obsidian-crimson imperial cape
+  if (variant === 'normal' && !isDying) {
+    drawGroundedShadow(ctx, cx, bottomY + 1, 22, 5, 0.66);
+    drawSpectralAura(ctx, cx, bottomY - 26, time, {
+      radiusX: isPhase2 ? 34 : 25,
+      radiusY: 28,
+      primaryColor: '#991b1b',
+      secondaryColor: '#fb923c',
+      coreColor: '#fef08a',
+      particleStyle: 'embers',
+      particleCount: isPhase2 ? 10 : 6,
+      phase2: isPhase2,
+    });
+    drawFlowingBannerOrCape(ctx, cx + e.facing * (chestX - 5), bottomY + chestY - 2, e.facing, time, {
+      segments: 10,
+      length: 24,
+      baseWidth: 8,
+      tipWidth: 4,
+      speed: isPhase2 ? 7.4 : 5.2,
+      windBias: 1.05,
+      darkColor: '#120a0a',
+      baseColor: '#450a0a',
+      highlightColor: '#b91c1c',
+      trimColor: '#f5b942',
+      tattered: true,
+      emberColor: isPhase2 ? '#fb923c' : '#ef4444',
+    });
+  }
+
   rig.finalizeAndDraw(ctx, cx, bottomY, e.facing, variant);
+
+  // Burning visor slit glow + metallic rim highlights on greatshield & helm + mace windup flare & smear
+  if (variant === 'normal' && !isDying) {
+    drawGlowingEye(
+      ctx,
+      cx + e.facing * (headX + 3),
+      bottomY + headY,
+      '#fef08a',
+      '#ef4444',
+      isPhase2 ? 1.3 : 1.0,
+      8,
+    );
+    drawArmorRimHighlight(ctx, cx + e.facing * shX - 2, bottomY + shY - 13, 4, 2, '#fde047', 0.8);
+    drawArmorRimHighlight(ctx, cx + e.facing * headX - 3, bottomY + headY - 5, 6, 1, '#e2e8f0', 0.72);
+    if (isWindup) {
+      drawAttackTelegraphFlare(
+        ctx,
+        cx + e.facing * mHeadX,
+        bottomY + mHeadY,
+        time,
+        '#ef4444',
+        '#fef9c3',
+        isPhase2 ? 1.3 : 1.1,
+      );
+    }
+    if (isAttack && (move === 'lty_fire_slam' || move === 'lty_mace_combo')) {
+      drawWeaponSmearArc(ctx, cx + e.facing * 5, bottomY - 25, e.facing, {
+        radiusX: 38,
+        radiusY: 32,
+        startAngle: -2.0,
+        endAngle: 0.6,
+        rimColor: '#1f0707',
+        trailColor: '#dc2626',
+        glowColor: '#fb923c',
+        coreColor: '#fef08a',
+        emberColor: '#fde047',
+        thickness: isPhase2 ? 10 : 8,
+        time,
+      });
+    }
+  }
+
   return { topY: bottomY - 62 };
 }
 
@@ -6129,7 +6414,19 @@ export function drawSummonCompanion(
     ctx.fillRect(Math.round(sx), Math.round(sy), 1, 2);
   }
 
-  // 3. Detailed pixel rig for each summon archetype
+  if (c.rigStyle === 'ha_bac_officer') {
+    ctx.globalAlpha = 1;
+    renderMinhDucHumanoid(ctx, cx, bottomY, c.facing, {
+      state: c.state,
+      time,
+      animTime: c.animTime,
+      vx: c.vx,
+      comboStep: c.comboStep,
+      hurtFlash: c.hitFlashTimer > 0,
+      alpha: summonAlpha,
+    });
+  } else {
+  // 3. Detailed pixel rig for remaining summon archetypes
   const rig = getEnemyRigCanvas();
   rig.clear();
 
@@ -6141,91 +6438,7 @@ export function drawSummonCompanion(
   const chestY = -19 + breath + (isDodge ? 2 : 0);
   const headY = -26 + breath + (isDodge ? 1.8 : 0);
 
-  if (c.rigStyle === 'ha_bac_officer') {
-    // Quan Võ Minh Đức (Xứ Hà Bắc — Spirit Ally):
-    // Dark-indigo & gold-trimmed 16th-century Đại Việt martial officer tunic (chiến bào),
-    // scholar-warrior topknot cap, and gleaming straight sword (trường kiếm).
-    const stride = walk * 3.0;
-    // Boots & officer leggings
-    rig.fillCapsule(-1.5 - stride * 0.5, hipY, -2.5 - stride, -1, 1.45, MINH_DUC_COL.bootDark, MINH_DUC_COL.bootHi, MINH_DUC_COL.outline);
-    rig.fillCapsule(1.5 + stride * 0.5, hipY, 2.5 + stride, -1, 1.45, MINH_DUC_COL.bootMid, MINH_DUC_COL.bootEdge, MINH_DUC_COL.outline);
-    // Split indigo chiến bào skirts with gold hem
-    rig.fillQuad(
-      { x: -4.2, y: hipY },
-      { x: 4.2, y: hipY },
-      { x: 5.8 + stride * 0.45 + robeWave * 0.35, y: -2.5 },
-      { x: -6.2 - stride * 0.45 + robeWave * 0.7, y: -2.5 },
-      MINH_DUC_COL.indigoDark,
-      MINH_DUC_COL.indigoHi,
-    );
-    rig.fillCapsule(
-      -5.4 + robeWave * 0.6,
-      -3.0,
-      5.2 + robeWave * 0.3,
-      -3.0,
-      0.7,
-      KHAC_MINH_COL.goldDark,
-      KHAC_MINH_COL.goldSpirit,
-      MINH_DUC_COL.indigoDark,
-    );
-    // Indigo officer torso & gilded cloud shoulder trim
-    rig.fillCapsule(0, hipY, 0, chestY, 3.7, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
-    // Vermilion-gold officer waist sash & jade-gold belt plaque
-    rig.fillCapsule(-3.5, hipY + 0.2, 3.5, hipY + 0.2, 1.15, MINH_DUC_COL.sashBase, MINH_DUC_COL.sashHi, MINH_DUC_COL.sashShadow);
-    rig.fillCircle(0.5, hipY + 0.2, 1.4, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi);
-    // Gold diagonal officer lapel trim
-    rig.fillCapsule(-2.4, chestY - 0.5, 2.2, hipY - 1.5, 0.75, KHAC_MINH_COL.goldDark, KHAC_MINH_COL.goldSpirit, MINH_DUC_COL.indigoDark);
-    // Empty scabbard hanging at hip
-    rig.fillCapsule(-2.2, hipY + 0.5, -8.5 + robeWave * 0.3, hipY + 5.5, 0.9, MINH_DUC_COL.scabbardBase, MINH_DUC_COL.goldDark, MINH_DUC_COL.scabbardShadow);
-
-    // Noble head, scholar-warrior topknot cap (mũ võ quan) & gold crest pin
-    rig.fillCircle(0, headY, 2.75, MO_CO_COL.skin, MINH_DUC_COL.skinHi);
-    rig.fillQuad(
-      { x: -3.2, y: headY - 1.8 },
-      { x: 3.1, y: headY - 1.8 },
-      { x: 2.2, y: headY - 5.2 },
-      { x: -2.5, y: headY - 5.2 },
-      MINH_DUC_COL.capDark,
-      MINH_DUC_COL.capHi,
-    );
-    rig.fillCapsule(-3.2, headY - 2.0, 3.1, headY - 2.0, 0.65, KHAC_MINH_COL.goldDark, KHAC_MINH_COL.goldHi, MINH_DUC_COL.capDark);
-    rig.fillCircle(0.3, headY - 4.4, 1.15, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi);
-
-    // Back arm (sword-finger poise / balance hand)
-    const backHandX = isDeflect ? 2.5 : isCast ? 4.5 : -4.8;
-    const backHandY = isDeflect ? chestY + 1 : isCast ? chestY - 4 : chestY + 3.5;
-    rig.fillCapsule(-2.4, chestY + 1, backHandX, backHandY, 1.45, MINH_DUC_COL.sleeveBack, MINH_DUC_COL.indigoHi, MINH_DUC_COL.indigoShadow);
-
-    // Front arm + Fine Đại Việt Straight Sword (Trường Kiếm Xứ Hà Bắc)
-    const swingAng = isDeflect
-      ? -1.18
-      : isAttack
-        ? c.comboStep % 2 === 0
-          ? 0.12
-          : -0.68
-        : isCast
-          ? -0.25
-          : -0.45;
-    const hx = (isDeflect ? 4.2 : 3.2) + Math.cos(swingAng) * 4.8;
-    const hy = chestY + 1.8 + Math.sin(swingAng) * 4.8;
-    const tipX = hx + Math.cos(swingAng) * 18.5;
-    const tipY = hy + Math.sin(swingAng) * 18.5;
-    rig.fillCapsule(2.2, chestY + 1, hx, hy, 1.5, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
-    // Sword blade (silvery-blue steel edged with golden spirit sheen)
-    rig.fillCapsule(hx, hy, tipX, tipY, 1.05, MINH_DUC_COL.steelBase, MINH_DUC_COL.steelHi, MINH_DUC_COL.steelShadow);
-    // Ornate golden crossguard & crimson pommel tassel
-    rig.fillCircle(hx, hy, 1.65, KHAC_MINH_COL.goldSpirit, KHAC_MINH_COL.goldHi);
-    rig.fillCapsule(
-      hx - Math.cos(swingAng) * 2.5,
-      hy - Math.sin(swingAng) * 2.5,
-      hx - Math.cos(swingAng) * 5.2 + robeWave * 0.2,
-      hy - Math.sin(swingAng) * 5.2 + 2.2,
-      0.7,
-      MINH_DUC_COL.tasselBase,
-      MINH_DUC_COL.tasselHi,
-      MINH_DUC_COL.tasselShadow,
-    );
-  } else if (c.rigStyle === 'taoist_maiden') {
+  if (c.rigStyle === 'taoist_maiden') {
     // Nữ Đạo Sĩ Bảo Quyên (Spirit Ally): Indigo-jade Taoist robes, gold-jade spirit trim, peach-wood sword
     rig.fillQuad(
       { x: -3.8, y: hipY },
@@ -6314,6 +6527,7 @@ export function drawSummonCompanion(
   ctx.globalAlpha = summonAlpha;
   const variant = c.hitFlashTimer > 0 ? 'flash' : 'normal';
   rig.finalizeAndDraw(ctx, cx, bottomY, c.facing, variant);
+  }
 
   // 4. Golden-jade weapon slash arc / deflect parry flare / spell cast halo
   if (isDeflect) {
@@ -6389,40 +6603,6 @@ export function drawSummonCompanion(
   ctx.restore();
 }
 
-const MINH_DUC_COL = {
-  outline: hexToAbgr('#0b0e17'),
-  bootDark: hexToAbgr('#171d2e'),
-  bootMid: hexToAbgr('#1d2740'),
-  bootHi: hexToAbgr('#2a3754'),
-  bootEdge: hexToAbgr('#33466b'),
-  indigoShadow: hexToAbgr('#0e1526'),
-  indigoDark: hexToAbgr('#1a2540'),
-  indigoBase: hexToAbgr('#1d2b4d'),
-  indigoHi: hexToAbgr('#2c3f6b'),
-  indigoBright: hexToAbgr('#3a5591'),
-  sleeveBack: hexToAbgr('#162038'),
-  capDark: hexToAbgr('#161e33'),
-  capHi: hexToAbgr('#2b3b61'),
-  sashShadow: hexToAbgr('#3b0c10'),
-  sashBase: hexToAbgr('#8f1f26'),
-  sashHi: hexToAbgr('#d64541'),
-  goldDark: hexToAbgr('#b38332'),
-  goldMid: hexToAbgr('#d4a24a'),
-  goldHi: hexToAbgr('#f5c762'),
-  goldBright: hexToAbgr('#fef08a'),
-  scabbardShadow: hexToAbgr('#120a07'),
-  scabbardBase: hexToAbgr('#2b1a12'),
-  scabbardHi: hexToAbgr('#523424'),
-  hiltBase: hexToAbgr('#3b2416'),
-  steelShadow: hexToAbgr('#2c4263'),
-  steelBase: hexToAbgr('#a8c7e8'),
-  steelHi: hexToAbgr('#f8fbff'),
-  tasselShadow: hexToAbgr('#450a0a'),
-  tasselBase: hexToAbgr('#b91c1c'),
-  tasselHi: hexToAbgr('#f87171'),
-  skinHi: hexToAbgr('#fff3dc'),
-};
-
 /**
  * Renders Quan Võ Minh Đức (Xứ Hà Bắc) standing in the Đền Tản Viên Hub courtyard:
  * Noble 16th-century Đại Việt martial officer in dark-indigo & gold-trimmed chiến bào,
@@ -6436,93 +6616,21 @@ export function renderMinhDucNpcRig(
   facing: 1 | -1 = 1,
   swornAlly = false,
 ) {
-  const rig = getEnemyRigCanvas();
-  rig.clear();
+  drawGroundedShadow(ctx, Math.round(x), Math.round(baseY) + 1, 10, 3, 0.45);
+  renderMinhDucHumanoid(ctx, Math.round(x), Math.round(baseY), facing, {
+    state: 'idle',
+    time,
+    hurtFlash: false,
+  });
 
-  const breath = Math.sin(time * 2.3) * 0.55;
-  const robeSway = Math.sin(time * 1.9) * 1.1;
-  const gesture = Math.sin(time * 2.0) * 0.8;
-
-  const hipY = -11.5;
-  const chestY = -20.0 + breath;
-  const headY = -27.2 + breath;
-
-  // Ground shadow
-  ctx.save();
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
-  ctx.beginPath();
-  ctx.ellipse(Math.round(x), Math.round(baseY), 10, 2.5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Officer boots & dark leggings
-  rig.fillCapsule(-2.0, hipY + 1, -2.5, -1, 1.4, MINH_DUC_COL.bootDark, MINH_DUC_COL.bootHi, MINH_DUC_COL.outline);
-  rig.fillCapsule(2.0, hipY + 1, 2.6, -1, 1.4, MINH_DUC_COL.bootMid, MINH_DUC_COL.bootEdge, MINH_DUC_COL.outline);
-
-  // Dark-indigo officer chiến bào lower skirt with gold trim border
-  rig.fillQuad(
-    { x: -4.4, y: hipY },
-    { x: 4.4, y: hipY },
-    { x: 5.8 + robeSway * 0.4, y: -2.2 },
-    { x: -6.0 + robeSway * 0.7, y: -2.2 },
-    MINH_DUC_COL.indigoDark,
-    MINH_DUC_COL.indigoHi,
-  );
-  rig.fillCapsule(-5.6 + robeSway * 0.65, -2.6, 5.4 + robeSway * 0.35, -2.6, 0.75, MINH_DUC_COL.goldDark, MINH_DUC_COL.goldHi, MINH_DUC_COL.indigoShadow);
-
-  // Torso (dark-indigo tunic with gold-embroidered collar & officer breastplate motif)
-  rig.fillCapsule(0, hipY, 0, chestY, 3.8, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
-  // Gold collar & lapel piping
-  rig.fillCapsule(-2.6, chestY - 0.6, 2.4, hipY - 1.4, 0.75, MINH_DUC_COL.goldDark, MINH_DUC_COL.goldHi, MINH_DUC_COL.indigoDark);
-  rig.fillCircle(0.2, chestY + 2.5, 1.55, MINH_DUC_COL.goldMid, MINH_DUC_COL.goldBright);
-  // Crimson-gold martial officer waist sash + jade-gold buckle
-  rig.fillCapsule(-3.7, hipY + 0.1, 3.7, hipY + 0.1, 1.2, MINH_DUC_COL.sashBase, MINH_DUC_COL.sashHi, MINH_DUC_COL.sashShadow);
-  rig.fillCircle(0.4, hipY + 0.1, 1.45, MINH_DUC_COL.goldHi, MINH_DUC_COL.goldBright);
-  // Flowing crimson sash tail
-  rig.fillCapsule(1.6, hipY + 0.8, 2.8 + robeSway * 0.6, -3.5, 0.8, MINH_DUC_COL.sashBase, MINH_DUC_COL.sashHi, MINH_DUC_COL.sashShadow);
-
-  // Fine Straight Sword (Trường Kiếm) at his hip — lacquer scabbard, gold fittings, crimson tassel
-  rig.fillCapsule(-1.2, hipY + 0.8, -11.5, hipY + 6.4, 1.05, MINH_DUC_COL.scabbardBase, MINH_DUC_COL.scabbardHi, MINH_DUC_COL.scabbardShadow);
-  rig.fillCapsule(-10.8, hipY + 6.0, -11.8, hipY + 6.6, 1.1, MINH_DUC_COL.goldMid, MINH_DUC_COL.goldBright, MINH_DUC_COL.scabbardBase);
-  // Guard & hilt rising forward at hip
-  rig.fillCircle(-1.0, hipY + 0.7, 1.65, MINH_DUC_COL.goldMid, MINH_DUC_COL.goldBright);
-  rig.fillCapsule(-0.6, hipY + 0.4, 2.6, hipY - 1.4, 0.95, MINH_DUC_COL.hiltBase, MINH_DUC_COL.goldMid, MINH_DUC_COL.scabbardShadow);
-  rig.fillCapsule(2.6, hipY - 1.4, 3.8 + robeSway * 0.35, hipY + 2.0, 0.7, MINH_DUC_COL.tasselBase, MINH_DUC_COL.tasselHi, MINH_DUC_COL.tasselShadow);
-
-  // Back arm resting warmly on the sword hilt
-  rig.fillCapsule(-2.4, chestY + 1.0, 1.2, hipY - 0.8, 1.5, MINH_DUC_COL.sleeveBack, MINH_DUC_COL.indigoHi, MINH_DUC_COL.indigoShadow);
-
-  // Front arm in open, welcoming salute posture
-  rig.fillCapsule(2.5, chestY + 1.0, 6.4, chestY + 4.4 + gesture * 0.5, 1.45, MINH_DUC_COL.indigoBase, MINH_DUC_COL.indigoBright, MINH_DUC_COL.indigoShadow);
-  rig.fillCircle(6.7, chestY + 4.4 + gesture * 0.5, 1.15, MO_CO_COL.skin, MINH_DUC_COL.skinHi);
-
-  // Head & warm expression + Đại Việt scholar-warrior topknot cap (mũ võ quan)
-  rig.fillCircle(0, headY, 2.8, MO_CO_COL.skin, MINH_DUC_COL.skinHi);
-  // Hair & dark-indigo officer cap with gilded band & top crest
-  rig.fillQuad(
-    { x: -3.3, y: headY - 1.8 },
-    { x: 3.1, y: headY - 1.8 },
-    { x: 2.3, y: headY - 5.4 },
-    { x: -2.6, y: headY - 5.4 },
-    MINH_DUC_COL.capDark,
-    MINH_DUC_COL.capHi,
-  );
-  rig.fillCapsule(-3.3, headY - 2.0, 3.1, headY - 2.0, 0.7, MINH_DUC_COL.goldDark, MINH_DUC_COL.goldHi, MINH_DUC_COL.capDark);
-  rig.fillCircle(0.2, headY - 4.5, 1.2, MINH_DUC_COL.goldHi, MINH_DUC_COL.goldBright);
-  // Small dark trailing cap ribbons
-  rig.fillCapsule(-2.8, headY - 1.6, -5.2 + robeSway * 0.45, headY + 3.2, 0.65, MINH_DUC_COL.capDark, MINH_DUC_COL.capHi, MINH_DUC_COL.outline);
-
-  rig.finalizeAndDraw(ctx, Math.round(x), Math.round(baseY), facing, 'normal');
-
-  // Subtle golden comrade emblem spark when player has sworn companionship with Minh Đức
   if (swornAlly) {
     ctx.save();
     const glow = 0.55 + Math.sin(time * 3.6) * 0.28;
     ctx.globalAlpha = glow;
     ctx.fillStyle = '#fde047';
-    ctx.fillRect(Math.round(x) - 1, Math.round(baseY - 37 + Math.sin(time * 2.8) * 1.5), 2, 2);
+    ctx.fillRect(Math.round(x) - 1, Math.round(baseY - 39 + Math.sin(time * 2.8) * 1.5), 2, 2);
     ctx.fillStyle = '#6ee7b7';
-    ctx.fillRect(Math.round(x), Math.round(baseY - 39 + Math.sin(time * 2.8) * 1.5), 1, 1);
+    ctx.fillRect(Math.round(x), Math.round(baseY - 41 + Math.sin(time * 2.8) * 1.5), 1, 1);
     ctx.restore();
   }
 }

@@ -1,4 +1,5 @@
 import {
+  Doorway,
   EnemyEntity,
   MapId,
   MudZone,
@@ -166,6 +167,68 @@ export const MO_CO_ARENA_LEFT_X = 2500; // Cổng Lăng Mộ Hắc Giáp Cấm V
 export const MO_CO_ARENA_RIGHT_X = 3300; // Vách lăng mộ phía Đông
 export const MO_CO_BOSS_X = 3020; // Hắc Giáp Cấm Vệ – Lý Thiết Y
 export const MO_CO_SHRINE_X = 2920; // Lư Hương Mộ Cổ (trồi lên sau khi Lý Thiết Y gục ngã)
+
+// =====================================================================
+// ACT 2 - ZONE 5: ĐỈNH ĐỀN TẢN VIÊN & THƯỢNG ĐIỆN TẾ TRỜI (X: 0 - 12600)
+// =====================================================================
+export const ACT2_Z5_WIDTH = 12600;
+export const ACT2_Z5_STAGE1_X = 0; // Chân Dốc Tản Viên & Bậc Đá Rồng
+export const ACT2_Z5_STAGE2_X = 3200; // Sân Tam Quan & Vực Mây
+export const ACT2_Z5_STAGE3_X = 6800; // Hang Linh Mạch & Hậu Điện
+export const ACT2_Z5_STAGE4_X = 10200; // Thềm Cổ Điện & Thượng Điện Tế Trời
+export const ACT2_Z5_SPAWN_X = 160;
+export const ACT2_Z5_SHRINE1_X = 360; // Lư Hương Chân Dốc Tản Viên
+export const ACT2_Z5_SHORTCUT_RETURN_X = 520; // Lối tắt nối về từ Hậu Điện
+export const ACT2_Z5_BIA_DA_X = 7420; // Bia Đá Ký Ức trong Hang Linh Mạch
+export const ACT2_Z5_MINIBOSS_LEFT_X = 8120;
+export const ACT2_Z5_MINIBOSS_X = 8540; // Hắc Thạch Đại Tướng
+export const ACT2_Z5_MINIBOSS_RIGHT_X = 8980;
+export const ACT2_Z5_SHORTCUT_GATE_X = 9240; // Cổng tắt từ Hậu Điện về Chân Dốc Tản Viên
+export const ACT2_Z5_SHRINE2_X = 10660; // Lư Hương Thềm Cổ Điện
+export const ACT2_Z5_SUMMON_X = 11160; // Ấn Triệu Hồi Quan Võ Minh Đức
+export const ACT2_Z5_FOG_GATE_X = 11340; // Màn Sương Thượng Điện Tế Trời
+export const ACT2_Z5_ARENA_LEFT_X = 11360;
+export const ACT2_Z5_BOSS_X = 11960; // Sơn Tinh – Tản Viên Sơn Thánh
+export const ACT2_Z5_ARENA_RIGHT_X = 12320;
+export const ACT2_Z5_ACT3_GATE_X = 12440; // Lối xuống Thôn Nhỏ (Hồi III)
+
+export function getAct2Z5BaseY(x: number): number {
+  if (x <= 560) return 480;
+  if (x >= ACT2_Z5_FOG_GATE_X) return 120;
+  return 480 - Math.min(360, Math.max(0, ((x - 560) / (ACT2_Z5_FOG_GATE_X - 560)) * 360));
+}
+
+export const ACT2_Z5_FOOT_Y = 480;
+export const ACT2_Z5_MINIBOSS_Y = Math.round(getAct2Z5BaseY(ACT2_Z5_MINIBOSS_X)); // 214
+export const ACT2_Z5_SHRINE2_Y = Math.round(getAct2Z5BaseY(ACT2_Z5_SHRINE2_X)); // 143
+export const ACT2_Z5_SUMMIT_Y = 120;
+
+export const ACT2_DOORWAYS: Doorway[] = [
+  {
+    id: 'door_rung_thieng_to_dinh_tan_vien',
+    mapId: 'act2_rung_thieng',
+    x: 8320,
+    y: ACT2_Z4_FLOOR_Y,
+    targetMapId: 'act2_dinh_tan_vien',
+    targetX: ACT2_Z5_SPAWN_X,
+    targetY: ACT2_Z5_FOOT_Y - 26,
+    label: 'Bậc Đá Lên Đỉnh Đền Tản Viên',
+    promptText: 'Bước Lên — Đỉnh Đền Tản Viên',
+    tone: 'amber',
+  },
+  {
+    id: 'door_dinh_tan_vien_to_rung_thieng',
+    mapId: 'act2_dinh_tan_vien',
+    x: ACT2_Z5_SPAWN_X,
+    y: ACT2_Z5_FOOT_Y,
+    targetMapId: 'act2_rung_thieng',
+    targetX: 8320,
+    targetY: ACT2_Z4_FLOOR_Y - 26,
+    label: 'Trở Xuống Rừng Thiêng Cháy Rụi',
+    promptText: 'Xuống Dốc — Rừng Thiêng Cháy Rụi',
+    tone: 'amber',
+  },
+];
 
 export interface CrossbowTrapDef {
   id: string;
@@ -410,6 +473,34 @@ export const ACT2_SHRINE_LOCATIONS: ShrineLocation[] = [
     targetY: MO_CO_FLOOR_Y - 26,
     shrineX: MO_CO_SHRINE_X,
     shrineY: MO_CO_FLOOR_Y,
+    actAvailable: true,
+  },
+  {
+    id: 'chan_doc_tan_vien',
+    act: 2,
+    mapId: 'act2_dinh_tan_vien',
+    name: 'Lư Hương Chân Dốc Tản Viên',
+    zoneLabel: 'Hồi Hai · Đỉnh Đền Tản Viên — Chân Dốc Tản Viên',
+    description:
+      'Bát hương đá rồng đặt nơi chân bậc thềm mù sương, nơi người lữ hành chỉnh đốn binh giáp trước khi leo lên Sân Tam Quan và Vực Mây.',
+    targetX: ACT2_Z5_SHRINE1_X - 24,
+    targetY: ACT2_Z5_FOOT_Y - 26,
+    shrineX: ACT2_Z5_SHRINE1_X,
+    shrineY: ACT2_Z5_FOOT_Y,
+    actAvailable: true,
+  },
+  {
+    id: 'them_co_dien',
+    act: 2,
+    mapId: 'act2_dinh_tan_vien',
+    name: 'Lư Hương Thềm Cổ Điện',
+    zoneLabel: 'Hồi Hai · Đỉnh Đền Tản Viên — Thềm Cổ Điện',
+    description:
+      'Bát hương linh sơn cháy âm ỉ ngay trước thềm Thượng Điện Tế Trời, nơi phong ấn Hắc Linh đang rạn nứt giữa sấm đen và đá vỡ.',
+    targetX: ACT2_Z5_SHRINE2_X - 24,
+    targetY: ACT2_Z5_SHRINE2_Y - 26,
+    shrineX: ACT2_Z5_SHRINE2_X,
+    shrineY: ACT2_Z5_SHRINE2_Y,
     actAvailable: true,
   },
 ];
@@ -702,6 +793,22 @@ export const ACT2_SPIRIT_LANTERNS: SpiritLantern[] = [
   // 2 Overhead Đèn Hồn Grapple Lanterns inside Mộc Vương Boss Arena (dodge Vines, Ash Breath & Root Spikes -> Plunging Strike!)
   { id: 'rung_thieng_arena_l', x: 7560, y: 108, label: 'Đèn Hồn Cổ Mộc Tây', mapId: 'act2_rung_thieng', kind: 'bell' },
   { id: 'rung_thieng_arena_r', x: 8040, y: 108, label: 'Đèn Hồn Cổ Mộc Đông', mapId: 'act2_rung_thieng', kind: 'bell' },
+
+  // ACT 2 - ZONE 5: ĐỈNH ĐỀN TẢN VIÊN Đèn Hồn Grapple Chains ([F]) across Sân Tam Quan Cloud Chasms, Cavern & Summit Arena
+  { id: 'dinh_tan_vien_lantern_1', x: 3655, y: 292, label: 'Đèn Hồn Tam Quan Tây', mapId: 'act2_dinh_tan_vien', kind: 'red' },
+  { id: 'dinh_tan_vien_lantern_2', x: 4200, y: 268, label: 'Đèn Hồn Mái Đổ Tây', mapId: 'act2_dinh_tan_vien', kind: 'bell' },
+  { id: 'dinh_tan_vien_lantern_3', x: 4470, y: 274, label: 'Đèn Hồn Cầu Mục Vực Mây', mapId: 'act2_dinh_tan_vien', kind: 'ghost' },
+  { id: 'dinh_tan_vien_lantern_4', x: 5010, y: 258, label: 'Đèn Hồn Vực Mây Tây', mapId: 'act2_dinh_tan_vien', kind: 'red' },
+  { id: 'dinh_tan_vien_lantern_5', x: 5170, y: 246, label: 'Đèn Hồn Vực Mây Đông', mapId: 'act2_dinh_tan_vien', kind: 'bell' },
+  { id: 'dinh_tan_vien_lantern_6', x: 5640, y: 224, label: 'Đèn Hồn Mái Đổ Đông', mapId: 'act2_dinh_tan_vien', kind: 'bell' },
+  { id: 'dinh_tan_vien_lantern_7', x: 5910, y: 226, label: 'Đèn Hồn Tam Quan Đông', mapId: 'act2_dinh_tan_vien', kind: 'red' },
+  { id: 'dinh_tan_vien_lantern_8', x: 6420, y: 214, label: 'Đèn Hồn Đá Treo Tây', mapId: 'act2_dinh_tan_vien', kind: 'ghost' },
+  { id: 'dinh_tan_vien_lantern_9', x: 6550, y: 204, label: 'Đèn Hồn Đá Treo Đông', mapId: 'act2_dinh_tan_vien', kind: 'red' },
+  { id: 'dinh_tan_vien_lantern_10', x: 7560, y: 158, label: 'Đèn Hồn Thiên Tỉnh Linh Mạch', mapId: 'act2_dinh_tan_vien', kind: 'ghost' },
+  { id: 'dinh_tan_vien_lantern_11', x: 8540, y: 120, label: 'Đèn Hồn Giếng Trời Hậu Điện', mapId: 'act2_dinh_tan_vien', kind: 'bell' },
+  // 2 High Overhead Đèn Hồn Lanterns inside Sơn Tinh Summit Arena
+  { id: 'dinh_tan_vien_arena_l', x: 11520, y: 24, label: 'Đèn Hồn Thượng Điện Tây', mapId: 'act2_dinh_tan_vien', kind: 'bell' },
+  { id: 'dinh_tan_vien_arena_r', x: 12160, y: 24, label: 'Đèn Hồn Thượng Điện Đông', mapId: 'act2_dinh_tan_vien', kind: 'bell' },
 ];
 
 // Cohesive Underground Cavern Platforms for Sub-Zone: Thạch Cầm Cổ Động (X: 0 - 3600)
@@ -819,6 +926,74 @@ export const MO_CO_PLATFORMS: Platform[] = [
   // Flanking stone tomb ledges inside Lý Thiết Y's arena (X: 2500 - 3300)
   { x: 2585, y: 168, w: 112, h: 10, kind: 'stone' },
   { x: 3115, y: 168, w: 112, h: 10, kind: 'stone' },
+];
+
+// =====================================================================
+// ACT 2 - ZONE 5: ĐỈNH ĐỀN TẢN VIÊN PLATFORMS (X: 0 - 12600)
+// =====================================================================
+export const ACT2_Z5_PLATFORMS: Platform[] = [
+  // --- STAGE 1: CHÂN DỐC TẢN VIÊN & BẬC ĐÁ RỒNG (X: 0 - 3200) ---
+  { x: 0, y: ACT2_Z5_FOOT_Y, w: 620, h: 140, kind: 'ground' }, // Entry landing (X:160), Shrine 1 (X:360), Shortcut return (X:520)
+  { x: 620, y: 469, w: 320, h: 140, kind: 'ground' },
+  { x: 940, y: 458, w: 320, h: 150, kind: 'stone' },
+  { x: 1260, y: 447, w: 320, h: 160, kind: 'ground' },
+  { x: 1580, y: 436, w: 320, h: 170, kind: 'stone' },
+  { x: 1900, y: 425, w: 320, h: 180, kind: 'ground' },
+  { x: 2220, y: 414, w: 320, h: 190, kind: 'stone' },
+  { x: 2540, y: 403, w: 320, h: 200, kind: 'ground' },
+  { x: 2860, y: 392, w: 360, h: 210, kind: 'stone' },
+  // Side dragon-eave ledges in Stage 1
+  { x: 1080, y: 420, w: 150, h: 12, kind: 'stone' },
+  { x: 1720, y: 392, w: 165, h: 12, kind: 'stone' },
+  { x: 2420, y: 366, w: 170, h: 12, kind: 'stone' }, // Side chest ledge
+  { x: 2660, y: 356, w: 150, h: 12, kind: 'stone' },
+
+  // --- STAGE 2: SÂN TAM QUAN & VỰC MÂY (X: 3200 - 6800) ---
+  { x: 3220, y: 386, w: 300, h: 200, kind: 'ground' }, // West Tam Quan gatehouse
+  { x: 3320, y: 342, w: 150, h: 12, kind: 'stone' }, // Ruined temple eaves
+  // Cloud Chasm #1 (3520..3790) crossed via dinh_tan_vien_lantern_1 (X: 3655, Y: 292)
+  { x: 3790, y: 374, w: 250, h: 14, kind: 'stone' }, // Hanging cracked root-wrapped stone ledge
+  { x: 4080, y: 362, w: 240, h: 12, kind: 'bridge' }, // Rotted wood bridge #1
+  // Cloud Chasm #2 (4320..4620) crossed via dinh_tan_vien_lantern_3 (X: 4470, Y: 274)
+  { x: 4620, y: 350, w: 280, h: 200, kind: 'ground' }, // Mountain pillar island
+  { x: 4680, y: 304, w: 170, h: 12, kind: 'stone' }, // Ruined Tam Quan eave
+  // Cloud Chasm #3 (4900..5240) crossed via dinh_tan_vien_lantern_4 & 5
+  { x: 5240, y: 332, w: 240, h: 14, kind: 'stone' }, // Hanging cracked root-wrapped stone ledge #2
+  { x: 5520, y: 318, w: 240, h: 12, kind: 'bridge' }, // Rotted wood bridge #2
+  // Cloud Chasm #4 (5760..6060) crossed via dinh_tan_vien_lantern_7 (X: 5910, Y: 226)
+  { x: 6060, y: 304, w: 250, h: 14, kind: 'stone' }, // Cracked Tam Quan terrace
+  { x: 6110, y: 258, w: 155, h: 12, kind: 'stone' }, // Upper ruined eave chest ledge
+  // Cloud Chasm #5 (6310..6620) crossed via dinh_tan_vien_lantern_8 & 9
+  { x: 6620, y: 282, w: 200, h: 240, kind: 'ground' }, // Hang Linh Mạch west mouth
+
+  // --- STAGE 3: HANG LINH MẠCH & HẬU ĐIỆN (X: 6800 - 10200) ---
+  { x: 6820, y: 268, w: 300, h: 240, kind: 'ground' },
+  { x: 7120, y: 258, w: 240, h: 240, kind: 'stone' },
+  { x: 7360, y: 251, w: 320, h: 250, kind: 'ground' }, // Bia Đá Ký Ức terrace (X: 7420)
+  { x: 7680, y: 238, w: 240, h: 260, kind: 'stone' },
+  { x: 7740, y: 194, w: 130, h: 12, kind: 'stone' }, // Cavern side crystal ledge
+  { x: 7920, y: 226, w: 180, h: 270, kind: 'stone' },
+  // Flat Hắc Thạch Đại Tướng Arena (8120..8980) & Shortcut Gate Terrace (9240) at Y = ACT2_Z5_MINIBOSS_Y (214)
+  { x: 8100, y: ACT2_Z5_MINIBOSS_Y, w: 1220, h: 280, kind: 'ground' },
+  { x: 9040, y: 170, w: 150, h: 12, kind: 'stone' }, // Side treasure ledge above shortcut terrace
+  // Rising stone stairway out of Hậu Điện toward Stage 4
+  { x: 9320, y: 198, w: 300, h: 280, kind: 'stone' },
+  { x: 9620, y: 180, w: 300, h: 290, kind: 'ground' },
+  { x: 9920, y: 162, w: 300, h: 300, kind: 'stone' },
+
+  // --- STAGE 4: THỀM CỔ ĐIỆN & THƯỢNG ĐIỆN TẾ TRỜI (X: 10200 - 12600) ---
+  { x: 10220, y: 152, w: 320, h: 310, kind: 'stone' },
+  { x: 10310, y: 110, w: 145, h: 12, kind: 'stone' }, // Side stone ledge in Segment 4
+  // Flat Shrine 2 Terrace (10540..10820) at exact Y = ACT2_Z5_SHRINE2_Y (143)
+  { x: 10540, y: ACT2_Z5_SHRINE2_Y, w: 280, h: 320, kind: 'ground' },
+  { x: 10820, y: 132, w: 130, h: 320, kind: 'stone' },
+  { x: 10860, y: 98, w: 135, h: 12, kind: 'stone' }, // Upper temple eave side ledge
+  { x: 10950, y: 126, w: 130, h: 320, kind: 'stone' },
+  // Flat Thượng Điện Tế Trời Summit Terrace: Summon Platform (11160), Fog Gate (11340), Arena (11360..12320) & Act 3 Gate (12440) at Y = 120
+  { x: 11080, y: ACT2_Z5_SUMMIT_Y, w: ACT2_Z5_WIDTH - 11080, h: 340, kind: 'ground' },
+  // Side stone altar ledges inside Summit Arena
+  { x: 11430, y: 76, w: 120, h: 10, kind: 'stone' },
+  { x: 12130, y: 76, w: 120, h: 10, kind: 'stone' },
 ];
 
 export function createAct2WorldItems(): WorldItem[] {
@@ -1601,6 +1776,112 @@ export function createAct2WorldItems(): WorldItem[] {
       label: 'Huyết Dương Xỉ Cổ Mộ',
       collected: false,
     },
+
+    // =====================================================================
+    // ACT 2 - ZONE 5: ĐỈNH ĐỀN TẢN VIÊN CHESTS & HIGHLAND HERBS
+    // =====================================================================
+    {
+      id: 'chest_z5_stage1_khoi_lon',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'ruong_khoi_than_thiet_lon',
+      x: 2505,
+      y: 366 - 14,
+      label: 'Rương Bậc Đá Rồng (Khối Thần Thiết Lớn)',
+      collected: false,
+    },
+    {
+      id: 'chest_z5_tam_quan_khoi_lon',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'ruong_khoi_than_thiet_lon',
+      x: 6185,
+      y: 258 - 14,
+      label: 'Rương Mái Tam Quan Đổ (Khối Thần Thiết Lớn)',
+      collected: false,
+    },
+    {
+      id: 'chest_z5_hau_dien_nguyen_khoi',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'ruong_than_thiet_nguyen_khoi',
+      x: 9115,
+      y: 170 - 14,
+      label: 'Rương Cổ Hậu Điện (Thần Thiết Nguyên Khối)',
+      collected: false,
+    },
+    {
+      id: 'chest_z5_them_co_dien_nguyen_khoi',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'ruong_than_thiet_nguyen_khoi',
+      x: 10380,
+      y: 110 - 14,
+      label: 'Rương Thềm Cổ Điện (Thần Thiết Nguyên Khối)',
+      collected: false,
+    },
+    {
+      id: 'herb_z5_suong_mu_1',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'herb_drop',
+      herbId: 'suong_mu_thao',
+      x: 1155,
+      y: 420 - 10,
+      label: 'Sương Mù Thảo Chân Dốc',
+      collected: false,
+      quantity: 1,
+    },
+    {
+      id: 'herb_z5_re_da_1',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'herb_drop',
+      herbId: 're_da_ngan_nam',
+      x: 2735,
+      y: 356 - 10,
+      label: 'Rễ Đa Ngàn Năm Bậc Rồng',
+      collected: false,
+      quantity: 1,
+    },
+    {
+      id: 'herb_z5_hoa_u_lan_1',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'herb_drop',
+      herbId: 'hoa_u_lan',
+      x: 3395,
+      y: 342 - 10,
+      label: 'Hoa U Lan Tam Quan',
+      collected: false,
+      quantity: 1,
+    },
+    {
+      id: 'herb_z5_suong_mu_2',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'herb_drop',
+      herbId: 'suong_mu_thao',
+      x: 4765,
+      y: 304 - 10,
+      label: 'Sương Mù Thảo Vực Mây',
+      collected: false,
+      quantity: 2,
+    },
+    {
+      id: 'herb_z5_huyet_duong_xi_1',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'herb_drop',
+      herbId: 'huyet_duong_xi',
+      x: 7805,
+      y: 194 - 10,
+      label: 'Huyết Dương Xỉ Hang Linh Mạch',
+      collected: false,
+      quantity: 1,
+    },
+    {
+      id: 'herb_z5_tro_tan_1',
+      mapId: 'act2_dinh_tan_vien',
+      kind: 'herb_drop',
+      herbId: 'tro_tan',
+      x: 10925,
+      y: 98 - 10,
+      label: 'Tro Tàn Thềm Cổ Điện',
+      collected: false,
+      quantity: 2,
+    },
   ];
 }
 
@@ -1611,6 +1892,8 @@ export function createAct2Enemies(
   chuXichViemDefeated = false,
   mocVuongDefeated = false,
   lyThietYDefeated = false,
+  hacThachDefeated = false,
+  sonTinhDefeated = false,
 ): EnemyEntity[] {
   const list: EnemyEntity[] = [];
 
@@ -3517,12 +3800,307 @@ export function createAct2Enemies(
     });
   }
 
-  return list;
+  // =====================================================================
+  // ACT 2 - ZONE 5: ĐỈNH ĐỀN TẢN VIÊN (X: 0 - 12600) ENEMIES & BOSSES
+  // =====================================================================
+  const z5ThachBinhSpawns = [
+    { x: 1080, y: 458 - 34, minX: 960, maxX: 1230 },
+    { x: 2060, y: 425 - 34, minX: 1920, maxX: 2190 },
+    { x: 2980, y: 392 - 34, minX: 2880, maxX: 3190 },
+    { x: 4760, y: 350 - 34, minX: 4640, maxX: 4875 },
+    { x: 6980, y: 268 - 34, minX: 6840, maxX: 7095 },
+    { x: 9480, y: 198 - 34, minX: 9340, maxX: 9595 },
+    { x: 10380, y: 152 - 34, minX: 10240, maxX: 10515 },
+  ];
+  for (let i = 0; i < z5ThachBinhSpawns.length; i++) {
+    const s = z5ThachBinhSpawns[i];
+    list.push({
+      id: `z5_thach_binh_${i + 1}`,
+      mapId: 'act2_dinh_tan_vien',
+      type: 'thach_binh',
+      name: 'Thạch Binh Trấn Sơn',
+      x: s.x,
+      y: s.y,
+      vx: 0,
+      vy: 0,
+      w: 22,
+      h: 34,
+      facing: -1,
+      spawnX: s.x,
+      spawnY: s.y,
+      patrolMinX: s.minX,
+      patrolMaxX: s.maxX,
+      hp: 290,
+      maxHp: 290,
+      posture: 0,
+      maxPosture: 145,
+      state: 'guard',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: i % 2 === 0 ? 'tro_tan' : 're_da_ngan_nam',
+      dropAwarded: false,
+      isElite: i >= 4,
+      animTime: i * 0.5,
+    });
+  }
+
+  const z5SonYeuSpawns = [
+    { x: 1420, y: 447 - 34, minX: 1280, maxX: 1555 },
+    { x: 2380, y: 414 - 34, minX: 2240, maxX: 2515 },
+    { x: 3910, y: 374 - 34, minX: 3810, maxX: 4015 },
+    { x: 5360, y: 332 - 34, minX: 5260, maxX: 5455 },
+    { x: 6180, y: 304 - 34, minX: 6080, maxX: 6285 },
+    { x: 10060, y: 162 - 34, minX: 9940, maxX: 10195 },
+  ];
+  for (let i = 0; i < z5SonYeuSpawns.length; i++) {
+    const s = z5SonYeuSpawns[i];
+    list.push({
+      id: `z5_son_yeu_gio_den_${i + 1}`,
+      mapId: 'act2_dinh_tan_vien',
+      type: 'son_yeu_gio_den',
+      name: 'Sơn Yêu Gió Đen',
+      x: s.x,
+      y: s.y,
+      vx: 0,
+      vy: 0,
+      w: 22,
+      h: 34,
+      facing: -1,
+      spawnX: s.x,
+      spawnY: s.y,
+      patrolMinX: s.minX,
+      patrolMaxX: s.maxX,
+      hp: 240,
+      maxHp: 240,
+      posture: 0,
+      maxPosture: 115,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: i % 2 === 0 ? 'suong_mu_thao' : 'hoa_u_lan',
+      dropAwarded: false,
+      isElite: false,
+      animTime: i * 0.65,
+    });
+  }
+
+  const z5DaoSiSpawns = [
+    { x: 1790, y: 392 - 34, minX: 1735, maxX: 1865 },
+    { x: 2720, y: 356 - 34, minX: 2675, maxX: 2790 },
+    { x: 4760, y: 304 - 34, minX: 4695, maxX: 4830 },
+    { x: 5640, y: 318 - 34, minX: 5540, maxX: 5735 },
+    { x: 7800, y: 194 - 34, minX: 7755, maxX: 7850 },
+    { x: 9760, y: 180 - 34, minX: 9640, maxX: 9895 },
+    { x: 10380, y: 110 - 34, minX: 10325, maxX: 10435 },
+  ];
+  for (let i = 0; i < z5DaoSiSpawns.length; i++) {
+    const s = z5DaoSiSpawns[i];
+    list.push({
+      id: `z5_dao_si_sa_doa_${i + 1}`,
+      mapId: 'act2_dinh_tan_vien',
+      type: 'dao_si_sa_doa',
+      name: 'Đạo Sĩ Sa Đọa',
+      x: s.x,
+      y: s.y,
+      vx: 0,
+      vy: 0,
+      w: 22,
+      h: 34,
+      facing: -1,
+      spawnX: s.x,
+      spawnY: s.y,
+      patrolMinX: s.minX,
+      patrolMaxX: s.maxX,
+      hp: 250,
+      maxHp: 250,
+      posture: 0,
+      maxPosture: 110,
+      state: 'idle',
+      stateTimer: 0.4,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: i % 2 === 0 ? 'hoa_u_lan' : 'bi_ngan',
+      dropAwarded: false,
+      isElite: i === 5,
+      animTime: i * 0.7,
+    });
+  }
+
+  const z5LangSpawns = [
+    { x: 1740, y: 436 - 26, minX: 1600, maxX: 1870 },
+    { x: 2700, y: 403 - 26, minX: 2560, maxX: 2830 },
+    { x: 4190, y: 362 - 26, minX: 4100, maxX: 4290 },
+    { x: 7240, y: 258 - 26, minX: 7140, maxX: 7330 },
+    { x: 8000, y: 226 - 26, minX: 7935, maxX: 8070 },
+    { x: 9780, y: 180 - 26, minX: 9650, maxX: 9890 },
+  ];
+  for (let i = 0; i < z5LangSpawns.length; i++) {
+    const s = z5LangSpawns[i];
+    list.push({
+      id: `z5_hac_linh_lang_${i + 1}`,
+      mapId: 'act2_dinh_tan_vien',
+      type: 'hac_linh_lang',
+      name: 'Hắc Linh Lang',
+      x: s.x,
+      y: s.y,
+      vx: 0,
+      vy: 0,
+      w: 36,
+      h: 26,
+      facing: -1,
+      spawnX: s.x,
+      spawnY: s.y,
+      patrolMinX: s.minX,
+      patrolMaxX: s.maxX,
+      hp: 220,
+      maxHp: 220,
+      posture: 0,
+      maxPosture: 105,
+      state: 'patrol',
+      stateTimer: 0,
+      attackIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: i % 2 === 0 ? 'huyet_duong_xi' : 're_da_ngan_nam',
+      dropAwarded: false,
+      isElite: false,
+      animTime: i * 0.55,
+    });
+  }
+
+  if (!hacThachDefeated) {
+    list.push({
+      id: 'boss_hac_thach_dai_tuong',
+      mapId: 'act2_dinh_tan_vien',
+      type: 'hac_thach_dai_tuong',
+      name: 'Hắc Thạch Đại Tướng',
+      x: ACT2_Z5_MINIBOSS_X,
+      y: ACT2_Z5_MINIBOSS_Y - 60,
+      vx: 0,
+      vy: 0,
+      w: 38,
+      h: 60,
+      facing: -1,
+      spawnX: ACT2_Z5_MINIBOSS_X,
+      spawnY: ACT2_Z5_MINIBOSS_Y - 60,
+      patrolMinX: ACT2_Z5_MINIBOSS_LEFT_X + 20,
+      patrolMaxX: ACT2_Z5_MINIBOSS_RIGHT_X - 40,
+      hp: 3800,
+      maxHp: 3800,
+      posture: 0,
+      maxPosture: 260,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      comboSwingIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 're_da_ngan_nam',
+      dropAwarded: false,
+      isElite: true,
+      isBoss: true,
+      bossMove: 'htdt_stone_sweep',
+      phase2Triggered: false,
+      perilousWarning: false,
+      stuckInWallTimer: 0,
+      animTime: 0,
+    });
+  }
+
+  if (!sonTinhDefeated) {
+    list.push({
+      id: 'boss_son_tinh',
+      mapId: 'act2_dinh_tan_vien',
+      type: 'son_tinh',
+      name: 'Sơn Tinh – Tản Viên Sơn Thánh (Tâm Ma Bộc Phát)',
+      x: ACT2_Z5_BOSS_X,
+      y: ACT2_Z5_SUMMIT_Y - 66,
+      vx: 0,
+      vy: 0,
+      w: 42,
+      h: 66,
+      facing: -1,
+      spawnX: ACT2_Z5_BOSS_X,
+      spawnY: ACT2_Z5_SUMMIT_Y - 66,
+      patrolMinX: ACT2_Z5_ARENA_LEFT_X + 30,
+      patrolMaxX: ACT2_Z5_ARENA_RIGHT_X - 50,
+      hp: 5800,
+      maxHp: 5800,
+      posture: 0,
+      maxPosture: 320,
+      state: 'idle',
+      stateTimer: 0,
+      attackIndex: 0,
+      comboSwingIndex: 0,
+      attackHasHit: false,
+      hitFlashTimer: 0,
+      staggerTimer: 0,
+      postureDecayDelay: 0,
+      dropHerb: 'tro_tan',
+      dropAwarded: false,
+      isElite: true,
+      isBoss: true,
+      bossMove: 'st_tan_vien_combo',
+      phase2Triggered: false,
+      perilousWarning: false,
+      stonePillars: [],
+      stoneWallX: 0,
+      stoneWallTimer: 0,
+      vortexTimer: 0,
+      sonTinhPose: null,
+      animTime: 0,
+    });
+  }
 
   return list;
 }
 
 export function getAct2ZoneForMapAndX(mapId: MapId, x: number) {
+  if (mapId === 'act2_dinh_tan_vien') {
+    if (x < ACT2_Z5_STAGE2_X) {
+      return {
+        name: 'Đỉnh Đền Tản Viên — Chân Dốc Tản Viên',
+        subtitle: 'Hồi Hai · Bậc Đá Rồng Cổ & Lư Hương Chân Dốc Tản Viên',
+      };
+    }
+    if (x < ACT2_Z5_STAGE3_X) {
+      return {
+        name: 'Đỉnh Đền Tản Viên — Sân Tam Quan & Vực Mây',
+        subtitle: 'Hồi Hai · Đường Núi Sụp Đổ, Cầu Gỗ Mục & Vực Mây Đèn Hồn',
+      };
+    }
+    if (x < ACT2_Z5_STAGE4_X) {
+      return {
+        name: 'Đỉnh Đền Tản Viên — Hang Linh Mạch & Hậu Điện',
+        subtitle: 'Hồi Hai · Bia Đá Ký Ức, Hắc Thạch Đại Tướng & Cổng Tắt Cổ Tự',
+      };
+    }
+    if (x < ACT2_Z5_FOG_GATE_X) {
+      return {
+        name: 'Đỉnh Đền Tản Viên — Thềm Cổ Điện',
+        subtitle: 'Hồi Hai · Lư Hương Thềm Cổ Điện & Ấn Triệu Hồi Đồng Hành',
+      };
+    }
+    return {
+      name: 'Đỉnh Đền Tản Viên — Thượng Điện Tế Trời',
+      subtitle: 'Hồi Hai · Đấu Trường Sơn Tinh – Tản Viên Sơn Thánh',
+    };
+  }
   if (mapId === 'act2_mo_co') {
     if (x >= MO_CO_ARENA_LEFT_X - 60) {
       return {

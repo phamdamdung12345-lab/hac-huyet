@@ -222,7 +222,12 @@ export default function App() {
           rawMap === 'act2_tan_vien' ||
           rawMap === 'act2_tram_thuy' ||
           rawMap === 'act2_bach_dang' ||
-          rawMap === 'act2_thach_cam_dong'
+          rawMap === 'act2_thach_cam_dong' ||
+          rawMap === 'act2_rung_thieng' ||
+          rawMap === 'act2_mo_co' ||
+          rawMap === 'act2_dinh_tan_vien' ||
+          rawMap === 'act3_thon_nho' ||
+          rawMap === 'act3_ngoai_vi'
             ? rawMap
             : undefined;
         if (rawX !== null || parsedMap !== undefined) {
@@ -302,7 +307,10 @@ export default function App() {
                 ? 'HỒI II · BÌA RỪNG TẢN VIÊN'
                 : hud.cutscene.kind === 'thuy_tinh_intro'
                   ? 'HỒI II · THỦY CUNG SA ĐỌA'
-                  : 'HỒI I · ĐÀI PHÁN XÉT ĐỔ NÁT'}
+                  : hud.cutscene.kind === 'son_tinh_intro' ||
+                      hud.cutscene.kind === 'son_tinh_defeat'
+                    ? 'HỒI II · THƯỢNG ĐIỆN TẾ TRỜI'
+                    : 'HỒI I · ĐÀI PHÁN XÉT ĐỔ NÁT'}
             </div>
             <button
               type="button"
@@ -313,12 +321,14 @@ export default function App() {
             </button>
           </div>
 
-          {/* Center Dramatic Blade-Draw / Sky-Rift / Thủy Tinh Leap Caption */}
+          {/* Center Dramatic Blade-Draw / Sky-Rift / Boss Caption */}
           {(hud.cutscene.stage === 'draw_blade' ||
             hud.cutscene.stage === 'sky_rift' ||
             hud.cutscene.stage === 'falling' ||
             hud.cutscene.stage === 'impact' ||
-            hud.cutscene.stage === 'thuy_tinh_leap') && (
+            hud.cutscene.stage === 'thuy_tinh_leap' ||
+            hud.cutscene.stage === 'st_roar_rise' ||
+            hud.cutscene.stage === 'st_dissolve') && (
             <div className="flex-1 flex items-end justify-center pb-8">
               <div
                 className={`px-6 py-2 bg-[#14090b]/85 border-y text-center shadow-[0_8px_28px_rgba(0,0,0,0.9)] ${
@@ -326,7 +336,11 @@ export default function App() {
                     ? 'border-[#e6b355]'
                     : hud.cutscene.kind === 'thuy_tinh_intro'
                       ? 'border-[#22d3ee]'
-                      : 'border-[#c9343e]'
+                      : hud.cutscene.kind === 'son_tinh_intro'
+                        ? 'border-[#a855f7]'
+                        : hud.cutscene.kind === 'son_tinh_defeat'
+                          ? 'border-[#f5c762]'
+                          : 'border-[#c9343e]'
                 }`}
               >
                 <div
@@ -335,7 +349,11 @@ export default function App() {
                       ? 'text-[#ffe49e]'
                       : hud.cutscene.kind === 'thuy_tinh_intro'
                         ? 'text-[#a5f3fc]'
-                        : 'text-[#ff8787]'
+                        : hud.cutscene.kind === 'son_tinh_intro'
+                          ? 'text-[#e9d5ff]'
+                          : hud.cutscene.kind === 'son_tinh_defeat'
+                            ? 'text-[#fde68a]'
+                            : 'text-[#ff8787]'
                   }`}
                 >
                   {hud.cutscene.stage === 'draw_blade'
@@ -346,7 +364,11 @@ export default function App() {
                         ? 'RỜI CÕI ÂM TI · GIÁNG TRẦN TẢN VIÊN'
                         : hud.cutscene.stage === 'thuy_tinh_leap'
                           ? 'THỦY TINH · THẦN NƯỚC BỊ THA HÓA'
-                          : 'ĐẶT CHÂN TỚI BÌA RỪNG TẢN VIÊN'}
+                          : hud.cutscene.stage === 'st_roar_rise'
+                            ? 'SƠN TINH · TẢN VIÊN SƠN THÁNH HẮC HÓA'
+                            : hud.cutscene.stage === 'st_dissolve'
+                              ? 'SƠN THÁNH GIẢI THOÁT · HỒI II VIÊN MÃN'
+                              : 'ĐẶT CHÂN TỚI BÌA RỪNG TẢN VIÊN'}
                 </div>
               </div>
             </div>
@@ -359,25 +381,40 @@ export default function App() {
               minHeight: `${Math.max(5, Math.round(hud.cutscene.barProgress * 16))}vh`,
             }}
           >
-            {(hud.cutscene.stage === 'dialogue_1' || hud.cutscene.stage === 'dialogue_2') && (
+            {(hud.cutscene.stage === 'dialogue_1' ||
+              hud.cutscene.stage === 'dialogue_2' ||
+              hud.cutscene.stage === 'st_kneel_agony' ||
+              hud.cutscene.stage === 'st_defeat_lucid') && (
               <div className="max-w-3xl w-full flex flex-col items-center text-center gap-1.5">
                 <div className="flex items-center gap-3">
                   <span
                     className={`h-[1px] w-8 ${
-                      hud.cutscene.kind === 'thuy_tinh_intro' ? 'bg-[#0891b2]' : 'bg-[#8c6438]'
+                      hud.cutscene.kind === 'thuy_tinh_intro'
+                        ? 'bg-[#0891b2]'
+                        : hud.cutscene.kind === 'son_tinh_intro'
+                          ? 'bg-[#9333ea]'
+                          : 'bg-[#8c6438]'
                     }`}
                     aria-hidden="true"
                   />
                   <span
                     className={`font-display font-bold text-xs tracking-[0.24em] ${
-                      hud.cutscene.kind === 'thuy_tinh_intro' ? 'text-[#67e8f9]' : 'text-[#f0be5b]'
+                      hud.cutscene.kind === 'thuy_tinh_intro'
+                        ? 'text-[#67e8f9]'
+                        : hud.cutscene.kind === 'son_tinh_intro'
+                          ? 'text-[#d8b4fe]'
+                          : 'text-[#f0be5b]'
                     }`}
                   >
                     {hud.cutscene.speaker}
                   </span>
                   <span
                     className={`h-[1px] w-8 ${
-                      hud.cutscene.kind === 'thuy_tinh_intro' ? 'bg-[#0891b2]' : 'bg-[#8c6438]'
+                      hud.cutscene.kind === 'thuy_tinh_intro'
+                        ? 'bg-[#0891b2]'
+                        : hud.cutscene.kind === 'son_tinh_intro'
+                          ? 'bg-[#9333ea]'
+                          : 'bg-[#8c6438]'
                     }`}
                     aria-hidden="true"
                   />
@@ -402,9 +439,17 @@ export default function App() {
                         ? isMobileDevice
                           ? 'Ứng Chiến Thủy Tinh'
                           : '[E] Ứng Chiến Thủy Tinh'
-                        : isMobileDevice
-                          ? 'Rút Huyết Linh Đao'
-                          : '[E] Rút Huyết Linh Đao'}
+                        : hud.cutscene.kind === 'son_tinh_intro'
+                          ? isMobileDevice
+                            ? 'Ứng Chiến Sơn Tinh'
+                            : '[E] Ứng Chiến Sơn Tinh'
+                          : hud.cutscene.kind === 'son_tinh_defeat'
+                            ? isMobileDevice
+                              ? 'Tiễn Sơn Thánh Quy Chân'
+                              : '[E] Tiễn Sơn Thánh Quy Chân'
+                            : isMobileDevice
+                              ? 'Rút Huyết Linh Đao'
+                              : '[E] Rút Huyết Linh Đao'}
                   </button>
                 </div>
               </div>
@@ -513,6 +558,19 @@ export default function App() {
             chu_xich_viem: Boolean(hud.chuXichViemDefeated),
             ly_thiet_y: Boolean(hud.lyThietYDefeated),
             moc_vuong: Boolean(hud.mocVuongDefeated),
+            hac_thach_dai_tuong: Boolean(
+              hud.worldState?.defeatedBosses.includes('hac_thach_dai_tuong'),
+            ),
+            son_tinh: Boolean(
+              hud.worldState?.defeatedBosses.includes('son_tinh') ||
+                hud.worldState?.storyFlags?.act2_son_tinh_cleared,
+            ),
+            doi_truong_hoa_mai: Boolean(
+              hud.worldState?.defeatedBosses.includes('doi_truong_hoa_mai'),
+            ),
+            thiet_giap_thu_thanh: Boolean(
+              hud.worldState?.defeatedBosses.includes('thiet_giap_thu_thanh'),
+            ),
           }}
           onStartMemoryRematch={(bossId) => window.startMemoryRematch(bossId)}
           onHardReset={() => window.hardResetSave(false)}

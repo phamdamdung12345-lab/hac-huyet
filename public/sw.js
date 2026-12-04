@@ -1,4 +1,8 @@
-const CACHE_NAME = 'huyet-le-nam-thien-v2';
+const CACHE_NAME = 'huyet-le-nam-thien-v3';
+const IS_LOCAL_DEV_HOST =
+  self.location.hostname === 'localhost' ||
+  self.location.hostname === '127.0.0.1' ||
+  self.location.hostname === '::1';
 
 const PRECACHE_URLS = [
   './',
@@ -89,6 +93,7 @@ function isNonHtmlAssetPath(pathname) {
 }
 
 self.addEventListener('fetch', (event) => {
+  if (IS_LOCAL_DEV_HOST) return;
   const { request } = event;
   if (request.method !== 'GET') return;
 

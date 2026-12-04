@@ -8,6 +8,12 @@ import {
   ACT2_Z2_FERRYMAN_X,
   ACT2_Z4_BAO_QUYEN_X,
 } from './act2WorldData';
+import {
+  ACT3_DUC_TRI_X,
+  ACT3_HUY_HOANG_X,
+  ACT3_MINH_DUC_X,
+  ACT3_Z2_LE_THANH_HA_X,
+} from './act3WorldData';
 
 export const Z4_SHRINE_KEEPER_LINES_INTRO = [
   '“Khụ... khụ... Ngươi đừng lại gần đống tro kia... Mạch linh khí của Tản Viên Sơn Thánh vốn trấn giữ cả dãy rừng già này, thế mà đêm nọ Hắc Hỏa từ trời giáng xuống, chỉ trong một canh giờ đã thiêu rụi trăm dặm cổ mộc...”',
@@ -138,12 +144,34 @@ export const NPC_WORLD_PRESENCE: Record<WorldNpcId, NpcWorldPresenceRule> = {
   },
   minh_duc: {
     npcId: 'minh_duc',
-    resolve: () => ({ mapId: 'act2_tan_vien', x: ACT2_MINH_DUC_X, available: true }),
+    resolve: (worldState) => {
+      const movedToAct3 = Boolean(
+        worldState?.defeatedBosses.includes('son_tinh') || worldState?.storyFlags?.act3_entered,
+      );
+      return movedToAct3
+        ? { mapId: 'act3_thon_nho', x: ACT3_MINH_DUC_X, available: true }
+        : { mapId: 'act2_tan_vien', x: ACT2_MINH_DUC_X, available: true };
+    },
+  },
+  duc_tri: {
+    npcId: 'duc_tri',
+    resolve: () => ({ mapId: 'act3_thon_nho', x: ACT3_DUC_TRI_X, available: true }),
+  },
+  huy_hoang: {
+    npcId: 'huy_hoang',
+    resolve: () => ({ mapId: 'act3_thon_nho', x: ACT3_HUY_HOANG_X, available: true }),
+  },
+  le_thanh_ha: {
+    npcId: 'le_thanh_ha',
+    resolve: () => ({ mapId: 'act3_ngoai_vi', x: ACT3_Z2_LE_THANH_HA_X, available: true }),
   },
 };
 
 export function getDynamicBlacksmithGreeting(worldState?: WorldState): string {
   const bosses = worldState?.defeatedBosses ?? [];
+  if (bosses.includes('son_tinh')) {
+    return '“Sấm đen trên Đỉnh Tản Viên đã dứt, đến cả Đức Thánh Tản Viên cũng được ngươi thức tỉnh khỏi tâm ma... Hãy giữ chặt Mảnh Ngũ Linh Ấn Thứ Nhất bên mình, chớ để kẻ gian đoạt mất!”';
+  }
   if (bosses.includes('moc_vuong')) {
     return '“Cổ thụ thành tinh nơi Rừng Thiêng Cháy Rụi đã ngã xuống rồi sao? Đường lên Cổ Điện Thượng Nguồn đã mở, hãy ghé kho giáp xem bộ chiến giáp Cổ Mộc ta vừa khắc họa.”';
   }
@@ -232,6 +260,12 @@ export function getDynamicBlacksmithDialogues(
       text: '“Thần Mộc ngàn năm hóa yêu cuối cùng cũng ngã gục dưới mũi đao ngươi! Hãy giữ kỹ nắm Tàn Tro Mộc Vương bên mình, chờ ngày gặp lửa cổ chân chính mới luyện được kỳ binh. Trước mắt, bộ Giáp Thần Mộc Cổ Thụ đã mở trong kho rèn rồi.”',
     });
   }
+  if (bosses.includes('son_tinh')) {
+    entries.push({
+      title: 'Ngọn Núi Lặng Sấm & Lời Răn Trên Thượng Điện',
+      text: '“Chuyện trên Đỉnh Đền Tản Viên lão phu ngồi bên bếp lửa cũng cảm nhận được đôi phần. Ngay cả Đức Thánh Tản Viên còn bị Hắc Linh từ thượng nguồn ăn mòn tâm trí... Con đường xuôi về Thôn Nhỏ phía trước ắt còn lắm ẩn khuất giữa cõi âm và thiên đình.”',
+    });
+  }
   if (embers.length > 0) {
     entries.push({
       title: 'Lửa Lò Chuyển Sắc Nhờ Than Cổ',
@@ -243,6 +277,9 @@ export function getDynamicBlacksmithDialogues(
 
 export function getDynamicMusicianGreeting(worldState?: WorldState): string {
   const bosses = worldState?.defeatedBosses ?? [];
+  if (bosses.includes('son_tinh')) {
+    return '“Tiếng sấm đen trên Thượng Điện Tế Trời đã tan, nhưng gió núi lại mang về dư âm bi thương từ lời dặn cuối cùng của Sơn Thánh. Ngồi lại nghe lão gõ một khúc tĩnh tâm trước khi xuôi xuống Thôn Nhỏ.”';
+  }
   if (bosses.includes('moc_vuong')) {
     return '“Tiếng rên xiết của đại thụ cháy rụi phía Đông đã im bặt, chỉ còn tiếng gió đỉnh Tản Viên thổi qua bậc đá lên Cổ Điện Thượng Nguồn. Ngồi lại nghe lão gõ một khúc an hồn đã.”';
   }
@@ -324,10 +361,18 @@ export const MINH_DUC_DECLINE_LINES: string[] = [
 
 export function getDynamicMinhDucAcceptedLines(worldState?: WorldState): string[] {
   const bosses = worldState?.defeatedBosses ?? [];
+  if (bosses.includes('son_tinh')) {
+    return [
+      '“Đến tận giờ phút này tại hạ vẫn còn rùng mình khi nhớ lại Thượng Điện Tế Trời... Ngay cả Đức Thánh Tản Viên uy danh ngàn đời cũng bị Hắc Linh đè nát tâm trí, phải dùng chút tỉnh táo cuối cùng để cảnh tỉnh chúng ta.”',
+      '“Cả lời trên Bia Đá Hang Linh Mạch lẫn câu trăn trối của Sơn Thánh đều chỉ về một mối nghi ngờ lớn: nguồn cơn Hắc Linh không hề bắt đầu từ chiến tranh nhân gian, mà rỉ ra từ phong ấn bị phá trên trời và âm mưu dưới Vong Xuyên!”',
+      '“Xin huynh đài hãy giữ kỹ Mảnh Ngũ Linh Ấn Thứ Nhất, tuyệt đối chớ vội trao cho cõi âm. Xuôi khỏi đỉnh núi là lối dẫn về Thôn Nhỏ — nghe nói cố nhân xứ Hà Bắc của tại hạ là Lương Y Huy Hoàng cũng từng dừng chân nơi ấy. Minh Đức nguyện giữ trọn nghĩa khí cùng huynh đài đi đến tận cùng sự thật!”',
+    ];
+  }
   if (bosses.includes('moc_vuong')) {
     return [
-      '“Cổ thụ cháy rụi nơi Rừng Thiêng đã được huynh đài hóa giải rồi! Gió từ Cổ Điện Thượng Nguồn đang thổi xuống mang theo hơi thở lạnh lẽo khác thường lắm.”',
-      '“Tại hạ đang mài lại lưỡi trường kiếm chuẩn bị cho chặng đường sâu hơn phía trước. Hễ gặp đại địch nơi cửa ải mới, cứ khai ấn triệu hồi — Minh Đức tất có mặt ngay!”',
+      '“Cổ thụ cháy rụi nơi Rừng Thiêng đã được huynh đài hóa giải rồi! Nhưng bước lên bậc đá Đỉnh Đền Tản Viên, tại hạ chẳng thể tin nổi mắt mình — ngay cả Đức Thánh Tản Viên trên Thượng Điện cũng đã bị Hắc Linh ăn mòn tâm trí!”',
+      '“Thử hỏi nếu bậc Sơn Thánh trấn giữ linh mạch đất Việt còn chẳng thoát khỏi tà khí, thì lời hứa hẹn từ kẻ dưới Vong Xuyên hay sự im lặng trên cửu trùng thiên kia rốt cuộc ẩn giấu mưu đồ gì?”',
+      '“Huynh đài hãy cẩn trọng từng bước trên Sân Tam Quan và Hang Linh Mạch. Trước thềm Thượng Điện Tế Trời, Minh Đức đã khắc sẵn Ấn Triệu Hồi — dẫu đối mặt thiên lôi hay thần linh sa ngã, thanh kiếm xứ Hà Bắc này vẫn quyết kề vai cùng huynh đài!”',
     ];
   }
   if (bosses.includes('thuy_tinh')) {
@@ -668,3 +713,104 @@ export const THUY_TINH_INTRO_LINES = [
     text: '“Ngàn năm trước ta đã sớm chọn hắc ám để nhìn thấu trò hề này rồi. Lại đây, để bản vương dìm tắt thứ tàn hỏa đáng thương của ngươi!”',
   },
 ] as const;
+
+export const SON_TINH_INTRO_LINE =
+  '“Đừng... tin kẻ dưới Vong Xuyên... phong ấn... bị phá từ trên trời...”';
+
+export const SON_TINH_DEFEAT_LINE =
+  '“Khi gom đủ Ngũ Linh Ấn... chớ trao cho cõi âm, hãy giữ trọn nghĩa khí với kẻ đồng hành để chém đứt thiên mệnh...”';
+
+export const Z5_BIA_DA_KY_UC_LINES: readonly string[] = [
+  '“Tấm bia đá cổ trong Hang Linh Mạch bị sấm đen chém nứt làm đôi, nét chữ triện khắc sâu vẫn rỉ ra làn khói xám lạnh buốt.”',
+  '“Cổ văn ghi chép: ‘Từ thuở nhân gian chưa nổi can qua, binh lửa chưa bén tới chốn hồng trần, mạch Hắc Linh đã âm thầm rỉ xuống từ đầu nguồn núi Tản Viên như huyết lệ của trời.’”',
+  '“‘Phong ấn Thượng Điện không nứt từ lòng đất, mà vỡ từ cõi cao xanh. Kẻ mượn tay vong hồn đi gom Ngũ Linh Ấn dưới danh nghĩa thanh tẩy... chính là kẻ mong phong ấn tan biến hoàn toàn.’”',
+];
+
+export const MINH_DUC_Z5_PRE_BOSS_LINES: readonly string[] = [
+  '“Huynh đài nhìn lên Thượng Điện Tế Trời mà xem... Ngay cả Đức Thánh Tản Viên — vị thần hộ quốc ngàn đời — cũng bị luồng Hắc Linh kia bóp nghẹt tâm trí đến mức phát cuồng rồi!”',
+  '“Nếu đến thần núi Tản Viên còn hóa thành nạn nhân của tai kiếp từ đầu nguồn, vậy lời sai khiến của Diêm La Vương dưới đáy Vong Xuyên lẫn sự câm lặng trên tầng mây cao kia... liệu có đáng tin chăng?”',
+  '“Minh Đức không tin vào thiên mệnh giả dối nữa. Huynh đài tiến vào Thượng Điện cứ khai ấn triệu hồi — tại hạ sẽ cùng ngươi đánh thức Sơn Thánh, hỏi cho ra lẽ nguồn cơn tai họa này!”',
+];
+
+export const Z5_ACT3_THON_NHO_TEASER_LINES: readonly string[] = [
+  '“Phía sau Thượng Điện Tế Trời, bậc đá cổ phủ rêu dẫn xuyên qua tầng mây xuống triền núi khuất gió hướng về Thôn Nhỏ.”',
+  '“Gió từ thung lũng dưới kia mang theo mùi thảo dược lẫn khói hương u tịch — nơi Trưởng Thôn Đức Trí đang gồng mình giữ lấy chút bình yên mong manh cho dân lành sót lại.”',
+  '“Tương truyền trong thôn còn có Lương Y Huy Hoàng — vị cố nhân năm xưa từng cùng Quan Võ Minh Đức kết bạn nơi xứ Hà Bắc — và bóng dáng cô độc của Nữ Samurai Lê Thanh Hà đang lần theo dấu vết Hắc Linh xuyên qua cõi loạn.”',
+];
+
+// =====================================================================
+// ACT 3 DIALOGUES & QUESTS (ZERO DIGITS)
+// =====================================================================
+
+export const DUC_TRI_INTRO_LINES: readonly string[] = [
+  '“Khoan đã, vị tráng sĩ từ triền núi Tản Viên xuống kia... Gươm giáo trên lưng ngươi còn vương sương gió đỉnh sơn, hẳn không phải lũ tàn quân mất trí ngoài rìa thôn.”',
+  '“Lão là Đức Trí, trưởng thôn của xóm nhỏ nép dưới chân thành cổ này. Từ độ thiên địa chuyển sắc u ám, dân lành bốn phương chạy loạn đổ về đây trú tạm, chỉ mong giữ lấy hơi tàn.”',
+  '“Khốn nỗi ngoài đầu dốc rìa thôn có ba tên Tàn Quân Hỏa Mai nhiễm tà khí cứ lảng vảng rình rập, hễ ai bước ra lấy nước hay hái rau là chúng giương súng nổ đạn loạn xạ. Nếu tráng sĩ ra tay dẹp sạch ba tên tàn binh ấy, lão xin trao lại chìa khóa mở cổng thành cổ.”',
+];
+
+export const DUC_TRI_NEED_CLEANSE_LINES: readonly string[] = [
+  '“Cánh cổng thành cổ phía Đông thông ra Ngoại Vi Chiến Hào đã khóa chặt từ đêm loạn lạc. Ngoài rìa dốc đầu thôn vẫn còn toán Tàn Quân Hỏa Mai chưa được dọn sạch, lão thực lòng chưa dám trao chìa khóa kẻo dân làng lại gặp tai ương.”',
+  '“Xin tráng sĩ quay lại sườn dốc đầu thôn trừ khử nốt ba tên tàn quân ấy, rồi trở về đây nhận chìa khóa mở lối tiến thành.”',
+];
+
+export const DUC_TRI_REWARD_LINES: readonly string[] = [
+  '“Tiếng súng ngoài rìa dốc đã bặt hẳn rồi... Đa tạ ân đức của tráng sĩ đã cứu lấy mấy chục miệng ăn trong thôn nhỏ này!”',
+  '“Lão giữ chiếc Chìa Khóa Cổng Thành Cổ này suốt từ cái đêm kinh thành Thăng Long thất thủ. Đêm ấy trời bỗng đỏ rực như máu, rồi một luồng khói đen cuồn cuộn từ mây cao đổ ập xuống phủ kín hoàng thành. Quân lính trên mặt thành gào thét hóa điên, tự chém giết lẫn nhau trước khi bóng tối nuốt trọn cửa ô.”',
+  '“Tráng sĩ cầm lấy chiếc chìa khóa này mà mở Cổng Thành Cổ phía Đông. Ngoài ấy là Ngoại Vi Chiến Hào ngổn ngang súng đạn và pháo đài đá ong — xin ngươi bảo trọng thân mình.”',
+];
+
+export const DUC_TRI_DONE_LINES: readonly string[] = [
+  '“Chìa Khóa Cổng Thành Cổ đã trao tận tay ngươi rồi. Cánh cổng sắt cuối thôn dẫn thẳng ra Ngoại Vi Chiến Hào, nơi binh lính sa đọa vẫn ngày đêm tuần tiễu quanh lũy đá ong.”',
+  '“Dẫu kinh thành đã chìm trong tro bụi và sương đen, lão vẫn mong ngày nào đó ngươi tìm ra ngọn nguồn tai kiếp để dân lành còn chốn quay về.”',
+];
+
+export const HUY_HOANG_INTRO_LINES: readonly string[] = [
+  '“Xin chào lữ khách. Bần y là Huy Hoàng, chỉ là kẻ hái thuốc tầm thường nán lại thôn nhỏ này để bốc vài thang giải chướng khí cho bà con.”',
+  '“Mấy hôm nay gió từ Ngoại Vi Chiến Hào thổi về mang theo hơi thuốc súng lẫn chướng độc khiến người già trẻ nhỏ trong thôn cứ ho rũ rượi chẳng dứt. Phương thuốc cần có Thảo Dược Bạch Cốt mới giữ được mạch khí, ngặt nỗi thứ cỏ ấy chỉ mọc nơi hốc đá và vùng đầm bên ngoài chiến hào.”',
+  '“Nếu lữ khách có dịp tiến ra Ngoại Vi Chiến Hào, xin để mắt tìm giúp bần y một nhành Thảo Dược Bạch Cốt mang về đây. Ân tình này bần y xin ghi tạc.”',
+];
+
+export const HUY_HOANG_ACTIVE_LINES: readonly string[] = [
+  '“Thảo Dược Bạch Cốt thân trắng muốt tựa ngà, thường ẩn mình trong những khe đá ong cao ráo hoặc góc hào đầm lầy ngoài Ngoại Vi Chiến Hào.”',
+  '“Chỉ cần mang về cho bần y một nhành, bần y sẽ lập tức sắc thuốc cứu dân làng và chia phần tinh túy gửi lại ngươi phòng thân.”',
+];
+
+export const HUY_HOANG_REWARD_LINES: readonly string[] = [
+  '“Ôi chao, đúng là Thảo Dược Bạch Cốt sắc trắng tinh khiết đây rồi! Đa tạ lữ khách đã chẳng ngại hiểm nguy nơi chiến hào mà mang thuốc quý trở về.”',
+  '“Có vị thảo mộc này hòa cùng sương sớm, nồi thuốc giải chướng cho dân làng tối nay coi như đủ vị. Bần y xin biếu lại ngươi mấy gói Thanh Hồn Tán vừa luyện xong — thứ bột thuốc này tẩy trừ độc chướng và dịu cơn hỏa thương rất công hiệu, trên đường tiến thành ắt sẽ hữu dụng.”',
+];
+
+export const HUY_HOANG_MINH_DUC_HINT_LINES: readonly string[] = [
+  '“Trông sắc mặt vị quan võ đứng bên cổng thôn kia nặng trĩu âu lo... Người đời thường chỉ lo vết thương ngoài da thịt, nào hay tâm bệnh sinh ra từ hoài nghi mới là thứ gặm nhấm khí huyết âm thầm nhất.”',
+  '“Thuốc thang của bần y chỉ tẩy được chướng khí ngoại lai, chứ nỗi nghi hoặc chất chứa trong lòng người phải tự tay đối diện chân tướng mới mong hóa giải được.”',
+];
+
+export const MINH_DUC_ACT3_PENSIVE_LINES: readonly string[] = [
+  '“Huynh đài xuống tới Thôn Nhỏ rồi ư... Từ lúc rời Thượng Điện Tế Trời tới giờ, lòng tại hạ vẫn chẳng thể nào yên tĩnh lại được.”',
+  '“Đức Thánh Tản Viên — bậc Sơn Thánh trấn giữ linh mạch đất Việt ngàn đời — vậy mà cũng bị Hắc Linh đè nát thần trí. Chẳng lẽ suốt bấy lâu nay kẻ sai khiến chúng ta từ đáy Vong Xuyên và tầng mây cao kia đều giấu giếm điều khuất tất?”',
+  '“Dẫu nghi hoặc chồng chất như mây mù, thanh kiếm này vẫn không lùi bước. Huynh đài hãy bước qua cổng thành ra Ngoại Vi Chiến Hào trước, Minh Đức sẽ theo sát phía sau tìm hiểu đầu đuôi.”',
+];
+
+export const LE_THANH_HA_PRE_DUEL_LINES: readonly string[] = [
+  '“Dừng bước. Đường tiến về Cổ Loa phía trước chẳng phải chốn cho kẻ cầm đao thiếu định lực đi qua.”',
+  '“Ngươi mang trên mình mùi tro tàn của cõi âm lẫn khí tức đỉnh Tản Viên... Hãy rút đao ra. Để ta xem lưỡi kiếm của ngươi đủ sức gánh lấy chân tướng trước mắt hay chỉ là bóng ma lạc lối.”',
+];
+
+export const LE_THANH_HA_POST_DUEL_LINES: readonly string[] = [
+  '“Đao pháp trầm ổn, thu phát gọn ghẽ mà không hề vướng sát khí hỗn loạn... Thanh huyết đao trong tay ngươi quả thực khác hẳn lũ binh lính mất trí ngoài chiến hào kia.”',
+  '“Ta là Lê Thanh Hà, kẻ độc hành vượt ngàn dặm tìm lại ngôi từ đường tổ tiên đã thất lạc trong cơn binh lửa. Dấu vết cuối cùng chỉ thẳng về vùng đất Cổ Loa sau cánh cổng thành trước mặt.”',
+  '“Nếu ngươi cũng đang tiến sâu vào Cổ Loa, xin hãy để mắt tìm giúp ta chiếc Trâm Cài Hoa Lạc — kỷ vật gia tộc thất lạc nơi thành cổ. Ta sẽ tiếp tục lần theo dấu vết phía trước, ắt có ngày hội ngộ cùng ngươi trên chặng đường dài cho tới tận hồi kết.”',
+];
+
+export const LE_THANH_HA_IDLE_LINES: readonly string[] = [
+  '“Đừng để sự do dự làm chậm đường đao của ngươi. Lũ thiết giáp thủ thành phía trước chỉ biết vâng mệnh tàn dư cũ kỹ, nhưng vẫn đủ sức nghiền nát bất kỳ ai sơ sẩy.”',
+  '“Nếu tìm thấy Trâm Cài Hoa Lạc trong Cổ Loa, hãy giữ cẩn thận cho tới khi chúng ta tái ngộ.”',
+];
+
+export const ACT3_Z1_GATE_LOCKED_LINE =
+  '“Cổng Thành Cổ khóa chặt bằng then sắt cổ xưa. Hãy giúp Trưởng Thôn Đức Trí dọn sạch toán tàn quân ngoài rìa dốc để nhận Chìa Khóa Cổng Thành Cổ.”';
+
+export const ACT3_Z2_COLOA_GATE_TEASER_LINES: readonly string[] = [
+  '“Cánh cổng đồng khổng lồ khắc họa văn xoáy ốc Cổ Loa vẫn đóng kín im lìm sau lớp sương mù đặc quánh.”',
+  '“Từ khe cửa nặng nề vọng ra tiếng bước chân kim loại hòa cùng hơi thở lạnh lẽo của Hắc Linh đang chờ đợi người lữ hành ở chặng kế tiếp.”',
+];
